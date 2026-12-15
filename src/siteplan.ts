@@ -77,22 +77,22 @@ export const BLOCKS: Block[] = [
     note: 'Northwest corner near Surf Ave. A German farmhouse: brick ground floor, half-timbered upper floor. Premature babies cared for in incubators.',
   },
   {
-    id: 'boys-in-blue', name: 'Our Boys in Blue', x: -105, z: 60, w: 130, d: 100, h: 45,
+    id: 'boys-in-blue', name: 'Our Boys in Blue', x: -112, z: 60, w: 115, d: 100, h: 45,
     shape: 'box', color: '#8196bd', confidence: 'described',
     note: 'Left of the main entrance. A blue-painted, semi-medieval front with turreted walls.',
   },
   {
-    id: 'creation', name: 'Creation', x: 50, z: 105, w: 150, d: 200, h: 60,
+    id: 'creation', name: 'Creation', x: 25, z: 110, w: 150, d: 200, h: 60,
     shape: 'dome', color: STAFF_WHITE, confidence: 'measured',
-    note: '1905. 150 ft front, 200 ft deep, 90 ft to the top of the dome. A winged angel about 40 ft tall with an 80 ft wingspan stood over the Surf Avenue gate.',
+    note: '1905. A show of the Creation story, brought from the 1904 St. Louis fair. 150 ft front, 200 ft deep, 90 ft to the top of the dome.',
   },
   {
     id: 'entrance', name: 'Main Entrance', x: 155, z: 75, w: 50, d: 150, h: 75,
     shape: 'gate', color: STAFF_WHITE, confidence: 'measured',
-    note: 'A proscenium-style arch 50 ft wide, 75 ft high and 150 ft deep, with huge gold-decorated columns and a figure on top. Opens onto the east promenade.',
+    note: 'From 1905 a huge pointed arch with a carved, scalloped border, and inside it a colossal winged woman about 40 ft tall with an 80 ft wingspan, cast from the St. Louis Creation figure. The vaulted passage behind was 50 ft wide, 75 ft high and 150 ft deep.',
   },
   {
-    id: 'bostock', name: "Bostock's Arena", x: 238, z: 75, w: 104, d: 120, h: 50,
+    id: 'bostock', name: "Bostock's Arena", x: 248, z: 75, w: 88, d: 120, h: 50,
     shape: 'drum', color: STAFF_WHITE, confidence: 'described',
     note: 'Right of the main entrance, at the northeast corner. A semicircular Grecian building for Frank Bostock\'s trained-animal show.',
   },

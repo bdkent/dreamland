@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildWorld } from './world';
 import { Player } from './player';
 import { BLOCKS, PARK, TOWER, VIEWPOINTS, LAGOON, PIER, CHUTES } from './siteplan';
@@ -23,6 +24,10 @@ document.getElementById('app')!.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 8000);
+
+// Soft image-based light so gilding and water have something to reflect.
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const world = buildWorld();
 scene.add(world.root);
@@ -68,7 +73,8 @@ function applyTime() {
   sky.visible = !night;
   stars.visible = night;
   bloom.enabled = night;
-  hemi.intensity = night ? 0.18 : 1.1;
+  hemi.intensity = night ? 0.18 : 0.8;
+  scene.environmentIntensity = night ? 0.08 : 0.55;
   hemi.color.set(night ? '#5b6a9a' : '#dfe9f5');
   scene.background = night ? new THREE.Color('#070a18') : null;
   scene.fog = night ? new THREE.FogExp2('#070a18', 0.0004) : new THREE.FogExp2('#d7e0e8', 0.00022);

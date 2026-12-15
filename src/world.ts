@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, mat, nightTinted, plane } from './kit';
+import { buildTower } from './models/tower';
+import { buildEntrance } from './models/entrance';
 import {
   BLOCKS, Block, CHUTES, FOOTBRIDGE, GOLD, LAGOON, PARK, PIER, STAFF_WHITE, TOWER, lagoonLamps,
 } from './siteplan';
@@ -24,149 +27,16 @@ export interface World {
   sun: THREE.DirectionalLight;
 }
 
-const matCache = new Map<string, THREE.MeshStandardMaterial>();
-const nightTinted: THREE.MeshStandardMaterial[] = [];
-
-function mat(color: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) {
-  const key = color + JSON.stringify(opts);
-  let m = matCache.get(key);
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...opts });
-    matCache.set(key, m);
-    nightTinted.push(m);
-  }
-  return m;
-}
-
-/** Collects bulb positions; drawn as one point cloud. */
-class Bulbs {
-  pts: number[] = [];
-  add(x: number, y: number, z: number) {
-    this.pts.push(x, y, z);
-  }
-  line(a: THREE.Vector3Like, b: THREE.Vector3Like, spacing = 2.5) {
-    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-    const len = Math.hypot(dx, dy, dz);
-    const n = Math.max(1, Math.round(len / spacing));
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      this.add(a.x + dx * t, a.y + dy * t, a.z + dz * t);
-    }
-  }
-  rect(cx: number, cz: number, w: number, d: number, y: number, spacing = 2.5) {
-    const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-    this.line({ x: x0, y, z: z0 }, { x: x1, y, z: z0 }, spacing);
-    this.line({ x: x1, y, z: z0 }, { x: x1, y, z: z1 }, spacing);
-    this.line({ x: x1, y, z: z1 }, { x: x0, y, z: z1 }, spacing);
-    this.line({ x: x0, y, z: z1 }, { x: x0, y, z: z0 }, spacing);
-  }
-  corners(cx: number, cz: number, w: number, d: number, y0: number, y1: number, spacing = 2.5) {
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const x = cx + (sx * w) / 2, z = cz + (sz * d) / 2;
-      this.line({ x, y: y0, z }, { x, y: y1, z }, spacing);
-    }
-  }
-  ring(cx: number, cz: number, r: number, y: number, spacing = 2.5) {
-    const n = Math.max(8, Math.round((Math.PI * 2 * r) / spacing));
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      this.add(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r);
-    }
-  }
-  /** Outline a box: top edges, a band at half height, and the vertical corners. */
-  outlineBox(cx: number, cz: number, w: number, d: number, y0: number, y1: number) {
-    const o = 0.6; // sit just proud of the wall
-    this.rect(cx, cz, w + o, d + o, y1, 1.6);
-    for (let y = y0 + 12; y < y1 - 4; y += 12) this.rect(cx, cz, w + o, d + o, y, 2.2);
-    this.corners(cx, cz, w + o, d + o, y0 + 2, y1, 1.6);
-    // Vertical pilasters every 20 ft on the long faces
-    const pil = (x0: number, z0: number, x1: number, z1: number) => {
-      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / 20);
-      for (let i = 1; i < n; i++) {
-        const t = i / n;
-        this.line({ x: x0 + (x1 - x0) * t, y: y0 + 3, z: z0 + (z1 - z0) * t }, { x: x0 + (x1 - x0) * t, y: y1, z: z0 + (z1 - z0) * t }, 2.2);
-      }
-    };
-    const hx = (w + o) / 2, hz = (d + o) / 2;
-    pil(cx - hx, cz - hz, cx + hx, cz - hz);
-    pil(cx - hx, cz + hz, cx + hx, cz + hz);
-    pil(cx - hx, cz - hz, cx - hx, cz + hz);
-    pil(cx + hx, cz - hz, cx + hx, cz + hz);
-  }
-}
-
-function circleTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.35, 'rgba(255,240,210,0.9)');
-  grad.addColorStop(1, 'rgba(255,200,120,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
-
-function labelSprite(text: string, sub?: string) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const g = c.getContext('2d')!;
-  g.fillStyle = 'rgb(28,24,18)';
-  g.beginPath();
-  g.roundRect(4, 4, 504, 120, 18);
-  g.fill();
-  g.fillStyle = '#f7ecd0';
-  g.font = '600 44px Georgia, serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, 256, sub ? 52 : 64, 480);
-  if (sub) {
-    g.font = '26px Georgia, serif';
-    g.fillStyle = '#cdbb8e';
-    g.fillText(sub, 256, 96, 480);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, fog: false, toneMapped: false }));
-  s.scale.set(48, 12, 1);
-  s.renderOrder = 10;
-  return s;
-}
-
-function box(w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y + h / 2, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** A projecting cornice band around the top of a box, open in the middle so roofs keep their color. */
-function cornice(w: number, d: number, m: THREE.Material, x: number, y: number, z: number, t = 2) {
-  const g = new THREE.Group();
-  g.add(box(w + t, 3, t, m, x, y, z - d / 2));
-  g.add(box(w + t, 3, t, m, x, y, z + d / 2));
-  g.add(box(t, 3, d, m, x - w / 2, y, z));
-  g.add(box(t, 3, d, m, x + w / 2, y, z));
-  return g;
-}
-
-function plane(w: number, d: number, m: THREE.Material, x: number, y: number, z: number) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, y, z);
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 export function buildWorld(): World {
   const root = new THREE.Group();
   const colliders: Collider[] = [];
   const labels: Label[] = [];
   const bulbs = new Bulbs();
-  const solid = (cx: number, cz: number, w: number, d: number, y0: number, y1: number) =>
+  const balusters = new Balusters();
+  const solid = (cx: number, cz: number, w: number, d: number, y0: number, y1: number) => {
     colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, minY: y0, maxY: y1 });
+  };
+  const ctx: BuildCtx = { root, bulbs, balusters, solid };
 
   const white = mat(STAFF_WHITE);
   const gold = mat(GOLD, { metalness: 0.4, roughness: 0.5 });
@@ -297,19 +167,6 @@ export function buildWorld(): World {
             bulbs.add(b.x + Math.cos(a) * Math.cos(phi) * (r + 0.5), y1 + Math.sin(phi) * (r + 0.5), b.z + Math.sin(a) * Math.cos(phi) * (r + 0.5));
           }
         }
-        // The Creation angel over the Surf Avenue gate: 40 ft tall, 80 ft wings (stand-in)
-        if (b.id === 'creation') {
-          const fz = b.z - b.d / 2 - 2;
-          root.add(box(8, 40, 6, white, b.x, y1 - 12, fz));
-          const wingM = mat('#f6f2e8');
-          for (const s of [-1, 1]) {
-            const wing = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 1.5), wingM);
-            wing.position.set(b.x + s * 20, y1 + 14, fz);
-            wing.rotation.z = s * 0.35;
-            wing.castShadow = true;
-            root.add(wing);
-          }
-        }
         solid(b.x, b.z, b.w, b.d, y0, y1 + r);
         break;
       }
@@ -331,30 +188,7 @@ export function buildWorld(): World {
         break;
       }
       case 'gate': {
-        const pierW = 12, opening = b.w - pierW * 2;
-        for (const s of [-1, 1]) {
-          const px = b.x + s * (opening / 2 + pierW / 2);
-          root.add(box(pierW, b.h, b.d, m, px, y0, b.z));
-          solid(px, b.z, pierW, b.d, y0, y1);
-          // Gold columns on the Surf Avenue face
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 52, 16), gold);
-          col.position.set(px, 26, b.z - b.d / 2 - 3);
-          col.castShadow = true;
-          root.add(col);
-          solid(px, b.z - b.d / 2 - 3, 5, 5, 0, 52);
-          bulbs.line({ x: px, y: 2, z: b.z - b.d / 2 - 5.8 }, { x: px, y: 52, z: b.z - b.d / 2 - 5.8 });
-        }
-        root.add(box(opening, b.h - 52, b.d, m, b.x, 52, b.z));
-        root.add(cornice(b.w, b.d, gold, b.x, y1 - 3, b.z, 3));
-        // Figure crowning the arch (stand-in)
-        root.add(box(5, 16, 5, gold, b.x, y1 + 4, b.z - b.d / 2 + 6));
-        bulbs.outlineBox(b.x, b.z, b.w + 4, b.d + 4, y0, y1 + 4);
-        // Arch opening outline on both faces
-        for (const fz of [b.z - b.d / 2 - 0.7, b.z + b.d / 2 + 0.7]) {
-          for (let a = 0; a <= Math.PI; a += Math.PI / 20) {
-            bulbs.add(b.x + Math.cos(a) * (opening / 2), 40 + Math.sin(a) * 12, fz);
-          }
-        }
+        buildEntrance(ctx, b.x, b.d);
         break;
       }
       case 'ship': {
@@ -414,79 +248,13 @@ export function buildWorld(): World {
         break;
     }
     const lab = labelSprite(b.name, b.confidence === 'guess' ? 'position guessed' : undefined);
-    lab.position.set(b.x, y1 + 34, b.z);
+    lab.position.set(b.x, b.shape === 'gate' ? 135 : y1 + 34, b.shape === 'gate' ? 0 : b.z);
     root.add(lab);
     labels.push({ sprite: lab, block: b });
   }
 
   // --- Beacon Tower ---------------------------------------------------------
-  // Modeled on the Giralda in Seville; 50 ft square, 375 ft to the eagle.
-  {
-    const { x, z } = TOWER;
-    const stages: [number, number, number][] = [
-      // [size, y0, y1]
-      [50, 0, 200],
-      [40, 200, 258],
-      [26, 260, 300],
-      [18, 300, 330],
-    ];
-    for (const [s, a, b] of stages) {
-      root.add(box(s, b - a, s, white, x, a, z));
-      root.add(cornice(s, s, gold, x, b - 3, z));
-      bulbs.corners(x, z, s + 2.2, s + 2.2, a + 1, b, 2);
-      bulbs.rect(x, z, s + 2.4, s + 2.4, b, 2);
-    }
-    // Horizontal bands of light up the shaft
-    for (let y = 25; y < 200; y += 25) {
-      root.add(cornice(50, 50, gold, x, y - 1.5, z, 1.2));
-      bulbs.rect(x, z, 52.4, 52.4, y + 0.6, 2);
-    }
-    // Great arched portal at the foot of each face, and tall window bays up the shaft
-    for (const [dx, dz, rw, rd] of [[0, -25.3, 20, 1], [0, 25.3, 20, 1], [-25.3, 0, 1, 20], [25.3, 0, 1, 20]]) {
-      root.add(box(rw, 26, rd, mat('#2c2a27'), x + dx, 0, z + dz));
-      for (const [bx, bz] of [[rw > 1 ? -12 : 0, rd > 1 ? -12 : 0], [rw > 1 ? 12 : 0, rd > 1 ? 12 : 0]]) {
-        root.add(box(rw > 1 ? 5 : 1, 40, rd > 1 ? 5 : 1, mat('#4a4640'), x + dx + bx, 110, z + dz + bz));
-      }
-    }
-    // Arched openings suggested on the belfry stage
-    const dark = mat('#2c2a27');
-    for (const [dx, dz, rw, rd] of [[0, -20.3, 22, 1], [0, 20.3, 22, 1], [-20.3, 0, 1, 22], [20.3, 0, 1, 22]]) {
-      root.add(box(rw, 34, rd, dark, x + dx, 212, z + dz));
-    }
-    // Observation deck at 260 ft with a balustrade
-    root.add(box(44, 2, 44, white, x, 258, z));
-    for (const [dx, dz, w, d] of [[0, -21.5, 44, 1], [0, 21.5, 44, 1], [-21.5, 0, 1, 44], [21.5, 0, 1, 44]]) {
-      root.add(box(w, 3.5, d, white, x + dx, 260, z + dz));
-      colliders.push({
-        minX: x + dx - w / 2, maxX: x + dx + w / 2, minZ: z + dz - d / 2, maxZ: z + dz + d / 2, minY: 258, maxY: 264,
-      });
-    }
-    bulbs.rect(x, z, 44.5, 44.5, 263.8, 2);
-    // Lantern, dome, spire, ball and eagle
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 20, 20), white);
-    lantern.position.set(x, 340, z);
-    root.add(lantern);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(7.5, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gold);
-    dome.position.set(x, 350, z);
-    root.add(dome);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(2, 12, 10), gold);
-    spire.position.set(x, 362, z);
-    root.add(spire);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 10), gold);
-    ball.position.set(x, 369, z);
-    root.add(ball);
-    root.add(box(6, 3, 1.5, gold, x, 372, z));
-    bulbs.ring(x, z, 7.4, 330, 1.6);
-    bulbs.ring(x, z, 7.4, 350, 1.6);
-    bulbs.line({ x, y: 350, z }, { x, y: 375, z }, 1.5);
-    solid(x, z, 50, 50, 0, 258);
-    solid(x, z, 26, 26, 260, 330);
-    const lab = labelSprite('Beacon Tower', '375 ft');
-    lab.position.set(x, 395, z);
-    lab.scale.set(96, 24, 1);
-    root.add(lab);
-    labels.push({ sprite: lab, block: null });
-  }
+  labels.push({ sprite: buildTower(ctx), block: null });
 
   // --- Maxim's captive airships (1905), just north of the tower -------------
   const airships = new THREE.Group();
@@ -627,6 +395,8 @@ export function buildWorld(): World {
     }
   }
 
+  root.add(balusters.build(mat(STAFF_WHITE)));
+
   // --- Bulbs ----------------------------------------------------------------
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(bulbs.pts, 3));
@@ -646,9 +416,9 @@ export function buildWorld(): World {
 
   // Searchlight on top of the tower
   const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(60, 1400, 24, 1, true),
+    new THREE.ConeGeometry(40, 1400, 24, 1, true),
     new THREE.MeshBasicMaterial({
-      color: '#fff3d6', transparent: true, opacity: 0.035, blending: THREE.AdditiveBlending,
+      color: '#fff3d6', transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending,
       depthWrite: false, side: THREE.DoubleSide,
     }),
   );

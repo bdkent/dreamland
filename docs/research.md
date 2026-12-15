@@ -73,8 +73,8 @@ Origin at the Surf Avenue curb on the centerline of old West 8th Street. +x east
 | Attraction | Where | What it looked like | Size |
 |---|---|---|---|
 | **Beacon Tower** | North end of lagoon | Modeled on the Giralda in Seville. "French Renaissance" in some accounts. Pure white with gold; large arches, bas‑reliefs by Perry Hinton; ball‑and‑eagle finial; rotating searchlight on top; two elevators (no stairs) to an observation deck with a ~50‑mile view; held 600,000 gal water tanks for the Chutes and fire service. | 50 × 50 ft base; **375 ft** tall (370 and 275 also appear; 375 is the majority figure) |
-| **Main entrance** | Surf Ave | Proscenium‑style arch with huge gold‑decorated columns, a figure on top; smaller portals along Surf Ave. | 150 deep × 50 wide × 75 high |
-| **Creation** (1905) | Surf Ave, by the east promenade | Huge domed building; over the gate a winged angel cast from molds of the 1904 St. Louis fair figure. | 150 × 200 ft, 90 ft tall; angel ~40 ft tall, ~80 ft wingspan |
+| **Main entrance** | Surf Ave | 1904: proscenium‑style arch with gold‑decorated columns and a figure on top. From 1905 (per the 1908 photograph "Entrance to Dreamland, Coney Island"): a huge pointed arch with a carved, scalloped border; inside its left side a colossal winged woman (cast from the St. Louis *Creation* figure) with arms raised to her bowed head and wings sweeping up over the arch; carved clouds and a sunburst of electric rays with a DREAMLAND sign on the crown; a great curved shell behind. | Passage 150 deep × 50 wide × 75 high |
+| **Creation** (1905) | Surf Ave, by the east promenade | Huge domed building for the Creation show. The winged figure cast from the St. Louis original stood in the main entrance arch (see above). | 150 × 200 ft, 90 ft tall; figure ~40 ft tall, ~80 ft wingspan |
 | **Bostock's Arena** | Right of main entrance (NE) | Semicircular Grecian building; animal show. | — |
 | **Our Boys in Blue** | Left of main entrance | Blue‑painted, semi‑medieval, turreted walls. | — |
 | **Baby Incubators** | NW corner, near Surf Ave | German farmhouse: brick ground floor, half‑timbered upper floor. | — |
