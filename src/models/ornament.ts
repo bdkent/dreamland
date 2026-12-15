@@ -1,0 +1,385 @@
+import * as THREE from 'three';
+import { pointedArchPoints, mat } from '../kit';
+
+// Shared ornament and roof shapes for the promenade buildings.
+
+export type P2 = { x: number; y: number };
+
+/** Outline of a pointed (Gothic) arch, `w` wide and `h` to the apex, bottom center at (ox, oy). */
+export function pointedArch(w: number, h: number, ox = 0, oy = 0, segs = 8): THREE.Vector2[] {
+  const halfW = w / 2;
+  const radius = w * 0.85;
+  const rise = Math.sqrt(radius * radius - (radius - halfW) ** 2);
+  const spring = Math.max(0, h - rise);
+  return pointedArchPoints(halfW, spring, radius, segs).map((p) => new THREE.Vector2(p.x + ox, p.y + oy));
+}
+
+/** Outline of a round arch, `w` wide and `h` to the crown, bottom center at (ox, oy). */
+export function roundArch(w: number, h: number, ox = 0, oy = 0, segs = 12): THREE.Vector2[] {
+  const r = w / 2;
+  const pts = [new THREE.Vector2(ox - r, oy)];
+  for (let i = 0; i <= segs; i++) {
+    const a = Math.PI - (i / segs) * Math.PI;
+    pts.push(new THREE.Vector2(ox + Math.cos(a) * r, oy + Math.max(0, h - r) + Math.sin(a) * r));
+  }
+  pts.push(new THREE.Vector2(ox + r, oy));
+  return pts;
+}
+
+export function circle(r: number, ox: number, oy: number, segs = 12): THREE.Vector2[] {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    pts.push(new THREE.Vector2(ox + Math.cos(a) * r, oy + Math.sin(a) * r));
+  }
+  return pts;
+}
+
+export function rect(w: number, h: number, ox: number, oy: number): THREE.Vector2[] {
+  return [new THREE.Vector2(ox - w / 2, oy), new THREE.Vector2(ox - w / 2, oy + h), new THREE.Vector2(ox + w / 2, oy + h), new THREE.Vector2(ox + w / 2, oy)];
+}
+
+/**
+ * A flat wall `w` wide and `h` high with openings cut through it, extruded
+ * `depth` toward -z so its front face lies on z = 0. Bottom center at origin.
+ */
+export function pierced(w: number, h: number, holes: THREE.Vector2[][], depth: number) {
+  const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, h), new THREE.Vector2(-w / 2, h)]);
+  for (const hole of holes) s.holes.push(new THREE.Path(hole));
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 6 });
+  geo.translate(0, 0, -depth);
+  return geo;
+}
+
+/** An extruded outline (e.g. an arch moulding) of thickness `depth`, front at z = 0. */
+export function solidShape(pts: THREE.Vector2[], depth: number, holes: THREE.Vector2[][] = []) {
+  const s = new THREE.Shape(pts);
+  for (const h of holes) s.holes.push(new THREE.Path(h));
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 6 });
+  geo.translate(0, 0, -depth);
+  return geo;
+}
+
+/** A band following an open outline (the arch line without its feet), `t` wide. */
+export function archBand(pts: THREE.Vector2[], t: number, depth: number) {
+  const inner = pts.slice(1, -1);
+  const outer = inner.map((p, i) => {
+    const a = inner[Math.max(0, i - 1)], b = inner[Math.min(inner.length - 1, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+    return new THREE.Vector2(p.x - (dy / l) * t, p.y + (dx / l) * t);
+  });
+  return solidShape([...inner, ...outer.reverse()], depth);
+}
+
+function buildGeo(tris: number[][]) {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (const t of tris) {
+    pos.push(...t);
+    for (let i = 0; i < 3; i++) uv.push(t[i * 3] / 10, (t[i * 3 + 1] + t[i * 3 + 2]) / 10);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+type V3 = [number, number, number];
+const tri = (a: V3, b: V3, c: V3) => [...a, ...b, ...c];
+const quad = (a: V3, b: V3, c: V3, d: V3) => [tri(a, b, c), tri(a, c, d)];
+
+/**
+ * Truncated pyramid: bottom w0 x d0 at y = 0, top w1 x d1 at y = h. With a zero
+ * top this is a pyramid; with a zero-depth top along one axis it is a hip roof.
+ * Open at the bottom and closed on top.
+ */
+export function frustum(w0: number, d0: number, w1: number, d1: number, h: number) {
+  const a: V3 = [-w0 / 2, 0, d0 / 2], b: V3 = [w0 / 2, 0, d0 / 2], c: V3 = [w0 / 2, 0, -d0 / 2], d: V3 = [-w0 / 2, 0, -d0 / 2];
+  const A: V3 = [-w1 / 2, h, d1 / 2], B: V3 = [w1 / 2, h, d1 / 2], C: V3 = [w1 / 2, h, -d1 / 2], D: V3 = [-w1 / 2, h, -d1 / 2];
+  const t = [...quad(a, b, B, A), ...quad(b, c, C, B), ...quad(c, d, D, C), ...quad(d, a, A, D)];
+  if (w1 > 0 && d1 > 0) t.push(...quad(A, B, C, D));
+  // underside, so overhanging eaves are not see-through from below
+  t.push(...quad(a, d, c, b));
+  return buildGeo(t);
+}
+
+/** Hip roof over w x d with the ridge along the longer side. */
+export function hipRoof(w: number, d: number, h: number) {
+  return w >= d ? frustum(w, d, w - d, 0, h) : frustum(w, d, 0, d - w, h);
+}
+
+/** Gable roof over w x d, ridge along x, gable ends facing +-x. */
+export function gableRoof(w: number, d: number, h: number) {
+  const a: V3 = [-w / 2, 0, d / 2], b: V3 = [w / 2, 0, d / 2], c: V3 = [w / 2, 0, -d / 2], dd: V3 = [-w / 2, 0, -d / 2];
+  const r0: V3 = [-w / 2, h, 0], r1: V3 = [w / 2, h, 0];
+  return buildGeo([...quad(a, b, r1, r0), ...quad(c, dd, r0, r1), tri(b, c, r1), tri(dd, a, r0), ...quad(a, dd, c, b)]);
+}
+
+/** A cone-and-drum tower roof: a pointed spire with `sides` faces. */
+export function spire(r: number, h: number, sides = 8) {
+  const g = new THREE.ConeGeometry(r, h, sides);
+  g.translate(0, h / 2, 0);
+  return g;
+}
+
+/** A ribbed globe like the ones on Fighting the Flames and the promenade columns. */
+export function ribbedGlobe(r: number, ribs = 12) {
+  const g = new THREE.SphereGeometry(r, ribs * 2, 10);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = 1 + 0.06 * Math.cos(a * ribs);
+    p.setX(i, x * k);
+    p.setZ(i, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A standing figure about `h` tall (helmeted fireman, saint, guardsman): enough to read at a distance. */
+export function figure(h: number) {
+  const s = h / 6;
+  const parts: THREE.BufferGeometry[] = [];
+  const body = new THREE.LatheGeometry(
+    [[0.01, 0], [1.0, 0], [0.9, 1.5], [0.7, 3.0], [0.85, 4.0], [0.9, 4.4], [0.45, 4.7], [0.01, 4.8]].map(([r, y]) => new THREE.Vector2(r * s, y * s)),
+    10,
+  );
+  parts.push(body);
+  const head = new THREE.SphereGeometry(0.5 * s, 10, 8);
+  head.translate(0, 5.3 * s, 0);
+  parts.push(head);
+  const hat = new THREE.CylinderGeometry(0.45 * s, 0.75 * s, 0.4 * s, 10);
+  hat.translate(0, 5.8 * s, 0);
+  parts.push(hat);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.CylinderGeometry(0.22 * s, 0.28 * s, 2.4 * s, 6);
+    arm.rotateZ(side * 0.25);
+    arm.translate(side * 1.05 * s, 3.4 * s, 0.1 * s);
+    parts.push(arm);
+  }
+  return mergeAll(parts);
+}
+
+export function mergeAll(parts: THREE.BufferGeometry[]) {
+  const ni = parts.map((p) => {
+    const g = p.index ? p.toNonIndexed() : p;
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    g.clearGroups();
+    return g;
+  });
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  for (const g of ni) {
+    pos.push(...(g.attributes.position.array as Float32Array));
+    nor.push(...(g.attributes.normal.array as Float32Array));
+    if (g.attributes.uv) uv.push(...(g.attributes.uv.array as Float32Array));
+    else uv.push(...new Array(g.attributes.position.count * 2).fill(0));
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
+}
+
+// --- Canvas textures ---------------------------------------------------------
+
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat?: [number, number]) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  if (repeat) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat[0], repeat[1]);
+  }
+  return t;
+}
+
+const texCache = new Map<string, THREE.Texture>();
+function cached(key: string, make: () => THREE.Texture) {
+  let t = texCache.get(key);
+  if (!t) { t = make(); texCache.set(key, t); }
+  return t;
+}
+
+/** A painted sign: lettering on a transparent or colored ground. */
+export function signMat(text: string, opts: { w?: number; h?: number; bg?: string; fg?: string; font?: string; border?: string } = {}) {
+  const { w = 1024, h = 128, bg = 'rgba(0,0,0,0)', fg = '#3a2f22', font = 'bold 84px Georgia, serif', border } = opts;
+  const tex = cached('sign:' + text + JSON.stringify(opts), () => canvasTex(w, h, (g) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    if (border) { g.strokeStyle = border; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); }
+    g.fillStyle = fg;
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, w / 2, h / 2 + 4, w - 40);
+  }));
+  return new THREE.MeshStandardMaterial({ map: tex, transparent: bg.includes('rgba(0,0,0,0)'), roughness: 0.7, alphaTest: 0.05 });
+}
+
+/** A textured material that tiles every `ft` feet on box faces sized w x h. */
+export function tiled(kind: 'diaper' | 'brick' | 'timber' | 'tiles' | 'shingle' | 'clapboard' | 'stone', repeat: [number, number]) {
+  const make: Record<typeof kind, () => THREE.Texture> = {
+    // Doge's Palace: lozenges of rose and cream brick
+    diaper: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#efe2cc'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#d9a99a';
+      for (const [cx, cy] of [[64, 64], [0, 0], [128, 0], [0, 128], [128, 128]]) {
+        g.beginPath(); g.moveTo(cx, cy - 46); g.lineTo(cx + 46, cy); g.lineTo(cx, cy + 46); g.lineTo(cx - 46, cy); g.closePath(); g.fill();
+      }
+      g.fillStyle = '#efe2cc';
+      for (const [cx, cy] of [[64, 64], [0, 0], [128, 0], [0, 128], [128, 128]]) {
+        g.beginPath(); g.moveTo(cx, cy - 30); g.lineTo(cx + 30, cy); g.lineTo(cx, cy + 30); g.lineTo(cx - 30, cy); g.closePath(); g.fill();
+      }
+    }),
+    brick: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#d8c9b4'; g.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
+        const tone = 150 + ((r * 7 + c * 13) % 5) * 8;
+        g.fillStyle = `rgb(${tone},${tone * 0.48},${tone * 0.36})`;
+        g.fillRect(c * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14);
+      }
+    }),
+    // Half-timbering: dark posts, rails and braces over cream plaster
+    timber: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#efe6d2'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#4a3324';
+      g.fillRect(0, 0, 10, 128); g.fillRect(118, 0, 10, 128); g.fillRect(59, 0, 10, 128);
+      g.fillRect(0, 0, 128, 9); g.fillRect(0, 60, 128, 8); g.fillRect(0, 119, 128, 9);
+      g.lineWidth = 9; g.strokeStyle = '#4a3324';
+      g.beginPath(); g.moveTo(5, 64); g.lineTo(64, 5); g.moveTo(64, 5); g.lineTo(123, 64); g.moveTo(5, 123); g.lineTo(64, 64); g.lineTo(123, 123); g.stroke();
+    }),
+    tiles: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#4f4a46'; g.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 8; r++) {
+        g.fillStyle = r % 2 ? '#5d5752' : '#56504b';
+        g.fillRect(0, r * 16, 128, 12);
+        g.fillStyle = '#3a3633';
+        for (let c = 0; c < 8; c++) g.fillRect(c * 16 + (r % 2) * 8, r * 16, 2, 14);
+      }
+    }),
+    shingle: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#6b4c3a'; g.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
+        const t = 95 + ((r * 5 + c * 11) % 7) * 6;
+        g.fillStyle = `rgb(${t},${t * 0.62},${t * 0.48})`;
+        g.beginPath();
+        g.roundRect(c * 15 + (r % 2) * 7 - 4, r * 13, 13, 14, [0, 0, 6, 6]);
+        g.fill();
+      }
+    }),
+    clapboard: () => canvasTex(64, 64, (g) => {
+      g.fillStyle = '#f3eee2'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#cfc8b8';
+      for (let r = 0; r < 8; r++) g.fillRect(0, r * 8 + 6, 64, 2);
+    }),
+    stone: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#e9e1cf'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#cfc5ae';
+      for (let r = 0; r < 4; r++) { g.fillRect(0, r * 32, 128, 2); for (let c = 0; c < 3; c++) g.fillRect(c * 48 + (r % 2) * 24, r * 32, 2, 32); }
+    }),
+  };
+  const base = cached('tile:' + kind, make[kind]);
+  const tex = base.clone();
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.needsUpdate = true;
+  return mat('#ffffff', { map: tex, roughness: 0.9 } as Partial<THREE.MeshStandardMaterialParameters>);
+}
+
+/** A painted scenic canvas: the Alps, or a street of buildings. */
+export function scenery(kind: 'alps' | 'street') {
+  return cached('scene:' + kind, () => canvasTex(1024, 512, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 512);
+    sky.addColorStop(0, '#8fb3d6'); sky.addColorStop(1, '#e4eef2');
+    g.fillStyle = sky; g.fillRect(0, 0, 1024, 512);
+    if (kind === 'alps') {
+      const range = (base: number, amp: number, color: string, snow: boolean, seed: number) => {
+        g.fillStyle = color;
+        g.beginPath(); g.moveTo(0, 512);
+        const peaks: [number, number][] = [];
+        for (let x = 0; x <= 1024; x += 64) {
+          const y = base - amp * (0.5 + 0.5 * Math.sin(x * 0.011 + seed) * Math.cos(x * 0.004 + seed * 2));
+          peaks.push([x, y]);
+          g.lineTo(x, y);
+        }
+        g.lineTo(1024, 512); g.closePath(); g.fill();
+        if (snow) {
+          g.fillStyle = '#f7f7f4';
+          for (let i = 1; i < peaks.length - 1; i++) {
+            const [x, y] = peaks[i];
+            if (y < base - amp * 0.55) {
+              g.beginPath(); g.moveTo(x - 30, y + 34); g.lineTo(x, y); g.lineTo(x + 30, y + 34); g.lineTo(x + 10, y + 26); g.lineTo(x - 8, y + 36); g.closePath(); g.fill();
+            }
+          }
+        }
+      };
+      range(300, 220, '#7d8ea3', true, 1.3);
+      range(380, 150, '#5f7564', false, 4.1);
+      g.fillStyle = '#4d6b3f'; g.fillRect(0, 420, 1024, 92);
+      for (let x = 10; x < 1024; x += 26) { g.fillStyle = '#2f4a2a'; g.beginPath(); g.moveTo(x, 440); g.lineTo(x + 9, 400 - (x % 3) * 8); g.lineTo(x + 18, 440); g.fill(); }
+      // a chalet
+      g.fillStyle = '#8a5a36'; g.fillRect(700, 392, 70, 40); g.fillStyle = '#5a3a22'; g.beginPath(); g.moveTo(690, 395); g.lineTo(735, 365); g.lineTo(780, 395); g.fill();
+    } else {
+      g.fillStyle = '#6d6a66'; g.fillRect(0, 0, 1024, 512);
+      for (let b = 0; b < 6; b++) {
+        const x = b * 170 + 6, hgt = 330 + (b % 3) * 50;
+        g.fillStyle = ['#8d7f70', '#a08d78', '#7d7570'][b % 3];
+        g.fillRect(x, 512 - hgt, 160, hgt);
+        g.fillStyle = '#2d2a28';
+        for (let r = 0; r < 8; r++) for (let c = 0; c < 4; c++) if (512 - hgt + 20 + r * 44 < 470) g.fillRect(x + 16 + c * 36, 512 - hgt + 20 + r * 44, 18, 28);
+      }
+    }
+  }));
+}
+
+/** Window grid texture (dark panes in pale frames), for long side walls. */
+export function windowsMat(cols: number, rows: number, wall = '#efe8d8', pane = '#3a3e44') {
+  const tex = cached(`win:${wall}:${pane}`, () => canvasTex(64, 64, (g) => {
+    g.fillStyle = wall; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = pane; g.fillRect(18, 12, 28, 40);
+    g.fillStyle = wall; g.fillRect(31, 12, 2, 40); g.fillRect(18, 30, 28, 2);
+  })).clone();
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(cols, rows);
+  tex.needsUpdate = true;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+}
+
+/**
+ * Bulb positions that spell `text` in block capitals, `height` feet tall,
+ * centered on x = 0 with the baseline at y = 0. Read off a canvas raster.
+ */
+export function bulbText(text: string, height: number, spacing = 1.3, maxWidth = Infinity): P2[] {
+  const px = 8; // pixels per foot
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d')!;
+  const font = `bold ${Math.round(height * px * 1.36)}px Arial, Helvetica, sans-serif`;
+  g.font = font;
+  let w = g.measureText(text).width / px + 2;
+  const squeeze = Math.min(1, maxWidth / w);
+  w = Math.min(w, maxWidth);
+  c.width = Math.ceil(w * px);
+  c.height = Math.ceil(height * px * 1.5);
+  g.font = font;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  g.setTransform(squeeze, 0, 0, 1, c.width / 2, 0);
+  g.lineWidth = px * 0.9;
+  g.strokeStyle = '#fff';
+  g.strokeText(text, 0, height * px * 1.2);
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  const out: P2[] = [];
+  const step = Math.max(1, Math.round(spacing * px));
+  for (let y = 0; y < c.height; y += step) {
+    for (let x = 0; x < c.width; x += step) {
+      if (data[(y * c.width + x) * 4 + 3] > 120) out.push({ x: x / px - w / 2, y: (height * px * 1.2 - y) / px });
+    }
+  }
+  return out;
+}
