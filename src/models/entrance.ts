@@ -15,12 +15,12 @@ import { STAFF_WHITE } from '../siteplan';
 const OUT = { halfW: 42, spring: 14, radius: 70 };
 const IN = { halfW: 23, spring: 22, radius: 38 };
 
-export function buildEntrance(ctx: BuildCtx, cx: number, depth: number) {
+export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 2) {
   const { root, bulbs, solid } = ctx;
   const white = mat(STAFF_WHITE);
   const carved = mat('#ebe4d2');
   const inside = mat('#bfb7a3');
-  const z0 = 2; // facade front, just behind the Surf Avenue curb
+  const z0 = front; // facade front, at the Surf Avenue curb
   const faceDepth = 10;
 
   const outerPts = pointedArchPoints(OUT.halfW, OUT.spring, OUT.radius);

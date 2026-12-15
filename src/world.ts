@@ -3,7 +3,8 @@ import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, m
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import {
-  BLOCKS, Block, CHUTES, FOOTBRIDGE, GOLD, LAGOON, PARK, PIER, STAFF_WHITE, TOWER, lagoonLamps,
+  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, FOOTBRIDGE, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
+  TOWER, lagoonLamps, surfZ,
 } from './siteplan';
 
 /** Axis-aligned solid the player cannot walk through. */
@@ -47,16 +48,26 @@ export function buildWorld(): World {
   const paving = mat('#b8a382', { roughness: 1 });
   const road = mat('#6e6656', { roughness: 1 });
   const noGlow = new Set<THREE.Material>([ground, sand, paving, road]);
-  root.add(plane(1400, PARK.beach + 200, ground, 0, 0, (PARK.beach - 200) / 2));
-  root.add(plane(1400, PARK.water - PARK.beach + 40, sand, 0, 0.02, (PARK.beach + PARK.water) / 2 + 10));
-  // Promenades and the court around the lagoon
-  root.add(plane(50, PARK.beach - 150, paving, 155, 0.04, (PARK.beach + 150) / 2));
-  root.add(plane(50, PARK.beach - 150, paving, -155, 0.04, (PARK.beach + 150) / 2));
-  root.add(plane(260, 470, paving, 0, 0.03, 600));
-  // Surf Avenue with trolley tracks
-  root.add(plane(1400, 70, road, 0, 0.05, -35));
+  root.add(plane(1600, PARK.beach + 300, ground, 50, 0, (PARK.beach - 300) / 2));
+  root.add(plane(1600, PARK.water - PARK.beach + 40, sand, 50, 0.02, (PARK.beach + PARK.water) / 2 + 10));
+  // Board walks over the whole park, and the oval track around the lake
+  const parkW = PARK.east - PARK.west;
+  root.add(plane(parkW, PARK.beach - 30, paving, (PARK.west + PARK.east) / 2, 0.03, (PARK.beach + 30) / 2));
+  const track = new THREE.Mesh(new THREE.CircleGeometry(1, 64), mat('#c9b48e', { roughness: 1 }));
+  noGlow.add(track.material as THREE.Material);
+  track.rotation.x = -Math.PI / 2;
+  track.scale.set(COURT.w / 2, COURT.d / 2, 1);
+  track.position.set(COURT.x, 0.05, COURT.z);
+  track.receiveShadow = true;
+  root.add(track);
+  // Surf Avenue with trolley tracks, running about 6 degrees off the park grid
+  const surf = new THREE.Group();
+  surf.position.set(SURF.x, 0, SURF.z);
+  surf.rotation.y = -SURF.angle;
+  root.add(surf);
+  surf.add(plane(1800, SURF.width, road, 0, 0.06, -SURF.width / 2));
   const rail = mat('#3b3a37', { metalness: 0.6, roughness: 0.4 });
-  for (const z of [-28, -23, -47, -42]) root.add(box(1400, 0.3, 0.4, rail, 0, 0.05, z));
+  for (const z of [-28, -23, -47, -42]) surf.add(box(1800, 0.3, 0.4, rail, 0, 0.06, z));
 
   // Ocean
   const ocean = new THREE.Mesh(
@@ -79,6 +90,19 @@ export function buildWorld(): World {
   root.add(box(LAGOON.w + 6, 1.5, 3, coping, LAGOON.x, 0, lz0));
   root.add(box(3, 1.5, LAGOON.d, coping, LAGOON.x - LAGOON.w / 2 - 1.5, 0, LAGOON.z));
   root.add(box(3, 1.5, LAGOON.d, coping, LAGOON.x + LAGOON.w / 2 + 1.5, 0, LAGOON.z));
+
+  // The circus ring at the north end of the lake
+  {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(CIRCUS_RING.r, CIRCUS_RING.r + 1, 3, 40), mat('#e9e3d3'));
+    ring.position.set(CIRCUS_RING.x, 1.5, CIRCUS_RING.z);
+    ring.receiveShadow = true;
+    root.add(ring);
+    const sawdust = new THREE.Mesh(new THREE.CircleGeometry(CIRCUS_RING.r - 3, 40), mat('#c8a774', { roughness: 1 }));
+    sawdust.rotation.x = -Math.PI / 2;
+    sawdust.position.set(CIRCUS_RING.x, 3.05, CIRCUS_RING.z);
+    root.add(sawdust);
+    bulbs.ring(CIRCUS_RING.x, CIRCUS_RING.z, CIRCUS_RING.r + 0.6, 3.2, 1.8);
+  }
 
   // Lamp columns with glass globes
   for (const p of lagoonLamps()) {
@@ -188,7 +212,7 @@ export function buildWorld(): World {
         break;
       }
       case 'gate': {
-        buildEntrance(ctx, b.x, b.d);
+        buildEntrance(ctx, b.x, b.d, b.z - b.d / 2);
         break;
       }
       case 'ship': {
@@ -259,7 +283,7 @@ export function buildWorld(): World {
   // --- Maxim's captive airships (1905), just north of the tower -------------
   const airships = new THREE.Group();
   {
-    const x = 0, z = 330;
+    const { x, z } = AIRSHIP;
     const steel = mat('#5d5a55', { metalness: 0.5, roughness: 0.6 });
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 152, 6), steel);
@@ -363,13 +387,19 @@ export function buildWorld(): World {
       bulbs.line({ x: x + sx, y: deckY + 3.6, z: rampZ1 }, { x: x + sx, y: deckY + 3.6, z: z1 }, 4);
     }
     // Leap-Frog Railway trestle, east of the Chutes
-    const lx = 150;
-    root.add(box(14, 1.5, 500, deck, lx, 20, 1150));
-    for (let z = 910; z < 1400; z += 30) root.add(box(1.5, 21, 1.5, mat('#6b5a44'), lx, -1, z));
-    bulbs.line({ x: lx - 7, y: 22, z: 900 }, { x: lx - 7, y: 22, z: 1400 }, 4);
-    bulbs.line({ x: lx + 7, y: 22, z: 900 }, { x: lx + 7, y: 22, z: 1400 }, 4);
+    const lx = LEAPFROG.x, lz0 = LEAPFROG.z0, lz1 = LEAPFROG.z1;
+    root.add(box(14, 1.5, lz1 - lz0, deck, lx, 20, (lz0 + lz1) / 2));
+    for (let z = lz0 + 15; z < lz1; z += 30) root.add(box(1.5, 21, 1.5, mat('#6b5a44'), lx, -1, z));
+    bulbs.line({ x: lx - 7, y: 22, z: lz0 }, { x: lx - 7, y: 22, z: lz1 }, 4);
+    bulbs.line({ x: lx + 7, y: 22, z: lz0 }, { x: lx + 7, y: 22, z: lz1 }, 4);
+    // The Iron Pier next door (not part of Dreamland)
+    const ip = IRON_PIER;
+    root.add(box(ip.w, 1.5, ip.z1 - ip.z0, mat('#8a7a62'), ip.x, 12, (ip.z0 + ip.z1) / 2));
+    for (let z = ip.z0 + 15; z < ip.z1; z += 30) {
+      for (const sx of [-1, 1]) root.add(box(1.5, 13, 1.5, mat('#6b5a44'), ip.x + sx * (ip.w / 2 - 2), -1, z));
+    }
     const lab = labelSprite('Leap-Frog Railway', '1905');
-    lab.position.set(lx, 50, 1150);
+    lab.position.set(lx, 50, (lz0 + lz1) / 2);
     root.add(lab);
     labels.push({ sprite: lab, block: null });
   }
@@ -380,17 +410,28 @@ export function buildWorld(): World {
     noGlow.add(m);
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let x = -680; x < 680; x += 45) {
+    // Across Surf Avenue
+    for (let x = -800; x < 800; x += 45) {
       const h = 18 + rnd() * 30;
-      root.add(box(40, h, 50, m, x, 0, -110));
-      solid(x, -110, 40, 50, 0, h);
+      const b = box(40, h, 50, m, x, 0, -SURF.width - 40);
+      surf.add(b);
+      const L = SURF.width + 40;
+      const wx = SURF.x + x * Math.cos(SURF.angle) + L * Math.sin(SURF.angle), wz = SURF.z + x * Math.sin(SURF.angle) - L * Math.cos(SURF.angle);
+      solid(wx, wz, 44, 54, 0, h);
     }
-    for (const side of [-1, 1]) {
-      for (let z = 20; z < 840; z += 60) {
+    // Hotels and shops on the Surf Avenue lots in front of the park's northwest corner
+    for (let x = PARK.west + 20; x < 40; x += 42) {
+      const h = 22 + rnd() * 18;
+      const z = surfZ(x) + 22;
+      root.add(box(38, h, 36, m, x, 0, z));
+      solid(x, z, 38, 36, 0, h);
+    }
+    // Neighbors to the west (Feltman's, the Ziz coaster, baths) and east (Balmer's, W. 5th St.)
+    for (const [x0, w] of [[PARK.west - 75, 110], [PARK.east + 70, 90]]) {
+      for (let z = 60; z < 840; z += 60) {
         const h = 14 + rnd() * 24;
-        const x = side * (PARK.east + 70);
-        root.add(box(90, h, 50, m, x, 0, z));
-        solid(x, z, 90, 50, 0, h);
+        root.add(box(w, h, 50, m, x0, 0, z));
+        solid(x0, z, w, 50, 0, h);
       }
     }
   }
@@ -448,7 +489,7 @@ export function buildWorld(): World {
     const out: number[] = [];
     const inLagoon = inRect(x, z, LAGOON.x - LAGOON.w / 2 - 2, LAGOON.x + LAGOON.w / 2 + 2, LAGOON.z - LAGOON.d / 2, LAGOON.z + LAGOON.d / 2);
     const onBridge = Math.abs(x) <= bridgeHalf && Math.abs(z - FOOTBRIDGE.z) <= FOOTBRIDGE.d / 2 - 1;
-    if (x > -660 && x < 660 && z > -135 && z < PARK.water && !inLagoon) out.push(0);
+    if (x > -800 && x < 900 && z > surfZ(x) - SURF.width - 12 && z < PARK.water && !inLagoon) out.push(0);
     if (onBridge) out.push(Math.max(0, bridgeY(x)));
     // Pier ramp and deck
     if (Math.abs(x - PIER.rampX) <= 19 && z >= PIER.rampZ0 && z <= PIER.rampZ1) {
@@ -478,8 +519,8 @@ export function buildWorld(): World {
 
   const nightLights: THREE.PointLight[] = [];
   for (const [x, y, z] of [
-    [0, 60, 560], [0, 60, 760], [155, 60, 250], [155, 60, 600],
-    [-155, 60, 300], [-155, 60, 650], [155, 80, -20], [0, 140, 425], [-200, 70, 1100], [0, 90, 950],
+    [0, 60, 560], [0, 60, 760], [80, 60, 280], [100, 60, 560],
+    [-95, 60, 300], [-100, 60, 600], [95, 80, -30], [0, 140, 428], [-190, 70, 1100], [0, 90, 950], [270, 60, 450], [230, 60, 780],
   ]) {
     const l = new THREE.PointLight('#ffc27a', 60, 380, 1);
     l.position.set(x, y, z);

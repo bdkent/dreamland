@@ -157,3 +157,14 @@ Origin at the Surf Avenue curb on the centerline of old West 8th Street. +x east
 
 - The NYPL, Library of Congress and Wikimedia Commons sites are blocked by this workspace's network settings, so I could read their catalog pages through search but could not download the map plates or full‑resolution photos. Either allow those hosts for the environment (`digitalcollections.nypl.org`, `iiif.nypl.org`, `www.loc.gov`, `tile.loc.gov`, `commons.wikimedia.org`, `upload.wikimedia.org`) or upload the images you already have.
 - Any photos or books from your own collection would help, especially aerial views and anything showing the west promenade, which is the least photographed side.
+
+## 10. Site plan from the 1907 atlas
+
+The building outlines in `src/siteplan.ts` are now traced from E. Belcher Hyde, *Atlas of the Borough of Brooklyn*, 1907, Plate 29 ([NYPL](https://digitalcollections.nypl.org/items/cece3980-c5f7-012f-ffa9-58d385a7bc34)); the scan is in `docs/sources/hyde-1907-plate29.jpg` and the conversion in `tools/atlas_trace.py`.
+
+- **Scale:** the plate's bar gives 100 ft ≈ 39.6 px in this scan, about 2.5 ft per pixel.
+- **Grid:** the park's buildings sit on a grid turned about 7.5° from the scan's vertical. The model's x axis follows that grid, with x = 0 on the line through the tower and the lake. Surf Avenue runs about 6° off the park grid, so it is drawn at an angle.
+- **What the plate shows (c. 1907):** Bostock's Arena, a round building about 165 ft across, at the north centre facing the tower; Creation on Surf Avenue to its east, with Pike's Peak Railway beyond; the Air Ship ride and the Tower on the central axis; the LAKE, about 115 × 250 ft of water, inside an oval track with a CIRCUS RING at its north end; on the west, Office, Hell Gate, Electricity (brick) and End of the World, with a Scenic Railway along the whole west edge; on the east, a row of SHOWS, Canals of Venice, Coasting Through Switzerland, Roller Skating and a Bathing Pavilion. Out over the water: the Ball Room pier with booths and restaurant, the Shoot-the-Chutes pier, the Leap-Frog Railroad, and the Iron Pier next door.
+- **Checks against the written sources:** the tower comes out 428 ft from Surf Avenue (estimated 425 before), and the lake and Chutes line up on the same axis, as the photographs show.
+- **Names the plate doesn't give:** some buildings are drawn but unnamed. Baby Incubators, Our Boys in Blue, Lilliputia, Fighting the Flames, Destruction of Pompeii and the Japanese Tea Garden are placed in unnamed footprints in the parts of the park where written sources put them. Each is marked `guess` in the site plan.
+- **Main entrance:** the 1908 photograph shows the arch with hotels to its west and the ornate Creation front to its east, which fits the gap in the Surf Avenue frontage on the plate just west of CREATION.

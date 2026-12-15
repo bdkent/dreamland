@@ -301,7 +301,7 @@ if (isTouch) {
 
 // --- Minimap --------------------------------------------------------------------
 const mctx = mapCanvas.getContext('2d')!;
-const MAP = { x0: -320, x1: 320, z0: -80, z1: 1440 };
+const MAP = { x0: -320, x1: 460, z0: -80, z1: 1440 };
 function drawMap() {
   const W = mapCanvas.width, H = mapCanvas.height;
   const s = Math.min(W / (MAP.x1 - MAP.x0), H / (MAP.z1 - MAP.z0));
