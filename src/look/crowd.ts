@@ -50,60 +50,124 @@ function build(parts: Part[]) {
 
 const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 const Cyl = (rt: number, rb: number, h: number, s = 8) => new THREE.CylinderGeometry(rt, rb, h, s);
-const Sph = (r: number) => new THREE.SphereGeometry(r, 8, 6);
+const Sph = (r: number, ws = 10, hs = 7) => new THREE.SphereGeometry(r, ws, hs);
+/** Ellipsoid. */
+const Ell = (rx: number, ry: number, rz: number, ws = 10, hs = 7) => new THREE.SphereGeometry(1, ws, hs).scale(rx, ry, rz);
+/** Body of revolution from [radius, height] pairs, bottom to top; squashed front-to-back by `depth`. */
+function lathe(profile: [number, number][], segs = 12, depth = 1, forward = 0) {
+  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+  g.scale(1, 1, depth);
+  if (forward) {
+    // Lean the upper part forward (the S-bend of an Edwardian corset, a man's chest).
+    const p = g.attributes.position;
+    const y0 = profile[0][1], y1 = profile[profile.length - 1][1];
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getY(i) - y0) / (y1 - y0);
+      p.setZ(i, p.getZ(i) + Math.sin(t * Math.PI) * forward);
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+/** A limb: a tapered tube with rounded ends, from `top` down by `len`. */
+function limb(r0: number, r1: number, len: number) {
+  const g = new THREE.CapsuleGeometry((r0 + r1) / 2, len - (r0 + r1), 3, 8);
+  // Taper toward the far end.
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = 0.5 - p.getY(i) / len; // 0 at top, 1 at bottom
+    const k = (r0 + (r1 - r0) * Math.min(1, Math.max(0, t))) / ((r0 + r1) / 2);
+    p.setX(i, p.getX(i) * k);
+    p.setZ(i, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  g.translate(0, -len / 2, 0);
+  return g;
+}
+const HAIR = ['#2a1c14', '#4a3222', '#6b4a2e', '#1c1612', '#8a6a48'];
 
-function man(hat: 'boater' | 'derby', hatColor: string) {
-  const hip = 2.8, sh = 4.85;
+function man(hat: 'boater' | 'derby', hatColor: string, hair = HAIR[0]) {
+  const hip = 2.85, sh = 4.8;
   const parts: Part[] = [
-    part(Cyl(0.22, 0.18, 2.8, 6), TINT, -0.25, 1.4, 0, [0.45, hip]),
-    part(Cyl(0.22, 0.18, 2.8, 6), TINT, 0.25, 1.4, 0, [-0.45, hip]),
-    part(B(0.44, 0.25, 0.78), '#1a1714', -0.24, 0.12, 0.12, [0.45, hip]),
-    part(B(0.44, 0.25, 0.78), '#1a1714', 0.24, 0.12, 0.12, [-0.45, hip]),
-    part(Cyl(0.62, 0.55, 2.25, 10).scale(1, 1, 0.62), TINT, 0, 3.9, 0),
-    part(B(0.4, 0.75, 0.06), '#f1eee6', 0, 4.62, 0.36),
-    part(Cyl(0.17, 0.15, 2.0, 6), TINT, -0.74, 3.9, 0, [-0.35, sh]),
-    part(Cyl(0.17, 0.15, 2.0, 6), TINT, 0.74, 3.9, 0, [0.35, sh]),
-    part(B(0.26, 0.32, 0.3), SKIN, -0.78, 2.75, 0, [-0.35, sh]),
-    part(B(0.26, 0.32, 0.3), SKIN, 0.78, 2.75, 0, [0.35, sh]),
-    part(Cyl(0.18, 0.2, 0.3, 6), SKIN, 0, 5.12, 0),
-    part(Sph(0.42), SKIN, 0, 5.48, 0),
+    // Trousers and shoes.
+    part(limb(0.25, 0.18, 2.85), TINT, -0.25, hip, 0, [0.45, hip]),
+    part(limb(0.25, 0.18, 2.85), TINT, 0.25, hip, 0, [-0.45, hip]),
+    part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', -0.25, 0.1, 0.12, [0.45, hip]),
+    part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', 0.25, 0.1, 0.12, [-0.45, hip]),
+    // Sack coat: skirts over the hips, nipped waist, full chest, sloping shoulders.
+    part(lathe([[0.6, 2.35], [0.6, 2.8], [0.56, 3.3], [0.64, 4.0], [0.66, 4.45], [0.5, 4.85], [0.22, 5.0]], 14, 0.66, 0.06), TINT, 0, 0, 0),
+    // Shirt front, collar and tie in the V of the lapels.
+    part(B(0.3, 0.5, 0.05), '#f2efe8', 0, 4.68, 0.4),
+    part(Cyl(0.2, 0.21, 0.2, 10), '#f2efe8', 0, 5.0, 0.02),
+    part(B(0.09, 0.36, 0.04), '#3a2a30', 0, 4.66, 0.43),
+    // Arms with hands.
+    part(Sph(0.19, 8, 6), TINT, -0.52, 4.7, 0, [-0.35, sh]),
+    part(Sph(0.19, 8, 6), TINT, 0.52, 4.7, 0, [0.35, sh]),
+    part(limb(0.18, 0.14, 2.0).rotateZ(-0.06), TINT, -0.6, 4.75, 0, [-0.35, sh]),
+    part(limb(0.18, 0.14, 2.0).rotateZ(0.06), TINT, 0.6, 4.75, 0, [0.35, sh]),
+    part(Ell(0.1, 0.19, 0.14, 6, 5), SKIN, -0.7, 2.7, 0.02, [-0.35, sh]),
+    part(Ell(0.1, 0.19, 0.14, 6, 5), SKIN, 0.7, 2.7, 0.02, [0.35, sh]),
+    // Neck, head, ears, hair at the back and sides under the hat.
+    part(Cyl(0.15, 0.17, 0.3, 8), SKIN, 0, 5.12, 0),
+    part(Ell(0.34, 0.43, 0.39, 12, 9), SKIN, 0, 5.52, 0.02),
+    part(Ell(0.06, 0.11, 0.05, 5, 4), SKIN, -0.34, 5.5, -0.02),
+    part(Ell(0.06, 0.11, 0.05, 5, 4), SKIN, 0.34, 5.5, -0.02),
+    part(Ell(0.355, 0.3, 0.38, 10, 6).translate(0, 0, -0.06), hair, 0, 5.62, 0),
   ];
   if (hat === 'boater') {
-    parts.push(part(Cyl(0.66, 0.66, 0.06, 12), hatColor, 0, 5.78, 0));
-    parts.push(part(Cyl(0.42, 0.42, 0.3, 10), hatColor, 0, 5.94, 0));
-    parts.push(part(Cyl(0.425, 0.425, 0.1, 10), '#1c1c22', 0, 5.86, 0));
+    parts.push(part(Cyl(0.68, 0.68, 0.05, 18), hatColor, 0, 5.82, 0.02));
+    parts.push(part(Cyl(0.4, 0.41, 0.3, 16), hatColor, 0, 5.98, 0.02));
+    parts.push(part(Cyl(0.413, 0.413, 0.11, 16), '#1c1c22', 0, 5.89, 0.02));
   } else {
-    parts.push(part(Cyl(0.56, 0.56, 0.05, 12), hatColor, 0, 5.76, 0));
-    const crown = new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    crown.scale(1, 1.1, 1);
-    parts.push(part(crown, hatColor, 0, 5.76, 0));
+    // Derby: curled brim, domed crown.
+    parts.push(part(lathe([[0.4, 0.0], [0.56, 0.0], [0.6, 0.06], [0.56, 0.03], [0.4, 0.02]], 18), hatColor, 0, 5.8, 0.02));
+    parts.push(part(lathe([[0.4, 0], [0.41, 0.2], [0.36, 0.36], [0.2, 0.45], [0.0, 0.47]], 16), hatColor, 0, 5.8, 0.02));
   }
   return build(parts);
 }
 
-function woman(hatColor: string, trim: string, parasol: boolean) {
-  const sh = 4.45;
+function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1]) {
+  const sh = 4.4;
   const parts: Part[] = [
-    part(Cyl(0.5, 1.05, 3.15, 10), TINT, 0, 1.58, 0),
-    part(Cyl(0.52, 0.5, 0.25, 10), '#2a2420', 0, 3.2, 0),
-    part(Cyl(0.5, 0.58, 1.3, 10), '#f3f0e8', 0, 3.95, 0),
-    part(Cyl(0.2, 0.14, 1.7, 6), '#f3f0e8', -0.62, 3.75, 0, [0.25, sh]),
-    part(Cyl(0.2, 0.14, 1.7, 6), '#f3f0e8', 0.62, 3.75, 0, [-0.25, sh]),
-    part(B(0.24, 0.28, 0.26), SKIN, -0.62, 2.8, 0, [0.25, sh]),
-    part(Cyl(0.16, 0.18, 0.3, 6), SKIN, 0, 4.72, 0),
-    part(Sph(0.38), SKIN, 0, 5.05, 0),
-    part(Sph(0.3), '#4a3426', 0, 5.18, -0.22),
-    part(Cyl(1.0, 1.0, 0.06, 14), hatColor, 0, 5.4, 0.05),
-    part(Cyl(0.42, 0.46, 0.3, 10), hatColor, 0, 5.56, 0.05),
-    part(Sph(0.26), trim, 0.3, 5.66, 0.2),
-    part(Sph(0.2), trim, -0.15, 5.7, 0.3),
+    // Gored walking skirt, flared at the hem and sweeping the ground.
+    part(lathe([[0.0, 0.02], [1.08, 0.02], [1.05, 0.25], [0.86, 1.2], [0.62, 2.4], [0.44, 3.2], [0.0, 3.21]], 18, 0.92), TINT, 0, 0, 0),
+    part(Cyl(0.45, 0.45, 0.16, 12).scale(1, 1, 0.8), '#2a2420', 0, 3.22, 0),
+    // Shirtwaist: the pouched "pigeon" front of 1906, small waist, narrow shoulders.
+    part(lathe([[0.44, 3.2], [0.5, 3.55], [0.6, 3.95], [0.55, 4.25], [0.42, 4.45], [0.16, 4.62]], 14, 0.72, 0.16), '#f3f0e8', 0, 0, 0),
+    part(Cyl(0.15, 0.16, 0.24, 10), '#f3f0e8', 0, 4.66, 0.02),
+    // Leg-of-mutton sleeves.
+    part(Ell(0.24, 0.42, 0.24, 8, 6), '#f3f0e8', -0.55, 4.05, 0, [0.25, sh]),
+    part(limb(0.15, 0.12, 1.25), '#f3f0e8', -0.6, 3.8, 0, [0.25, sh]),
+    part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, -0.62, 2.57, 0.02, [0.25, sh]),
+    part(Ell(0.24, 0.42, 0.24, 8, 6), '#f3f0e8', 0.55, 4.05, 0, [-0.25, sh]),
+    part(Cyl(0.15, 0.16, 0.24, 8), SKIN, 0, 4.78, 0.02),
+    part(Ell(0.3, 0.38, 0.34, 12, 9), SKIN, 0, 5.1, 0.03),
+    // Gibson-girl pompadour, full at the sides with a knot at the back.
+    part(Ell(0.37, 0.28, 0.4, 10, 7), hair, 0, 5.28, -0.04),
+    part(Sph(0.18, 8, 6), hair, 0, 5.3, -0.36),
+    // Broad hat, tilted forward, with flowers.
+    part(Cyl(1.0, 1.0, 0.05, 20).rotateX(0.08), hatColor, 0, 5.47, 0.06),
+    part(Cyl(0.4, 0.44, 0.26, 14), hatColor, 0, 5.6, 0.02),
+    part(Sph(0.22, 7, 5), trim, 0.32, 5.66, 0.22),
+    part(Sph(0.17, 7, 5), trim, -0.12, 5.7, 0.33),
+    part(Sph(0.14, 7, 5), trim, 0.1, 5.72, 0.36),
   ];
   if (parasol) {
-    parts.push(part(B(0.24, 0.28, 0.26), SKIN, 0.62, 3.9, 0.2));
-    parts.push(part(Cyl(0.04, 0.04, 3.2, 4), '#3a2c20', 0.66, 5.4, 0.2));
-    parts.push(part(new THREE.ConeGeometry(1.7, 0.7, 12, 1, true), '#f4f0e4', 0.66, 7.0, 0.2));
+    parts.push(part(limb(0.15, 0.12, 1.0).rotateX(-1.2), '#f3f0e8', 0.6, 3.95, 0.05));
+    parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 3.75, 0.85));
+    parts.push(part(Cyl(0.03, 0.03, 3.4, 5), '#3a2c20', 0.62, 5.35, 0.85));
+    // Ribbed canopy: a shallow cone with scalloped ribs.
+    const canopy = new THREE.ConeGeometry(1.75, 0.65, 16, 1, true);
+    const cp = canopy.attributes.position;
+    for (let i = 0; i < cp.count; i++) {
+      const ang = Math.atan2(cp.getZ(i), cp.getX(i));
+      if (cp.getY(i) < 0) cp.setY(i, cp.getY(i) + Math.abs(Math.sin(ang * 4)) * 0.12);
+    }
+    canopy.computeVertexNormals();
+    parts.push(part(canopy, '#f4f0e4', 0.62, 7.1, 0.85));
   } else {
-    parts.push(part(B(0.24, 0.28, 0.26), SKIN, 0.62, 2.8, 0, [-0.25, sh]));
+    parts.push(part(limb(0.15, 0.12, 1.25), '#f3f0e8', 0.6, 3.8, 0, [-0.25, sh]));
+    parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 2.57, 0.02, [-0.25, sh]));
   }
   return build(parts);
 }
@@ -209,12 +273,13 @@ export function buildCrowd(world: World, q: Quality): Crowd {
   const skirts = ['#1f1f24', '#2b2d3a', '#e9e4d6', '#d8d2c2', '#4a3f36', '#3c4a5c', '#f0ece2', '#5a5048', '#e4dccb'];
   const sailor = ['#f0ede4', '#1f2a4a', '#f0ede4'];
   const costumes: { geo: THREE.BufferGeometry; palette: string[]; share: number; scale: [number, number] }[] = [
-    { geo: man('boater', '#dcc47e'), palette: suits, share: 0.34, scale: [0.95, 1.06] },
-    { geo: man('derby', '#1e1c1c'), palette: suits, share: 0.14, scale: [0.95, 1.05] },
-    { geo: woman('#f1ede2', '#c9a7a0', false), palette: skirts, share: 0.18, scale: [0.94, 1.03] },
-    { geo: woman('#2a2626', '#8d6b8f', false), palette: skirts, share: 0.12, scale: [0.94, 1.03] },
-    { geo: woman('#e8dcc0', '#7f9a6b', true), palette: skirts, share: 0.1, scale: [0.94, 1.03] },
-    { geo: man('boater', '#e8e2d2'), palette: sailor, share: 0.12, scale: [0.55, 0.7] },
+    { geo: man('boater', '#dcc47e', HAIR[0]), palette: suits, share: 0.2, scale: [0.95, 1.06] },
+    { geo: man('boater', '#d6bf86', HAIR[2]), palette: suits, share: 0.14, scale: [0.95, 1.06] },
+    { geo: man('derby', '#1e1c1c', HAIR[1]), palette: suits, share: 0.14, scale: [0.95, 1.05] },
+    { geo: woman('#f1ede2', '#c9a7a0', false, HAIR[1]), palette: skirts, share: 0.18, scale: [0.94, 1.03] },
+    { geo: woman('#2a2626', '#8d6b8f', false, HAIR[3]), palette: skirts, share: 0.12, scale: [0.94, 1.03] },
+    { geo: woman('#e8dcc0', '#7f9a6b', true, HAIR[4]), palette: skirts, share: 0.1, scale: [0.94, 1.03] },
+    { geo: man('boater', '#e8e2d2', HAIR[4]), palette: sailor, share: 0.12, scale: [0.55, 0.7] },
   ];
 
   const uniforms = { uTime: { value: 0 } };

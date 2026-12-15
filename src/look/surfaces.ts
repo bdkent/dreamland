@@ -27,7 +27,12 @@ export const lookUniforms = {
   /** x0, z0, width, depth of the area the glow map covers. */
   uGlowBox: { value: new THREE.Vector4(-720, -200, 1440, 1660) },
   uDetail: { value: null as THREE.Texture | null },
+  /** Per-pixel bump on the desktop tier only. */
+  uBumpOn: { value: true },
 };
+
+/** Bump height in feet for a full 0..1 swing of the height channel. */
+const BUMP: Record<SurfaceKind, number> = { gravel: 0.06, track: 0.05, paving: 0.05, sand: 0.04, setts: 0.12, planks: 0.06, boardwalk: 0.06 };
 
 const SCALE: Record<SurfaceKind, number> = { gravel: 30, track: 26, paving: 24, sand: 20, setts: 8, planks: 12, boardwalk: 16 };
 /** Color the texture is multiplied by, so kinds that share a texture still differ. */
@@ -69,6 +74,7 @@ uniform vec4 uGlowBox;
 uniform sampler2D uDetail;
 uniform float uDetailScale;
 uniform float uDetailStrength;
+uniform float uBump;
 #ifdef LOOK_GROUND
 uniform sampler2D uGround;
 uniform float uGroundScale;
@@ -84,21 +90,57 @@ vec2 lookPlanarUV( vec3 p, vec3 n ) {
 
 const FRAG_ALBEDO = /* glsl */`
 float lookRough = 1.0;
+float lookH = 0.0;
 {
   vec3 n = normalize( vLookN );
-  vec4 det = texture2D( uDetail, lookPlanarUV( vLookW, n ) / uDetailScale );
+  vec2 puv = lookPlanarUV( vLookW, n );
+  vec4 det = texture2D( uDetail, puv / uDetailScale );
   #ifdef LOOK_GROUND
     vec2 gp = vec2( vLookW.x * uGroundRot.x + vLookW.z * uGroundRot.y, -vLookW.x * uGroundRot.y + vLookW.z * uGroundRot.x );
     vec3 g = texture2D( uGround, gp / uGroundScale ).rgb;
     // A second, larger-scale lookup hides the tiling.
     float big = texture2D( uDetail, vLookW.xz / ( uGroundScale * 7.3 ) ).r * 2.0;
     diffuseColor.rgb *= g * mix( 1.0, big, 0.35 );
+    // Joints and pebbles: darker texels sit lower.
+    lookH = dot( g, vec3( 0.3, 0.6, 0.1 ) );
+    // Worn smooth and a little glossy where feet pass, rougher in the joints.
+    lookRough = mix( 1.12, 0.9, smoothstep( 0.25, 0.7, lookH ) );
   #else
-    diffuseColor.rgb *= mix( 1.0, det.r * 2.0, uDetailStrength );
-    lookRough = mix( 1.0, det.g * 2.0, uDetailStrength );
-    // Grime and contact shadow where walls meet the ground.
-    if ( abs( n.y ) < 0.6 ) diffuseColor.rgb *= mix( 0.74, 1.0, smoothstep( 0.0, 5.0, vLookW.y ) );
+    #ifdef LOOK_WOOD
+      // Timber: grain runs along the longer axis of the board; stretch the detail map to suit.
+      float wg = texture2D( uDetail, vec2( puv.x / 0.6, puv.y / 14.0 ) ).b;
+      float wg2 = texture2D( uDetail, vec2( puv.x / 2.3, puv.y / 31.0 ) ).r * 2.0;
+      diffuseColor.rgb *= ( 0.78 + wg * 0.42 ) * mix( 1.0, wg2, 0.5 );
+      lookRough = 0.9 + wg * 0.25;
+      lookH = wg * 0.6;
+    #else
+      diffuseColor.rgb *= mix( 1.0, det.r * 2.0, uDetailStrength );
+      lookRough = mix( 1.0, det.g * 2.0, uDetailStrength );
+      lookH = det.b;
+    #endif
+    if ( abs( n.y ) < 0.6 ) {
+      // Grime and contact shadow where walls meet the ground, and splash-back from the paving.
+      diffuseColor.rgb *= mix( 0.7, 1.0, smoothstep( 0.0, 6.0, vLookW.y ) );
+      // Faint rain streaks: a seaside summer's worth of salt and soot washed down the staff.
+      float streak = texture2D( uDetail, vec2( puv.x / 3.1, vLookW.y / 70.0 ) ).r * 2.0;
+      float patchy = texture2D( uDetail, puv / 97.0 ).g * 2.0;
+      diffuseColor.rgb *= 1.0 - 0.1 * uDetailStrength * smoothstep( 1.0, 1.25, streak ) * smoothstep( 0.9, 1.15, patchy );
+    }
   #endif
+}
+`;
+
+// Bump from the detail height, faded out with distance so it never shimmers.
+const FRAG_BUMP = /* glsl */`
+if ( uBump > 0.0 ) {
+  vec3 pos = -vViewPosition;
+  float fade = 1.0 - smoothstep( 40.0, 220.0, length( pos ) );
+  vec3 dpdx = dFdx( pos ), dpdy = dFdy( pos );
+  float dhx = dFdx( lookH ) * uBump * fade, dhy = dFdy( lookH ) * uBump * fade;
+  vec3 r1 = cross( dpdy, normal ), r2 = cross( normal, dpdx );
+  float dt = dot( dpdx, r1 ) * faceDirection;
+  vec3 grad = sign( dt ) * ( dhx * r1 + dhy * r2 );
+  normal = normalize( abs( dt ) * normal - grad );
 }
 `;
 
@@ -121,14 +163,16 @@ if ( uGlow > 0.0 ) {
 }
 `;
 
-function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTex: THREE.Texture | null, detailStrength: number, angle = 0) {
+function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTex: THREE.Texture | null, detailStrength: number, angle = 0, opts: { wood?: boolean; bump?: number } = {}) {
   m.userData.look = true;
-  const key = `look:${kind ?? 'staff'}`;
+  const key = `look:${kind ?? (opts.wood ? 'wood' : 'staff')}`;
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lookUniforms);
     shader.uniforms.uDetailScale = { value: 12 };
     shader.uniforms.uDetailStrength = { value: detailStrength };
+    shader.uniforms.uBump = { value: lookUniforms.uBumpOn.value ? (opts.bump ?? 0) : 0 };
+    if (opts.wood) shader.defines = { ...(shader.defines ?? {}), LOOK_WOOD: '' };
     if (kind) {
       shader.defines = { ...(shader.defines ?? {}), LOOK_GROUND: '' };
       shader.uniforms.uGround = { value: groundTex };
@@ -139,6 +183,7 @@ function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTe
     shader.fragmentShader = FRAG_PARS + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAG_ALBEDO}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_BUMP}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_GLOW}`);
   };
   m.needsUpdate = true;
@@ -147,6 +192,7 @@ function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTe
 /** Upgrade every MeshStandardMaterial under `root`. Returns the lamp-globe materials. */
 export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
   lookUniforms.uDetail.value = plasterDetail(q.textureSize >= 1024 ? 512 : 256, q.anisotropy);
+  lookUniforms.uBumpOn.value = q.tier !== 'low';
   const size = q.textureSize;
   const grounds: Partial<Record<SurfaceKind, () => THREE.Texture>> = {
     gravel: () => gravelTexture(size, q.anisotropy),
@@ -174,7 +220,7 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
         if (!texCache.has(src)) texCache.set(src, grounds[src]!());
         m.color.set(TINT[kind] ?? '#ffffff');
         m.roughness = src === 'planks' ? 0.85 : 0.95;
-        patch(m, kind, texCache.get(src)!, 0, m.userData.surfaceAngle ?? 0);
+        patch(m, kind, texCache.get(src)!, 0, m.userData.surfaceAngle ?? 0, { bump: BUMP[kind] });
         continue;
       }
       if (isGold(m)) {
@@ -182,7 +228,7 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
         m.color.set('#d29a32');
         m.metalness = 0.9;
         m.roughness = 0.36;
-        patch(m, null, null, 0.35);
+        patch(m, null, null, 0.35, 0, { bump: 0.015 });
         continue;
       }
       const hsl = { h: 0, s: 0, l: 0 };
@@ -190,8 +236,14 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
       if (m.color.getHexString() === 'f3f0e6' && m.roughness <= 0.25) globes.push(m);
       // Painted staff: slightly warm, matte with a faint sheen.
       if (hsl.l > 0.7 && hsl.s < 0.4) m.roughness = Math.min(m.roughness, 0.78);
+      // Stained or weathered timber: warm, darkish, not very saturated, untextured.
+      const wood = !m.map && hsl.h > 0.03 && hsl.h < 0.12 && hsl.s > 0.15 && hsl.s < 0.65 && hsl.l > 0.08 && hsl.l < 0.42;
+      if (wood) {
+        patch(m, null, null, 1, 0, { wood: true, bump: 0.03 });
+        continue;
+      }
       // Painted scenery and signs keep most of their own texture.
-      patch(m, null, null, m.map ? 0.25 : hsl.l > 0.55 ? 0.9 : 0.55);
+      patch(m, null, null, m.map ? 0.25 : hsl.l > 0.55 ? 0.9 : 0.55, 0, { bump: m.map ? 0 : 0.025 });
     }
   });
   return { globes };

@@ -32,7 +32,7 @@ function noiseField(size: number, cells: number, seed: number) {
 }
 
 /** Fractal noise, 0..1, tileable. */
-function fbm(size: number, baseCells: number, octaves: number, seed: number) {
+export function fbm(size: number, baseCells: number, octaves: number, seed: number) {
   const out = new Float32Array(size * size);
   let amp = 0.5, total = 0;
   for (let o = 0; o < octaves; o++) {
@@ -121,14 +121,16 @@ export function pavingTexture(size: number, anisotropy: number) {
 /** Packed earth and fine gravel for the open ground. Tiles every 30 ft. */
 export function gravelTexture(size: number, anisotropy: number) {
   const n = fbm(size, 5, 4, 71);
-  const pebbles = fbm(size, 160, 2, 73);
+  const mid = fbm(size, 40, 3, 72);
   const r = rng(79);
   const c = paint(size, (_x, _y, i) => {
-    let col = mix([176, 160, 128], [204, 190, 158], n[i]);
-    const p = pebbles[i];
-    if (p > 0.62) col = shade(col, 1.08 + (r() - 0.5) * 0.1);
-    else if (p < 0.36) col = shade(col, 0.86);
-    return shade(col, 0.96 + r() * 0.06);
+    // Rolled, sun-bleached earth with soft trampled patches...
+    let col = mix([172, 156, 126], [200, 186, 154], n[i] * 0.7 + mid[i] * 0.3);
+    // ...and a scatter of small stones, each a texel or two (1/3 inch at full size).
+    const k = r();
+    if (k > 0.93) col = shade(col, 1.1 + r() * 0.12);
+    else if (k < 0.06) col = shade(col, 0.78 + r() * 0.1);
+    return shade(col, 0.97 + r() * 0.05);
   });
   return toTexture(c, true, anisotropy);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import type { Quality } from './quality';
+import { fbm } from './textures';
 
 // Sky, sun, fog, image-based light and shadows for three times of day:
 //
@@ -40,14 +41,14 @@ const PRESETS: Record<TimeOfDay, Preset> = {
     turbidity: 3.2, rayleigh: 1.1, mie: 0.004,
     hemiSky: '#cfe0f2', hemiGround: '#b9a888', hemi: 0.1, env: 0.18,
     fog: '#cdd8e1', fogDensity: 0.00021, exposure: 0.8,
-    horizon: '#cfdce6', zenith: '#4f86c4', waterAmbient: 1, clouds: '#ffffff', cloudOpacity: 0.7,
+    horizon: '#cfdce6', zenith: '#4f86c4', waterAmbient: 1, clouds: '#ffffff', cloudOpacity: 0.95,
   },
   dusk: {
     sunElev: 1.2, sunAz: 298, sunColor: '#ff9a52', sunIntensity: 3.2,
     turbidity: 7, rayleigh: 2.6, mie: 0.006,
     hemiSky: '#8f8fb8', hemiGround: '#6e5440', hemi: 0.25, env: 0.45,
     fog: '#8e7674', fogDensity: 0.00026, exposure: 1.1,
-    horizon: '#e9a679', zenith: '#3c4f80', waterAmbient: 0.55, clouds: '#e0907a', cloudOpacity: 0.15,
+    horizon: '#e9a679', zenith: '#3c4f80', waterAmbient: 0.55, clouds: '#f0a07a', cloudOpacity: 0.5,
   },
   night: {
     // A waxing moon in the south-east: a faint, cool key light that gives the
@@ -122,31 +123,27 @@ function starField() {
   return p;
 }
 
-/** A thin layer of fair-weather cumulus, drawn on one big plane high overhead. */
-function cloudLayer() {
-  const size = 256;
+/**
+ * Fair-weather cumulus on one big plane high overhead. The texture holds cloud
+ * density from fractal noise; the shader lights it by marching a few steps
+ * toward the sun through that density, so the sunward edges are bright and the
+ * flat bases grey, the way real cumulus look.
+ */
+function cloudLayer(size: number) {
+  const base = fbm(size, 4, 6, 4242);
+  const detail = fbm(size, 16, 3, 4343);
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
-  let s = 999;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = 'rgba(0,0,0,0)';
-  g.clearRect(0, 0, size, size);
-  for (let k = 0; k < 16; k++) {
-    const cx = r() * size, cy = r() * size, w = 6 + r() * 18;
-    for (let j = 0; j < 14; j++) {
-      const x = cx + (r() - 0.5) * w * 2.2, y = cy + (r() - 0.5) * w * 0.8, rad = w * (0.3 + r() * 0.5);
-      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
-        const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
-        grad.addColorStop(0, 'rgba(255,255,255,0.5)');
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grad;
-        g.beginPath();
-        g.arc(x + ox, y + oy, rad, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    // Coverage of roughly a third of the sky, with crisp-ish tops and ragged edges.
+    const v = base[i] * 0.8 + detail[i] * 0.2;
+    const d = Math.min(1, Math.max(0, (v - 0.53) / 0.17));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = Math.round(Math.pow(d, 0.8) * 255);
   }
+  g.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   const mat = new THREE.ShaderMaterial({
@@ -159,6 +156,8 @@ function cloudLayer() {
       uColor: { value: new THREE.Color('#ffffff') },
       uShade: { value: new THREE.Color('#b7c2cf') },
       uOpacity: { value: 0.85 },
+      uSun: { value: new THREE.Vector3(0, 1, 0) },
+      uHorizon: { value: new THREE.Color('#cfdce6') },
     },
     vertexShader: /* glsl */`
       varying vec2 vUv; varying vec3 vW;
@@ -167,23 +166,32 @@ function cloudLayer() {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uTex; uniform vec2 uOffset; uniform vec3 uColor, uShade; uniform float uOpacity;
+      uniform sampler2D uTex; uniform vec2 uOffset; uniform vec3 uColor, uShade, uSun, uHorizon; uniform float uOpacity;
       varying vec2 vUv; varying vec3 vW;
       void main() {
-        vec2 uv = vUv * 4.0 + uOffset;
-        float a = texture2D( uTex, uv ).a;
-        float a2 = texture2D( uTex, uv * 2.1 + 0.37 ).a;
-        float d = smoothstep( 0.35, 0.8, a + a2 * 0.3 - 0.1 );
+        vec2 uv = vUv * 3.0 + uOffset;
+        float d = texture2D( uTex, uv ).a;
+        if ( d < 0.003 ) discard;
+        // Light: how much cloud lies between this point and the sun.
+        vec2 toSun = normalize( uSun.xz + 1e-4 ) * 0.006;
+        float occ = 0.0;
+        for ( int i = 1; i <= 4; i++ ) occ += texture2D( uTex, uv + toSun * float( i ) ).a;
+        float lit = exp( -occ * 0.9 );
+        // Thick middles are darker underneath; thin edges glow with forward scatter.
+        vec3 col = mix( uShade, uColor, clamp( lit * 0.7 + ( 1.0 - d ) * 0.4 + 0.15, 0.0, 1.0 ) );
         float far = length( vW.xz - cameraPosition.xz );
-        float fade = 1.0 - smoothstep( 4000.0, 9000.0, far );
-        vec3 col = mix( uShade, uColor, smoothstep( 0.2, 0.9, a ) );
-        gl_FragColor = vec4( col, d * fade * uOpacity );
+        // Distant clouds sink into the horizon haze.
+        float haze = smoothstep( 2500.0, 7000.0, far );
+        col = mix( col, uHorizon, haze * 0.7 );
+        // The camera's far plane is 8000 ft away: be gone well before it.
+        float fade = 1.0 - smoothstep( 4000.0, 7200.0, far );
+        gl_FragColor = vec4( col, smoothstep( 0.0, 0.6, d ) * fade * uOpacity );
         #include <colorspace_fragment>
       }`,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), mat);
   m.rotation.x = Math.PI / 2;
-  m.position.y = 2200;
+  m.position.y = 2600;
   m.frustumCulled = false;
   m.renderOrder = -5;
   return m;
@@ -243,8 +251,10 @@ export function createAtmosphere(
 
   const dome = nightDome();
   const stars = starField();
-  const clouds = cloudLayer();
+  const clouds = cloudLayer(q.tier === 'low' ? 256 : 512);
   const skirt = horizonSkirt();
+  // Sky layers are far beyond the reach of depth precision; keep them out of the AO pass.
+  for (const o of [sky, dome, stars, clouds, skirt]) o.userData.noAO = true;
   scene.add(dome, stars, clouds, skirt);
 
   const hemi = new THREE.HemisphereLight('#dfe9f5', '#b8a888', 0.4);
@@ -285,8 +295,10 @@ export function createAtmosphere(
       clouds.visible = time !== 'night';
       const cu = (clouds.material as THREE.ShaderMaterial).uniforms;
       cu.uColor.value.set(p.clouds);
-      cu.uShade.value.set(time === 'dusk' ? '#6d5a72' : '#b2bccb');
+      cu.uShade.value.set(time === 'dusk' ? '#5d4a62' : '#aeb8c6');
       cu.uOpacity.value = p.cloudOpacity;
+      cu.uSun.value.copy(sunDir);
+      cu.uHorizon.value.set(p.horizon);
 
       sun.color.set(p.sunColor);
       sun.intensity = p.sunIntensity;

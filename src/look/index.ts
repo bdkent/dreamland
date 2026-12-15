@@ -108,6 +108,15 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       const k = Math.min(1, Math.sqrt(2.2e6 / Math.max(1, w * h)));
       aoSetSize(Math.round(w * k), Math.round(h * k));
     };
+    // GTAOPass hides points and lines from its normal pass; hide the sky layers too.
+    const pass = ao as unknown as { _overrideVisibility(): void; _visibilityCache: THREE.Object3D[] };
+    const hide = pass._overrideVisibility.bind(ao);
+    pass._overrideVisibility = () => {
+      hide();
+      scene.traverse((o) => {
+        if (o.userData.noAO && o.visible) { o.visible = false; pass._visibilityCache.push(o); }
+      });
+    };
     composer.addPass(ao);
   }
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.5, 1.0);
