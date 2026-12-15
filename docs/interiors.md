@@ -150,3 +150,8 @@ Every image found during interior research, with what is needed to credit it. "R
 | Patent drawings, US 779,464 and US 754,532 | whirlpool cone; revolving auditorium | 1904–05 | US Patent Office | [Google Patents](https://patents.google.com/patent/US779464), [US754532](https://patents.google.com/patent/US754532) | Public domain (US government) | **Yes**: `docs/sources/patents/` (5 sheets, 150 dpi) |
 
 The book plates give the first real interior views (ballroom, dining room, Bostock's, the Switzerland stage set).
+
+## In the walkthrough (Dec 2026)
+
+- **Built from photographs:** Bostock's arena (`bostockArena` in `src/models/northrow.ts`, from plate p.51) and the pier dining room (`diningRoom` in `src/models/pier.ts`, from plate p.65), both walk-in; plus the interiors other threads built (Venice canal, Switzerland stage set, ballroom, Lilliputia, the Hell Gate whirlpool drum).
+- **Everywhere else:** a placard in the doorway says "No imaging of the inside remains", with the written description and its source from this file (`src/interiors.ts`). Walking up to one shows the full text in the info box. Doorways with no written description say so.
