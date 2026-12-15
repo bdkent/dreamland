@@ -171,6 +171,7 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
   const globe = mat('#f3f0e6', { roughness: 0.2 });
   for (let s = 0; s < total; s += 8) {
     const p = loopPoint(s);
+    if (p.south && Math.abs(p.x - LAGOON.x) < balEdge) continue; // the balustrade has its own pedestals
     for (const side of [-1, 1]) {
       const x = p.x + p.nx * side * (half - 0.2), z = p.z + p.nz * side * (half - 0.2);
       put(iron, new THREE.CylinderGeometry(0.15, 0.15, 3.5, 5), new THREE.Matrix4().makeTranslation(x, deckY + 1.75, z));

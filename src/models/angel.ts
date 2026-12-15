@@ -409,7 +409,7 @@ export function buildAngel(m: THREE.Material, res = 176) {
     const pivot = new THREE.Group();
     pivot.position.set(s * 1.6, 31.5, -2.8);
     w.position.set(-s * 1.6, -31.5, 2.8);
-    pivot.scale.set(1.4, 1.3, 1.2);
+    pivot.scale.set(1.3, 1.3, 1.2);
     pivot.add(w);
     g.add(pivot);
   }

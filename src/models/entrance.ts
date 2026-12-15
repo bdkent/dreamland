@@ -133,7 +133,8 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   face.add(ent);
   const rosette = rosetteGeometry(8);
   const dentil = new THREE.BoxGeometry(0.9, 1.6, 1.2);
-  const runs: [number, number, number, number][] = [[-12, 41, 0, 0]]; // [x0, length, z, turn]
+  // Stops where it meets the arch's border, so no corner hangs in the air.
+  const runs: [number, number, number, number][] = [[-12, 34, 0, 0]]; // [x0, length, z, turn]
   let rx = runs[0][0], rz = 0;
   for (const [, len, , turn] of runs) {
     const seg = new THREE.Group();
@@ -157,17 +158,18 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   }
 
   // Billowing carved clouds heaped over the crown, deepest on the east side
-  // where they climb to the sign and sunburst.
+  // where they climb to the sign and sunburst. They stay inside the arch's
+  // outline and on the entablature, so none hang in the air.
   const r = rng(7);
   const puffs: [number, number, number, number][] = [];
   const spots: [number, number, number][] = [
     [-34, apex - 22, 5], [-28, apex - 13, 6.5], [-21, apex - 6, 7.5], [-13, apex - 1, 8], [-5, apex + 1, 8], [4, apex - 1, 7],
-    [12, apex - 3, 6], [20, apex - 2, 5.5], [28, apex - 3, 5], [36, apex - 4, 4.5], [-18, apex + 7, 6.5], [-7, apex + 8, 6],
+    [12, apex - 3, 6], [19, apex - 2, 5.5], [-18, apex + 7, 6.5], [-7, apex + 8, 6],
     [6, apex + 5, 5.5], [16, apex + 4, 4.5], [-26, apex - 1, 5.5], [-38, apex - 30, 4],
   ];
   for (const [x, y, rad] of spots) {
     puffs.push([x, y, 0.5 + r() * 1.5, rad]);
-    for (let k = 0; k < 3; k++) puffs.push([x + (r() - 0.5) * rad * 1.4, y + (r() - 0.3) * rad, 1.5 + r() * 2.5, rad * (0.35 + r() * 0.3)]);
+    for (let k = 0; k < 3; k++) puffs.push([Math.min(20, x + (r() - 0.5) * rad * 1.4), y + (r() - 0.3) * rad, 1.5 + r() * 2.5, rad * (0.35 + r() * 0.3)]);
   }
   const clouds = new THREE.Mesh(cloudMass(puffs, 3, 0.32, 3), carved);
   clouds.castShadow = clouds.receiveShadow = true;
@@ -176,7 +178,7 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
 
   // Ribbed globes: one on the east shoulder of the arch, one on the crest
   const globeGeo = ribbedGlobe(3.6, 14);
-  for (const [gx, gy, gz] of [[-37, apex - 19, 3], [24, apex + 8, -2]]) {
+  for (const [gx, gy, gz] of [[-32.5, apex - 19, 3.2], [24, apex + 7, -2]]) {
     const gm = new THREE.Mesh(globeGeo, carved);
     gm.position.set(gx, gy, gz);
     gm.castShadow = true;

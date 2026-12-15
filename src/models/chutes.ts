@@ -259,9 +259,10 @@ export function buildChutes(ctx: BuildCtx): Chutes {
     const mast = new Beams();
     const mx = -LANE_OUTER - 8, mz = sz0 - 2, mw = 3.2, mTop = top + 78;
     const leg = (sx: number, sz2: number) => v(mx + sx * mw, 0, mz + sz2 * mw);
-    for (const [sx, sz2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mast.add(leg(sx, sz2).setY(chuteY(mz) - 2), v(mx + sx * mw * 0.75, mTop, mz + sz2 * mw * 0.75), 0.5);
-    for (let y = chuteY(mz); y < mTop; y += 4) {
-      const k = 1 - 0.25 * ((y - chuteY(mz)) / (mTop - chuteY(mz)));
+    // the legs stand on the pier deck below, like the trestle bents
+    for (const [sx, sz2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mast.add(leg(sx, sz2).setY(-2), v(mx + sx * mw * 0.75, mTop, mz + sz2 * mw * 0.75), 0.5);
+    for (let y = 2; y < mTop; y += 4) {
+      const k = 1 - 0.25 * ((y + 2) / (mTop + 2));
       const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz2]) => v(mx + sx * mw * k, y, mz + sz2 * mw * k));
       for (let i = 0; i < 4; i++) {
         mast.add(c[i], c[(i + 1) % 4], 0.22);
@@ -274,7 +275,7 @@ export function buildChutes(ctx: BuildCtx): Chutes {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 14, 6), iron);
     staff.position.set(mx, mTop + 7, mz);
     root.add(staff);
-    bulbs.line({ x: mx, y: chuteY(mz), z: mz - mw - 0.3 }, { x: mx, y: mTop, z: mz - mw * 0.75 - 0.3 }, 2);
+    bulbs.line({ x: mx, y: top, z: mz - mw - 0.3 }, { x: mx, y: mTop, z: mz - mw * 0.75 - 0.3 }, 2);
   }
 
   // Switchback stairs up the west side of the station (for show; the walk uses the viewpoint)

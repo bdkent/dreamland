@@ -88,7 +88,27 @@ export function buildTower(ctx: BuildCtx) {
   // Plinth, with a balustrade round it
   group.add(box(W + 6, 5, W + 6, trim, 0, 0, 0));
   group.add(box(W + 7, 1, W + 7, trim, 0, 5, 0));
-  balusters.square(root, trim, x, z, W + 5, 6);
+  // balustrade round the plinth, open in front of each portal, with steps up
+  {
+    const hb = (W + 5) / 2, gap = W * 0.36 / 2 + 2;
+    for (let k = 0; k < 4; k++) {
+      const c = Math.cos((k * Math.PI) / 2), sn = Math.sin((k * Math.PI) / 2);
+      const P = (u: number, n: number) => [x + u * c + n * sn, z - u * sn + n * c] as const;
+      for (const [u0, u1] of [[-hb, -gap], [gap, hb]]) {
+        const [ax, az] = P(u0, hb), [bx, bz] = P(u1, hb);
+        balusters.run(root, trim, ax, az, bx, bz, 6, 1.6);
+      }
+      // newel posts at the opening
+      for (const u of [-gap, gap]) { const [px, pz] = P(u, hb); root.add(box(1.6, 4.4, 1.6, trim, px, 6, pz)); }
+      // steps down from the plinth
+      for (let i = 0; i < 6; i++) {
+        const [sx, sz] = P(0, W / 2 + 3 + 0.5 + i * 1.1);
+        const st = box(2 * gap, 6 - (i + 1) * (6 / 7), 1.2, trim, sx, 0, sz);
+        st.rotation.y = (k * Math.PI) / 2;
+        root.add(st);
+      }
+    }
+  }
   // Corner strips: the faces are framed by slightly proud bands at the corners
   for (const s of [-1, 1]) fbox(gT, s * (hw - 2.6), 6, hw + 0.5, 5.2, shaftTop - 6, 1.5);
   // String course over the portal zone
@@ -226,7 +246,7 @@ export function buildTower(ctx: BuildCtx) {
   const b0 = at(0.6), b1 = at(0.705);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const tx = sx * bc, tz = sz * bc;
-    const corbel = new THREE.Mesh(new THREE.ConeGeometry(bz, b0 - at(0.55), 16, 1, true), carved);
+    const corbel = new THREE.Mesh(new THREE.ConeGeometry(bz, b0 - at(0.55), 16, 1, false), carved);
     corbel.rotation.x = Math.PI;
     corbel.position.set(tx, (b0 + at(0.55)) / 2, tz);
     group.add(corbel);

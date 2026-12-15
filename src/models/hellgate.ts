@@ -149,7 +149,8 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   }
   // A flat frontispiece round the horseshoe arch
   {
-    const pw = archW + 8, ph = archH + 4;
+    // runs up to the moulded band so it reads as part of the drum, not a slab stuck on it
+    const pw = archW + 8, ph = DH - 9.8;
     const s = new THREE.Shape();
     s.moveTo(-pw / 2, 0); s.lineTo(pw / 2, 0); s.lineTo(pw / 2, ph); s.lineTo(-pw / 2, ph); s.lineTo(-pw / 2, 0);
     s.holes.push(new THREE.Path(horseshoe(archW, archH, 0.2).reverse()));
@@ -157,6 +158,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     fp.position.set(dx, 0, dz + R - 2.2);
     fp.castShadow = true;
     g.add(fp);
+    g.add(box(pw + 1.2, 1.2, 4.2, stone, dx, ph, dz + R - 0.4));
     const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape(horseshoe(archW + 2.4, archH + 1.2, 0.2), horseshoe(archW, archH, 0.2)), { depth: 0.8, bevelEnabled: false }), stone);
     ring.position.set(dx, 0, dz + R + 0.8);
     g.add(ring);
