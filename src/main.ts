@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { buildWorld } from './world';
 import { Player } from './player';
-import { BLOCKS, PARK, TOWER, VIEWPOINTS, LAGOON, PIER, CHUTES } from './siteplan';
+import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
 import { createPhotoViewer } from './sources/viewer';
+import { createMaps } from './mapview';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -45,7 +46,6 @@ player.teleport(vp0.x, vp0.y, vp0.z, vp0.yaw);
 const intro = document.getElementById('intro')!;
 const info = document.getElementById('info')!;
 const toast = document.getElementById('toast')!;
-const mapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
 let toastTimer = 0;
 function say(text: string) {
   toast.textContent = text;
@@ -122,7 +122,6 @@ document.addEventListener('keydown', (e) => {
   player.keys.add(e.code);
   if (e.code === 'KeyN') nextTime();
   if (e.code === 'KeyL') setLabels(!labelsOn);
-  if (e.code === 'KeyM') mapCanvas.classList.toggle('hidden');
   if (e.code === 'KeyE') useElevator();
   if (/^Digit[1-9]$/.test(e.code)) goViewpoint(Number(e.code.slice(5)) - 1);
 });
@@ -261,47 +260,12 @@ if (isTouch) {
   joy.addEventListener('touchcancel', joyEnd);
 }
 
-// --- Minimap --------------------------------------------------------------------
-const mctx = mapCanvas.getContext('2d')!;
-const MAP = { x0: -320, x1: 460, z0: -80, z1: 1440 };
-function drawMap() {
-  const W = mapCanvas.width, H = mapCanvas.height;
-  const s = Math.min(W / (MAP.x1 - MAP.x0), H / (MAP.z1 - MAP.z0));
-  const px = (x: number) => (x - MAP.x0) * s;
-  const pz = (z: number) => (z - MAP.z0) * s;
-  mctx.clearRect(0, 0, W, H);
-  mctx.fillStyle = 'rgba(25,22,18,0.75)';
-  mctx.fillRect(0, 0, W, H);
-  mctx.fillStyle = '#35606d';
-  mctx.fillRect(0, pz(PARK.water), W, H);
-  mctx.fillStyle = '#cdbf98';
-  mctx.fillRect(px(PARK.west), pz(PARK.beach), px(PARK.east) - px(PARK.west), pz(PARK.water) - pz(PARK.beach));
-  mctx.fillStyle = '#5a5246';
-  mctx.fillRect(0, pz(-70), W, pz(0) - pz(-70));
-  mctx.fillStyle = '#4f8c8f';
-  mctx.fillRect(px(LAGOON.x - LAGOON.w / 2), pz(LAGOON.z - LAGOON.d / 2), LAGOON.w * s, LAGOON.d * s);
-  mctx.fillStyle = '#8a7558';
-  mctx.fillRect(px(PIER.x - PIER.w / 2), pz(PIER.rampZ0), PIER.w * s, (PIER.z1 - PIER.rampZ0) * s);
-  mctx.fillStyle = '#e9e3d3';
-  mctx.fillRect(px(-32), pz(CHUTES.z0), 64 * s, (CHUTES.z1 + 35 - CHUTES.z0) * s);
-  for (const b of BLOCKS) {
-    mctx.fillStyle = b.color;
-    mctx.fillRect(px(b.x - b.w / 2), pz(b.z - b.d / 2), b.w * s, b.d * s);
-  }
-  mctx.fillStyle = '#ffffff';
-  mctx.fillRect(px(TOWER.x - 25), pz(TOWER.z - 25), 50 * s, 50 * s);
-  // Player
-  const x = px(player.pos.x), z = pz(player.pos.z);
-  mctx.save();
-  mctx.translate(x, z);
-  mctx.rotate(-player.yaw);
-  mctx.fillStyle = '#ff4d3d';
-  mctx.beginPath();
-  mctx.moveTo(0, -7); mctx.lineTo(5, 5); mctx.lineTo(-5, 5);
-  mctx.closePath();
-  mctx.fill();
-  mctx.restore();
-}
+// --- Maps: corner minimap (click to jump) and full-screen map (M) -------------------
+const maps = createMaps(player, say, () => {
+  if (document.pointerLockElement) document.exitPointerLock();
+  player.keys.clear();
+});
+const drawMap = () => maps.draw();
 
 // --- Info panel: what's nearby ---------------------------------------------------
 let lastInfo = '';

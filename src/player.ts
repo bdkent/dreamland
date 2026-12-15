@@ -33,6 +33,29 @@ export class Player {
     this.pitch = 0;
   }
 
+  /**
+   * Jump to the ground at (x, z), keeping the heading. If that spot is inside
+   * a building or over water, use the nearest free spot within about 120 ft.
+   * Returns false if there is none.
+   */
+  jumpTo(x: number, z: number): boolean {
+    for (let r = 0; r <= 120; r += 4) {
+      const n = r === 0 ? 1 : Math.ceil((2 * Math.PI * r) / 4);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+        const floors = this.world.floorsAt(cx, cz);
+        if (!floors.length) continue;
+        const f = Math.min(...floors);
+        if (this.blocked(cx, f, cz)) continue;
+        this.target = null;
+        this.pos.set(cx, f, cz);
+        return true;
+      }
+    }
+    return false;
+  }
+
   look(dx: number, dy: number) {
     this.yaw -= dx * 0.0022;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0022, -1.45, 1.45);

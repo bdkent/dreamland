@@ -19,7 +19,7 @@ button, select { font: inherit; color: #f7ecd0; background: #3a3022; border: 1px
 #info small { color: #b7a77f; }
 #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 0.5rem 1rem; background: rgba(20, 18, 14, 0.85); border-radius: 6px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 4; }
 #toast.show { opacity: 1; }
-#minimap { position: fixed; right: 10px; bottom: 10px; width: 120px; height: 285px; border: 1px solid #8f7a45; border-radius: 4px; z-index: 3; }
+#minimap { cursor: crosshair; touch-action: none; position: fixed; right: 10px; bottom: 10px; width: 120px; height: 285px; border: 1px solid #8f7a45; border-radius: 4px; z-index: 3; }
 #joystick { display: none; position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(28, 24, 18, 0.45); border: 2px solid rgba(201, 162, 58, 0.7); z-index: 4; touch-action: none; }
 body.touch #joystick { display: block; }
 #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(243, 217, 152, 0.85); pointer-events: none; }
@@ -32,4 +32,19 @@ body.touch #joystick { display: block; }
   #viewpoints { width: 6.5rem; }
   #minimap { width: 80px; height: 190px; }
   #intro h1 { font-size: 2rem; }
+}
+
+/* Full-screen map */
+#bigmap { position: fixed; inset: 0; z-index: 20; display: flex; gap: 12px; padding: 12px; background: rgba(12, 10, 8, 0.94); color: #f7ecd0; }
+#bigmap.hidden { display: none; }
+#bigmap canvas { flex: 1 1 0; min-width: 0; min-height: 0; width: 100%; height: 100%; cursor: pointer; touch-action: none; }
+#bigmap .bm-side { width: 300px; display: flex; flex-direction: column; gap: 10px; font-family: Georgia, serif; }
+#bigmap .bm-head { display: flex; justify-content: space-between; align-items: center; font-size: 1.1rem; }
+#bigmap .bm-info h3 { margin: 0 0 0.4rem; color: #f0d68a; }
+#bigmap .bm-info p { margin: 0; line-height: 1.4; }
+#bigmap .bm-info small { display: block; margin-top: 0.5rem; color: #b9ab86; }
+#bigmap .bm-go.hidden { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  #bigmap { flex-direction: column; }
+  #bigmap .bm-side { width: auto; max-height: 34vh; overflow: auto; }
 }
