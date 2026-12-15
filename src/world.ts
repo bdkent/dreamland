@@ -3,6 +3,7 @@ import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, m
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
+import { buildPlacards } from './interiors';
 import { buildChutes } from './models/chutes';
 import { buildLakeWalk } from './models/lakewalk';
 import {
@@ -481,5 +482,6 @@ export function buildWorld(): World {
     for (const fn of animated) fn(dt);
   }
 
+  buildPlacards(ctx);
   return { root, colliders, labels, floorsAt, setNight, update, sun, water, ocean };
 }

@@ -5,6 +5,7 @@ import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
 import { createPhotoViewer } from './sources/viewer';
 import { createMaps } from './mapview';
+import { placardNear, PLACARDS } from './interiors';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -278,7 +279,11 @@ function updateInfo() {
     if (d < bestD) { bestD = d; best = b; }
   }
   let html = '';
-  if (best) {
+  const pl = placardNear(player.pos.x, player.pos.z);
+  if (pl) {
+    const n = pl.note;
+    html = `<h3>${n.title}</h3><p><em>No imaging of the inside remains.</em> ${n.text || 'No written description of the inside has been found either.'}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
+  } else if (best) {
     const conf = { measured: 'Size from period sources', described: 'Position described in sources, size estimated', guess: 'Placement is a guess' }[best.confidence];
     html = `<h3>${best.name}</h3><p>${best.note}</p><small>${conf}</small>`;
   } else if (Math.hypot(player.pos.x - TOWER.x, player.pos.z - TOWER.z) < 60) {
@@ -326,6 +331,7 @@ if (params.has('static')) {
     world,
     player,
     photos,
+    placards: PLACARDS,
     view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {
       const t: TimeOfDay = when === true ? 'night' : when === false ? 'day' : when;
       if (t !== time) { time = t; applyTime(); }
