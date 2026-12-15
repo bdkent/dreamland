@@ -39,9 +39,9 @@ const fbm = (x: number, y: number, z: number) =>
   noise3(x, y, z) * 0.55 + noise3(x * 2.1, y * 2.1, z * 2.1) * 0.28 + noise3(x * 4.3, y * 4.3, z * 4.3) * 0.17;
 
 /** Drops attributes other than position/normal/uv so differently built pieces merge. */
-export function clean(g: THREE.BufferGeometry) {
+export function clean(g: THREE.BufferGeometry, keepUV = false) {
   const out = g.index ? g.toNonIndexed() : g;
-  for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);
+  for (const k of Object.keys(out.attributes)) if (k !== 'position' && k !== 'normal' && !(keepUV && k === 'uv')) out.deleteAttribute(k);
   out.clearGroups();
   return out;
 }
@@ -49,6 +49,8 @@ export function clean(g: THREE.BufferGeometry) {
 /** Collects transformed copies of geometries and merges them into one. */
 export class Gather {
   parts: THREE.BufferGeometry[] = [];
+  /** Keep texture coordinates (every part must then have them). */
+  constructor(readonly keepUV = false) {}
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   add(geo: THREE.BufferGeometry, pos: THREE.Vector3 | [number, number, number], rot: THREE.Euler | [number, number, number] = [0, 0, 0], scale: number | [number, number, number] = 1) {
@@ -57,7 +59,7 @@ export class Gather {
     const s = typeof scale === 'number' ? new THREE.Vector3(scale, scale, scale) : new THREE.Vector3(...scale);
     this.q.setFromEuler(e);
     this.m.compose(p, this.q, s);
-    this.parts.push(clean(geo.clone()).applyMatrix4(this.m));
+    this.parts.push(clean(geo.clone(), this.keepUV).applyMatrix4(this.m));
   }
   geometry() {
     const g = mergeGeometries(this.parts, false)!;
@@ -139,7 +141,7 @@ export function rosetteGeometry(petals = 8) {
   }
   const ring = new THREE.TorusGeometry(1, 0.1, 5, 24);
   parts.push(ring);
-  return mergeGeometries(parts.map(clean), false)!;
+  return mergeGeometries(parts.map((p) => clean(p)), false)!;
 }
 
 /**

@@ -1,204 +1,380 @@
 import * as THREE from 'three';
-import { BuildCtx, archRecess, box, cornice, eagle, labelSprite, mat, turret } from '../kit';
+import { BuildCtx, box, labelSprite, mat, roundArchShape } from '../kit';
 import { GOLD, STAFF_WHITE, TOWER } from '../siteplan';
+import { Gather, latticeMaterial, leafGeometry, rosetteGeometry, along } from './carving';
+import { roundArch } from './ornament';
 
-// The Beacon Tower, after the Giralda in Seville.
+// The Beacon Tower.
 //
-// Read from the c.1905 Detroit Publishing photograph ("Dreamland Park, 1905"):
-// a square shaft with heavy corner pilasters; a great round-arched portal at the
-// foot; stacked pairs of tall arched windows up the middle of each face with
-// spread eagles between the tiers; a balustraded balcony where the shaft ends;
-// an arcaded belfry with corner turrets; smaller arcaded stages above; a lantern,
-// gilded dome and an eagle on a ball at the top (375 ft).
+// Read from the Detroit Publishing photographs of 1905 ("In Dreamland",
+// "Dreamland Park" from the top of the Chutes, "Dreamland at twilight"):
+//
+//  - A plain white square shaft about 50 ft on a side (the 1907 atlas), with a
+//    great round-arched portal at the foot under a deep carved surround and a
+//    crest of carved foliage.
+//  - Up the middle of each face, a recessed panel holding three tall windows
+//    filled with light diamond lattice, in tiers divided by little balconies:
+//    one tier, then two, then a round-headed tier, capped by three roundels.
+//  - Spread eagles on the plain wall either side of the panel, three pairs.
+//  - A deep frieze of carved garlands where the shaft ends, with round domed
+//    bartizans corbelled out at the corners.
+//  - Above, stepped stages: a balconied stage with a big window on each face
+//    between paired columns, a segmental pediment and corner urns; an attic;
+//    an octagonal cupola with arched openings under a bell-shaped roof; a
+//    lantern, ball and eagle.
+//
+// Heights are fractions of the total, measured off the 1905 photographs, so
+// the stages keep their proportions whatever height the site plan gives.
 
 export function buildTower(ctx: BuildCtx) {
   const { root, bulbs, balusters, solid } = ctx;
   const { x, z } = TOWER;
+  const H = TOWER.height;
+  const W = TOWER.base;
+  const at = (f: number) => f * H;
+
   const white = mat(STAFF_WHITE);
-  const trim = mat('#e6dfcf');
+  const trim = mat('#e9e2d2');
+  const carved = mat('#ece5d4');
   const gold = mat(GOLD, { metalness: 0.7, roughness: 0.35 });
-  const dark = mat('#26282c', { roughness: 0.6 });
-  const shadowy = mat('#8d8676');
+  const dark = mat('#2c2b2a', { roughness: 0.9 });
+  const lattice = latticeMaterial('#ddd6c6', 5, 5);
+  const latticeArch = latticeMaterial('#ddd6c6', 5, 3);
 
-  // Facing directions: [normal x, normal z, rotationY]. +z faces the lagoon.
-  const faces: [number, number, number][] = [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]];
-  /** Place an object on a face of a square of half-size `h`, offset `u` along the face, at height y. */
-  const onFace = (o: THREE.Object3D, f: [number, number, number], h: number, u: number, y: number) => {
-    const [nx, nz, ry] = f;
-    o.position.set(x + nx * h + nz * u, y, z + nz * h - nx * u);
-    o.rotation.y = ry;
-    root.add(o);
-    return o;
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  root.add(group);
+
+  /** Adds a mesh to all four faces: built for the face whose outward normal is +z. */
+  const faces = (geo: THREE.BufferGeometry, m: THREE.Material) => {
+    for (let k = 0; k < 4; k++) {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.rotation.y = (k * Math.PI) / 2;
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    }
   };
+  /** A bulb on all four faces, at face-local coordinates (u along the face, y up, n outward). */
+  const fb = (u: number, y: number, n: number) => {
+    bulbs.add(x + u, y, z + n);
+    bulbs.add(x + n, y, z - u);
+    bulbs.add(x - u, y, z - n);
+    bulbs.add(x - n, y, z + u);
+  };
+  const fbLine = (u0: number, y0: number, u1: number, y1: number, n: number, sp = 1.6) => {
+    const len = Math.hypot(u1 - u0, y1 - y0), c = Math.max(1, Math.round(len / sp));
+    for (let i = 0; i <= c; i++) fb(u0 + ((u1 - u0) * i) / c, y0 + ((y1 - y0) * i) / c, n);
+  };
+  const fbPath = (pts: THREE.Vector2[], n: number, sp = 1.5) => along(pts, sp, (p) => fb(p.x, p.y, n));
 
-  // --- Shaft, 0 to 200 ft ----------------------------------------------------
-  const H = 200;
-  root.add(box(46, H, 46, white, x, 0, z));
+  const hw = W / 2;
+  // Per-face geometry, gathered by material
+  const gW = new Gather(), gT = new Gather(), gC = new Gather(), gD = new Gather(), gG = new Gather();
+  const gL = new Gather(true), gLA = new Gather(true);
+  const cube = new THREE.BoxGeometry(1, 1, 1);
+  /** Box on the face: centre u, bottom y, front at n (outward), size w x h, depth d back from the front. */
+  const fbox = (g: Gather, u: number, y: number, n: number, w: number, h: number, d: number) =>
+    g.add(cube, [u, y + h / 2, n - d / 2], [0, 0, 0], [w, h, d]);
+
+  // --- Shaft ----------------------------------------------------------------
+  const shaftTop = at(0.585);
+  const panelW = W * 0.43, p0 = at(0.186) + 2.2, p1 = shaftTop;
+  const pz = hw - 1.5; // face of the recessed window panel
+  // The core is set back 1.5 ft; the wall either side of the window panel and
+  // the portal zone below it stand proud to full width.
+  group.add(box(W - 3, shaftTop, W - 3, white, 0, 0, 0));
+  for (const sd of [-1, 1]) fbox(gW, sd * (panelW / 2 + (hw - panelW / 2) / 2), 0, hw, hw - panelW / 2, shaftTop, 1.6);
+  fbox(gW, 0, 0, hw, panelW + 0.2, p0, 1.6);
+  // Plinth, with a balustrade round it
+  group.add(box(W + 6, 5, W + 6, trim, 0, 0, 0));
+  group.add(box(W + 7, 1, W + 7, trim, 0, 5, 0));
+  balusters.square(root, trim, x, z, W + 5, 6);
+  // Corner strips: the faces are framed by slightly proud bands at the corners
+  for (const s of [-1, 1]) fbox(gT, s * (hw - 2.6), 6, hw + 0.5, 5.2, shaftTop - 6, 1.5);
+  // String course over the portal zone
+  fbox(gT, 0, at(0.186), hw + 1.2, W + 2.4, 2.2, 2.4);
+
+  // Portal: a deep round arch, its carved surround and a crest of foliage
+  const pw = W * 0.36, ph = at(0.135);
+  // a stepped reveal: two proud arch bands inside the carved surround
+  for (const [off, dz] of [[0, 1.2], [1.6, 0.7]] as const) {
+    const sh = new THREE.Shape(roundArch(pw + 1.2 + off * 2, ph + 0.6 + off, 0, 6, 20));
+    sh.holes.push(new THREE.Path(roundArch(pw + off * 2 - 0.4, ph + off - 0.2, 0, 6, 20).reverse()));
+    gT.add(new THREE.ExtrudeGeometry(sh, { depth: dz, bevelEnabled: false, curveSegments: 20 }), [0, 0, hw]);
+  }
+  // the wall in front of the recess is the shaft itself, so cut the opening
+  // visually with a dark plane just inside the face (the shaft box is solid)
+  {
+    const s = new THREE.Shape(roundArch(pw, ph, 0, 6, 16));
+    const g = new THREE.ShapeGeometry(s, 16);
+    g.translate(0, 0, hw + 0.02);
+    faces(g, dark);
+  }
+  const archOuter = roundArch(pw + 5, ph + 2.5, 0, 6, 24).slice(1, -1);
+  const leaf = leafGeometry(0.6, 3, 0.4);
+  along(archOuter, 1.25, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 0.6], [0, 0, ang - Math.PI / 2], [2.4, 2.3, 2]));
+  along(roundArch(pw + 1.5, ph + 0.75, 0, 6, 24).slice(1, -1), 0.9, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 0.4], [0, 0, ang], [1.6, 2.2, 1.6]));
+  fbPath(roundArch(pw + 5, ph + 2.5, 0, 6, 24).slice(1, -1), hw + 2.2, 1.4);
+  // keystone cartouche and the crest of carved foliage over the portal
+  fbox(gC, 0, 6 + ph - 1, hw + 2.2, 4, 7, 3);
+  gC.add(rosetteGeometry(10), [0, 6 + ph + 3, hw + 2.4], [0, 0, 0], 1.8);
+  // a crest of acanthus leaves fanning up from the keystone
+  for (let i = 0; i < 9; i++) {
+    const a = -1.1 + (i * 2.2) / 8;
+    gC.add(leaf, [Math.sin(a) * 1.5, 6 + ph + 4, hw + 1.6 - Math.abs(a) * 0.3], [0, 0, -a], [3.2, 6.5 - Math.abs(a) * 2.2, 2.6]);
+  }
+  // flanking panels, each with a draped figure on a bracket under a canopy
+  for (const s of [-1, 1]) {
+    fbox(gT, s * (pw / 2 + 5.5), 6, hw + 1, 5, ph + 2, 1.2);
+    fbox(gT, s * (pw / 2 + 5.5), 6 + ph * 0.25, hw + 3, 4, 1, 3);
+    fbox(gC, s * (pw / 2 + 5.5), 6 + ph * 0.25 + 10.5, hw + 3, 4.4, 0.8, 3.2);
+    gC.add(statueGeometry(), [s * (pw / 2 + 5.5), 6 + ph * 0.25 + 1, hw + 1.8], [0, 0, 0], 1.2);
+  }
+
+  // Window panel up the middle of the face
+  for (const s of [-1, 1]) fbox(gT, s * (panelW / 2 + 0.6), p0, hw + 0.9, 1.2, p1 - p0, 1.6);
+  const winW = panelW / 3 - 1.6;
+  const tier = (y0: number, y1: number, arched: boolean) => {
+    for (let i = -1; i <= 1; i++) {
+      const u = i * (panelW / 3);
+      const h = y1 - y0;
+      // dark opening with the lattice grille in it, framed by a moulding
+      fbox(gD, u, y0, pz + 0.05, winW, arched ? h - winW / 2 : h, 0.1);
+      if (arched) gD.add(new THREE.CircleGeometry(winW / 2, 12, 0, Math.PI), [u, y0 + h - winW / 2, pz + 0.06]);
+      const lg = new THREE.PlaneGeometry(winW, h);
+      (arched ? gLA : gL).add(lg, [u, y0 + h / 2, pz + 0.25]);
+      fbox(gT, u - winW / 2 - 0.35, y0, pz + 0.7, 0.7, arched ? h - winW / 2 : h, 0.9);
+      fbox(gT, u + winW / 2 + 0.35, y0, pz + 0.7, 0.7, arched ? h - winW / 2 : h, 0.9);
+      if (arched) along(roundArch(winW + 0.7, h + 0.35, u, y0, 12).slice(1, -1), 0.5, (p, ang) => gT.add(cube, [p.x, p.y, pz + 0.35], [0, 0, ang], [0.55, 0.7, 0.9]));
+      else fbox(gT, u, y1, pz + 0.7, winW + 1.4, 0.7, 0.9);
+    }
+    fbox(gT, 0, y0 - 1.2, pz + 1.2, panelW + 1, 1.2, 1.6); // sill
+  };
+  // little balconies dividing the tiers
+  const balcony = (y: number) => {
+    fbox(gT, 0, y - 1.4, hw + 3.4, panelW + 2, 1.4, 4.9);
+    const n = Math.round(panelW / 1.5);
+    for (let i = 0; i <= n; i++) {
+      const u = -panelW / 2 + (panelW * i) / n;
+      gT.add(cube, [u, y + 1.3, hw + 3.0], [0, 0, 0], [0.55, 2.6, 0.55]);
+    }
+    fbox(gT, 0, y + 2.6, hw + 3.4, panelW + 2, 0.6, 1.0);
+    for (const s of [-1, 1]) fbox(gT, s * (panelW / 2 + 0.6), y - 3.2, hw + 3.2, 1.2, 1.8, 3.0);
+    fbLine(-panelW / 2 - 1, y + 3.4, panelW / 2 + 1, y + 3.4, hw + 3.8, 1.4);
+  };
+  tier(at(0.205), at(0.275), false);
+  balcony(at(0.288));
+  tier(at(0.31), at(0.372), false);
+  fbox(gT, 0, at(0.376), pz + 1.0, panelW, 1.4, 1.4);
+  tier(at(0.385), at(0.452), false);
+  balcony(at(0.465));
+  tier(at(0.488), at(0.553), true);
+  // three roundels over the top tier
+  for (let i = -1; i <= 1; i++) {
+    const u = i * (panelW / 3), yr = at(0.571);
+    gC.add(rosetteGeometry(12), [u, yr, pz + 0.4], [0, 0, 0], winW * 0.42);
+    gT.add(new THREE.TorusGeometry(winW * 0.5, 0.35, 6, 20), [u, yr, pz + 0.4]);
+  }
+  // panel outline in bulbs
+  fbLine(-panelW / 2 - 1.2, p0, -panelW / 2 - 1.2, p1, hw + 1.9, 1.6);
+  fbLine(panelW / 2 + 1.2, p0, panelW / 2 + 1.2, p1, hw + 1.9, 1.6);
+
+  // Spread eagles on the plain wall beside the panel, three pairs per face
+  const eagleGeo = eagleGeometry();
+  for (const fy of [0.285, 0.39, 0.478]) {
+    for (const s of [-1, 1]) gG.add(eagleGeo, [s * W * 0.34, at(fy), hw + 0.8], [0, 0, 0], 4.4);
+  }
+  // Shaft corners and edges in bulbs
+  for (const s of [-1, 1]) fbLine(s * (hw + 0.6), 7, s * (hw + 0.6), shaftTop, hw + 0.6, 1.6);
+
+  // --- Frieze of garlands and the cornice where the shaft ends ----------------
+  const fr0 = at(0.585), fr1 = at(0.625);
+  group.add(box(W + 2, fr1 - fr0, W + 2, white, 0, fr0, 0));
+  fbox(gT, 0, fr0 - 1.2, hw + 1.9, W + 3.8, 1.6, 2.6);
+  // swags: hanging garlands of leaves between rosettes
+  const swags = 5;
+  for (let i = 0; i < swags; i++) {
+    const u0 = -hw + 2 + (i * (W - 4)) / swags, u1 = u0 + (W - 4) / swags;
+    const pts: THREE.Vector2[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10;
+      pts.push(new THREE.Vector2(u0 + (u1 - u0) * t, fr1 - 2.5 - Math.sin(Math.PI * t) * (fr1 - fr0) * 0.5));
+    }
+    along(pts, 0.7, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 1.2], [0, 0, ang - Math.PI / 2], [1.8, 1.6, 1.6]));
+    gC.add(rosetteGeometry(8), [u0, fr1 - 2.4, hw + 1.3], [0, 0, 0], 1.2);
+  }
+  // the cornice: corbel table and a deep projecting crown
+  for (let u = -hw; u <= hw; u += 2.2) gT.add(cube, [u, fr1 - 0.6, hw + 1.6], [0, 0, 0], [1.1, 1.8, 2.2]);
+  fbox(gT, 0, fr1, hw + 3.2, W + 6.4, 1.2, 4.2);
+  fbox(gT, 0, fr1 + 1.2, hw + 3.8, W + 7.6, 1.4, 4.8);
+  fbLine(-hw - 3.8, fr1 + 2.8, hw + 3.8, fr1 + 2.8, hw + 3.9, 1.4);
+
+  // --- Stage A: above the cornice, with domed bartizans at the corners --------
+  const A0 = fr1 + 2.6, A1 = at(0.69), aw = W * 0.86;
+  group.add(box(aw, A1 - A0, aw, white, 0, A0, 0));
+  // a square window on each face, with a balcony
+  fbox(gD, 0, A0 + (A1 - A0) * 0.25, aw / 2 + 0.05, aw * 0.18, (A1 - A0) * 0.5, 0.1);
+  gL.add(new THREE.PlaneGeometry(aw * 0.18, (A1 - A0) * 0.5), [0, A0 + (A1 - A0) * 0.5, aw / 2 + 0.2]);
+  fbox(gT, 0, A0 + (A1 - A0) * 0.25 - 1, aw / 2 + 0.8, aw * 0.18 + 2.4, (A1 - A0) * 0.5 + 2, 0.9);
+  fbox(gT, 0, A1 - 1.6, aw / 2 + 1.2, aw + 2.4, 1.6, 2.4);
+  // the balcony round stage B: a deck on top of stage A
+  group.add(box(aw + 3, 1.2, aw + 3, trim, 0, A1, 0));
+  balusters.square(root, trim, x, z, aw + 1.6, A1 + 1.2);
+  fbLine(-aw / 2 - 1.5, A1 + 4.6, aw / 2 + 1.5, A1 + 4.6, aw / 2 + 1.5, 1.4);
+  // Bartizans: round turrets corbelled out at the corners
+  const bz = W * 0.11, bc = hw + 1.2 - bz * 0.55;
+  const b0 = at(0.6), b1 = at(0.705);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const px = x + sx * 21.5, pz = z + sz * 21.5;
-    root.add(box(7, H, 7, trim, px, 0, pz));
-    bulbs.line({ x: px + sx * 3.7, y: 2, z: pz + sz * 3.7 }, { x: px + sx * 3.7, y: H, z: pz + sz * 3.7 }, 1.6);
-  }
-  // Plinth and string courses
-  root.add(box(52, 6, 52, trim, x, 0, z));
-  for (const y of [36, 52, 200 - 3]) {
-    root.add(cornice(50, 50, gold, x, y, z, 2));
-    bulbs.rect(x, z, 52.6, 52.6, y + 3.2, 1.6);
-  }
-
-  for (const f of faces) {
-    // Great portal at the foot
-    const portal = archRecess(24, 30, 3, dark);
-    onFace(portal, f, 23.05 - 3, 0, 6);
-    const archivolt = new THREE.Mesh(new THREE.TorusGeometry(14, 1.6, 8, 24, Math.PI), gold);
-    onFace(archivolt, f, 23.4, 0, 6 + 30 - 12);
-    for (const s of [-1, 1]) {
-      const jamb = box(3.2, 24, 2, trim, 0, 0, 0);
-      onFace(jamb, f, 23.6, s * 13.6, 0);
+    const tx = sx * bc, tz = sz * bc;
+    const corbel = new THREE.Mesh(new THREE.ConeGeometry(bz, b0 - at(0.55), 16, 1, true), carved);
+    corbel.rotation.x = Math.PI;
+    corbel.position.set(tx, (b0 + at(0.55)) / 2, tz);
+    group.add(corbel);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(bz, bz, b1 - b0, 20), white);
+    drum.position.set(tx, (b0 + b1) / 2, tz);
+    drum.castShadow = true;
+    group.add(drum);
+    // arched slit windows round the drum
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4 + (sx * sz > 0 ? 0 : 0);
+      const ww = new THREE.Mesh(new THREE.PlaneGeometry(1.6, (b1 - b0) * 0.45), dark);
+      ww.position.set(tx + Math.sin(a) * (bz + 0.05), b0 + (b1 - b0) * 0.5, tz + Math.cos(a) * (bz + 0.05));
+      ww.rotation.y = a;
+      group.add(ww);
     }
-    const keystone = box(4, 6, 2.5, gold, 0, 0, 0);
-    onFace(keystone, f, 23.8, 0, 6 + 30 - 2);
-    for (let i = 0; i <= 18; i++) {
-      const a = Math.PI - (i / 18) * Math.PI;
-      const u = Math.cos(a) * 15.6, y = 24 + Math.sin(a) * 15.6;
-      const [nx, nz] = f;
-      bulbs.add(x + nx * 24.4 + nz * u, y, z + nz * 24.4 - nx * u);
-    }
-
-    // Stacked pairs of tall arched windows, with eagles between the tiers
-    for (const [i, y] of [58, 96, 134, 168].entries()) {
-      const wh = i === 3 ? 20 : 26;
-      for (const s of [-1, 1]) {
-        const surround = box(8.2, wh + 2, 1, trim, 0, 0, 0);
-        onFace(surround, f, 23.5, s * 5.2, y - 1);
-        onFace(archRecess(6, wh, 1.2, dark), f, 23.8 - 1.2, s * 5.2, y);
-      }
-      const sill = box(20, 1.2, 2, trim, 0, 0, 0);
-      onFace(sill, f, 23.8, 0, y - 2);
-      const [nx, nz] = f;
-      bulbs.line({ x: x + nx * 24.6 - nz * 10, y: y - 0.8, z: z + nz * 24.6 + nx * 10 }, { x: x + nx * 24.6 + nz * 10, y: y - 0.8, z: z + nz * 24.6 - nx * 10 }, 1.4);
-      if (i < 3) {
-        for (const s of [-1, 1]) onFace(eagle(7, gold), f, 24.2, s * 13.5, y + wh + 6);
-      }
-    }
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(bz + 0.8, bz + 0.8, 1.2, 20), trim);
+    ring.position.set(tx, b1, tz);
+    group.add(ring);
+    const dome = new THREE.Mesh(new THREE.LatheGeometry(bellProfile(bz + 0.2, bz * 1.5), 20), white);
+    dome.position.set(tx, b1 + 0.6, tz);
+    dome.castShadow = true;
+    group.add(dome);
+    const fin = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), gold);
+    fin.position.set(tx, b1 + 0.6 + bz * 1.5 + 0.6, tz);
+    group.add(fin);
+    bulbs.ring(x + tx, z + tz, bz + 0.9, b1 + 0.6, 1.3);
+    bulbs.ring(x + tx, z + tz, bz + 0.3, b0, 1.3);
   }
 
-  // --- Balcony at the top of the shaft ----------------------------------------
-  root.add(box(58, 2, 58, trim, x, H, z));
-  root.add(box(60, 1.2, 60, gold, x, H - 1.2, z));
-  balusters.square(root, white, x, z, 56, H + 2);
-  bulbs.rect(x, z, 56.4, 56.4, H + 5.6, 1.4);
-
-  // --- Belfry, 202 to 258 ft --------------------------------------------------
-  const B0 = H + 2, B1 = 258;
-  root.add(box(38, B1 - B0, 38, white, x, B0, z));
-  for (const f of faces) {
-    for (const u of [-11, 0, 11]) onFace(archRecess(7, 30, 1.5, dark), f, 19 - 1.4, u, B0 + 10);
-    for (const u of [-16.5, -5.5, 5.5, 16.5]) onFace(box(2, 34, 1.4, trim, 0, 0, 0), f, 19.2, u, B0 + 8);
-    // Bulbs outline each arch
-    const [nx, nz] = f;
-    for (const u of [-11, 0, 11]) {
-      for (let i = 0; i <= 10; i++) {
-        const a = Math.PI - (i / 10) * Math.PI;
-        const uu = u + Math.cos(a) * 4.2, y = B0 + 10 + 26.5 + Math.sin(a) * 4.2;
-        bulbs.add(x + nx * 19.6 + nz * uu, y, z + nz * 19.6 - nx * uu);
-      }
-    }
+  // --- Stage B: big window between paired columns, pediment, corner urns -----
+  const B0 = A1 + 1.2, B1 = at(0.77), bw = W * 0.64;
+  group.add(box(bw, B1 - B0, bw, white, 0, B0, 0));
+  const bwinW = bw * 0.3, bwinH = (B1 - B0) * 0.62;
+  fbox(gD, 0, B0 + 3, bw / 2 + 0.05, bwinW, bwinH - bwinW / 2, 0.1);
+  gD.add(new THREE.CircleGeometry(bwinW / 2, 14, 0, Math.PI), [0, B0 + 3 + bwinH - bwinW / 2, bw / 2 + 0.06]);
+  gLA.add(new THREE.PlaneGeometry(bwinW, bwinH), [0, B0 + 3 + bwinH / 2, bw / 2 + 0.2]);
+  along(roundArch(bwinW + 1, bwinH + 0.5, 0, B0 + 3, 14).slice(1, -1), 0.6, (p, ang) => gT.add(cube, [p.x, p.y, bw / 2 + 0.4], [0, 0, ang], [0.6, 0.8, 1.0]));
+  fbPath(roundArch(bwinW + 2, bwinH + 1, 0, B0 + 3, 14).slice(1, -1), bw / 2 + 1.0, 1.3);
+  const col = new THREE.CylinderGeometry(0.75, 0.85, B1 - B0 - 3, 12);
+  for (const s of [-1, 1]) for (const k of [0, 1]) {
+    const u = s * (bwinW / 2 + 2.2 + k * 2.4);
+    gT.add(col, [u, B0 + (B1 - B0 - 3) / 2 + 1, bw / 2 + 1.2]);
+    fbox(gT, u, B0, bw / 2 + 2.1, 2.0, 1.2, 1.8);
+    fbox(gC, u, B1 - 2.2, bw / 2 + 2.2, 2.1, 1.2, 2.0);
   }
-  root.add(cornice(38, 38, gold, x, B1 - 3, z, 2.4));
-  bulbs.corners(x, z, 39, 39, B0 + 1, B1, 1.5);
-  // Corner turrets on the balcony
+  fbox(gT, 0, B1 - 1, bw / 2 + 2.6, bw + 5.2, 1.4, 3.4);
+  // segmental pediment over the window
+  {
+    const pts: THREE.Vector2[] = [];
+    const span = bwinW + 12, rise = (B1 - B0) * 0.28;
+    const R = (span * span / 4 + rise * rise) / (2 * rise);
+    for (let i = 0; i <= 16; i++) {
+      const u = -span / 2 + (span * i) / 16;
+      pts.push(new THREE.Vector2(u, B1 + 0.4 + Math.sqrt(R * R - u * u) - (R - rise)));
+    }
+    along(pts, 0.6, (p, ang) => gT.add(cube, [p.x, p.y, bw / 2 + 2.0], [0, 0, ang], [0.65, 1.6, 2.8]));
+    fbPath(pts, bw / 2 + 3.5, 1.3);
+    gC.add(rosetteGeometry(10), [0, B1 + rise * 0.45, bw / 2 + 1.0], [0, 0, 0], 1.6);
+    const tymp = new THREE.Shape([new THREE.Vector2(-span / 2, B1 + 0.4), ...pts.slice(1, -1), new THREE.Vector2(span / 2, B1 + 0.4)]);
+    gW.add(new THREE.ExtrudeGeometry(tymp, { depth: 1.6, bevelEnabled: false }), [0, 0, bw / 2 + 0.4]);
+  }
+  // corner urns
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const t = turret(6, B1 - B0 + 6, trim, gold);
-    t.position.set(x + sx * 24, B0, z + sz * 24);
-    root.add(t);
-    bulbs.corners(x + sx * 24, z + sz * 24, 6.4, 6.4, B0 + 1, B1 + 6, 1.6);
+    const urn = new THREE.Mesh(new THREE.LatheGeometry(urnProfile(1.6), 14), carved);
+    urn.position.set(sx * (bw / 2 + 0.6), B1 + 0.4, sz * (bw / 2 + 0.6));
+    urn.castShadow = true;
+    group.add(urn);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.4, 8), gold);
+    flame.position.set(sx * (bw / 2 + 0.6), B1 + 0.4 + 5.4, sz * (bw / 2 + 0.6));
+    group.add(flame);
   }
+  bulbs.corners(x, z, bw + 0.6, bw + 0.6, B0 + 1, B1, 1.5);
+  bulbs.rect(x, z, bw + 5.6, bw + 5.6, B1 + 0.6, 1.4);
 
-  // --- Observation deck at 260 ft, upper arcaded stage to 300 ft -------------
-  root.add(box(46, 2, 46, trim, x, TOWER.deckY - 2, z));
-  balusters.square(root, white, x, z, 44, TOWER.deckY);
-  for (const [dx, dz, w, d] of [[0, -21.5, 44, 1], [0, 21.5, 44, 1], [-21.5, 0, 1, 44], [21.5, 0, 1, 44]]) {
-    solid(x + dx, z + dz, w, d, TOWER.deckY - 2, TOWER.deckY + 4);
-  }
-  bulbs.rect(x, z, 44.5, 44.5, TOWER.deckY + 3.6, 1.4);
-  const U0 = TOWER.deckY, U1 = 300;
-  root.add(box(26, U1 - U0, 26, white, x, U0, z));
-  for (const f of faces) {
-    for (const u of [-6, 6]) onFace(archRecess(6, 24, 1.2, dark), f, 13 - 1.1, u, U0 + 6);
-  }
-  root.add(cornice(26, 26, gold, x, U1 - 3, z, 2));
-  bulbs.corners(x, z, 27, 27, U0 + 1, U1, 1.5);
-  bulbs.rect(x, z, 28.4, 28.4, U1, 1.4);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const t = turret(4, 30, trim, gold);
-    t.position.set(x + sx * 15.5, U0, z + sz * 15.5);
-    root.add(t);
-  }
-  solid(x, z, 26, 26, U0, 330);
+  // --- Attic and balustrade round the cupola -----------------------------------
+  const C0 = B1 + 0.4, C1 = at(0.83), cw = W * 0.5;
+  group.add(box(cw, C1 - C0, cw, white, 0, C0, 0));
+  for (const s of [-1, 1]) fbox(gT, s * (cw / 2 - 1.5), C0, cw / 2 + 0.8, 2.6, C1 - C0, 1.2);
+  group.add(box(cw + 4, 1.2, cw + 4, trim, 0, C1, 0));
+  balusters.square(root, trim, x, z, cw + 2.6, C1 + 1.2, 1.4);
+  bulbs.rect(x, z, cw + 3, cw + 3, C1 + 4.4, 1.3);
 
-  // --- Octagonal stage, 300 to 330 ft ------------------------------------------
-  root.add(box(30, 1.6, 30, trim, x, U1, z));
-  balusters.ring(root, white, x, z, 14.5, U1 + 1.6, 8);
-  const oct = new THREE.Mesh(new THREE.CylinderGeometry(10, 10.5, 30, 8), white);
-  oct.position.set(x, U1 + 15, z);
+  // --- Cupola: octagonal drum with arched openings, bell roof -----------------
+  const D0 = C1 + 1.2, D1 = at(0.9), dr = W * 0.17;
+  const oct = new THREE.Mesh(new THREE.CylinderGeometry(dr, dr, D1 - D0, 8), white);
+  oct.position.set(0, (D0 + D1) / 2, 0);
   oct.rotation.y = Math.PI / 8;
   oct.castShadow = true;
-  root.add(oct);
+  group.add(oct);
+  const side = 2 * dr * Math.tan(Math.PI / 8);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const r = archRecess(4, 16, 1, dark);
-    r.position.set(x + Math.sin(a) * 9.3, U1 + 7, z + Math.cos(a) * 9.3);
-    r.rotation.y = a;
-    root.add(r);
-    bulbs.line({ x: x + Math.sin(a + 0.39) * 10.8, y: U1 + 2, z: z + Math.cos(a + 0.39) * 10.8 }, { x: x + Math.sin(a + 0.39) * 10.6, y: U1 + 30, z: z + Math.cos(a + 0.39) * 10.6 }, 1.5);
+    const apo = dr * Math.cos(Math.PI / 8);
+    const op = new THREE.Mesh(new THREE.ShapeGeometry(roundArchShape(side * 0.55, (D1 - D0) * 0.62), 10), dark);
+    op.position.set(Math.sin(a) * (apo + 0.05), D0 + (D1 - D0) * 0.16, Math.cos(a) * (apo + 0.05));
+    op.rotation.y = a;
+    group.add(op);
+    // buttress scroll at each angle
+    const b = Math.PI / 8 + a;
+    const scroll = new THREE.Mesh(new THREE.BoxGeometry(1.2, (D1 - D0) * 0.9, 2.4), trim);
+    scroll.position.set(Math.sin(b) * (dr + 0.6), D0 + (D1 - D0) * 0.45, Math.cos(b) * (dr + 0.6));
+    scroll.rotation.y = b;
+    group.add(scroll);
+    bulbs.line({ x: x + Math.sin(b) * (dr + 1.9), y: D0 + 1, z: z + Math.cos(b) * (dr + 1.9) }, { x: x + Math.sin(b) * (dr + 1.9), y: D1, z: z + Math.cos(b) * (dr + 1.9) }, 1.4);
   }
-  const octCap = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.5, 2, 8), gold);
-  octCap.position.set(x, U1 + 30, z);
-  octCap.rotation.y = Math.PI / 8;
-  root.add(octCap);
-  bulbs.ring(x, z, 11.8, U1 + 31, 1.4);
-
-  // --- Lantern, gilded dome, ball and eagle -------------------------------------
-  const L0 = 331;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 17, 8), white);
-    col.position.set(x + Math.sin(a) * 7, L0 + 8.5, z + Math.cos(a) * 7);
-    root.add(col);
-  }
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 17, 12), shadowy);
-  core.position.set(x, L0 + 8.5, z);
-  root.add(core);
-  const lCap = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.2, 1.6, 16), gold);
-  lCap.position.set(x, L0 + 17.8, z);
-  root.add(lCap);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(7.6, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gold);
-  dome.position.set(x, L0 + 18.6, z);
-  dome.scale.y = 1.25;
-  root.add(dome);
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 8, 8), gold);
-  spire.position.set(x, 362, z);
-  root.add(spire);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 10), gold);
-  ball.position.set(x, 368, z);
-  root.add(ball);
-  const topEagle = eagle(9, gold);
-  topEagle.position.set(x, 372.5, z);
-  root.add(topEagle);
-  bulbs.ring(x, z, 7.6, L0, 1.3);
-  bulbs.ring(x, z, 8.4, L0 + 18, 1.3);
+  const ocap = new THREE.Mesh(new THREE.CylinderGeometry(dr + 1.4, dr + 1.0, 1.6, 8), trim);
+  ocap.position.set(0, D1 + 0.8, 0);
+  ocap.rotation.y = Math.PI / 8;
+  group.add(ocap);
+  const R0 = D1 + 1.6, R1 = at(0.955);
+  const roof = new THREE.Mesh(new THREE.LatheGeometry(bellProfile(dr + 0.6, R1 - R0), 24), white);
+  roof.position.y = R0;
+  roof.castShadow = true;
+  group.add(roof);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    for (let t = 0.1; t <= 1; t += 0.12) {
-      const phi = t * (Math.PI / 2);
-      bulbs.add(x + Math.cos(a) * Math.cos(phi) * 7.8, L0 + 18.6 + Math.sin(phi) * 9.6, z + Math.sin(a) * Math.cos(phi) * 7.8);
+    const prof = bellProfile(dr + 0.9, R1 - R0);
+    for (let k = 1; k < prof.length - 1; k += 1) {
+      const p = prof[k];
+      bulbs.add(x + Math.sin(a) * p.x, R0 + p.y, z + Math.cos(a) * p.x);
     }
   }
+
+  // --- Lantern, ball and eagle ---------------------------------------------
+  const lan = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.0, at(0.975) - R1, 8), white);
+  lan.position.y = (R1 + at(0.975)) / 2;
+  group.add(lan);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(2.0, 16, 12), gold);
+  ball.position.y = at(0.975) + 1.8;
+  group.add(ball);
+  const top = new THREE.Mesh(eagleGeo, gold);
+  top.scale.setScalar(5.5);
+  top.position.set(0, at(0.975) + 3.8 + 3, 0);
+  top.rotation.y = Math.PI / 2;
+  group.add(top);
+
+  // Merge per-face ornament and put it on all four faces
+  faces(gW.geometry(), white);
+  faces(gT.geometry(), trim);
+  faces(gC.geometry(), carved);
+  faces(gD.geometry(), dark);
+  faces(gG.geometry(), gold);
+  faces(gL.geometry(), lattice);
+  faces(gLA.geometry(), latticeArch);
 
   // --- Statues on pedestals flanking the lagoon portal ------------------------
   for (const s of [-1, 1]) {
-    const px = x + s * 18, pz = z + 31;
+    const px = x + s * 18, pz = z + hw + 8;
     root.add(box(7, 9, 7, trim, px, 0, pz));
     root.add(box(8, 1, 8, gold, px, 9, pz));
     const fig = figure(white);
@@ -208,12 +384,73 @@ export function buildTower(ctx: BuildCtx) {
     solid(px, pz, 7, 7, 0, 20);
   }
 
-  solid(x, z, 52, 52, 0, B0);
-  const lab = labelSprite('Beacon Tower', '375 ft');
-  lab.position.set(x, 395, z);
+  // Walls round the deck so nobody walks off, and the core of stage B
+  for (const [dx, dz, w, d] of [[0, -(aw / 2 + 0.8), aw + 2, 1], [0, aw / 2 + 0.8, aw + 2, 1], [-(aw / 2 + 0.8), 0, 1, aw + 2], [aw / 2 + 0.8, 0, 1, aw + 2]]) {
+    solid(x + dx, z + dz, w, d, A1, A1 + 4);
+  }
+  solid(x, z, bw, bw, A1 + 0.5, H);
+  solid(x, z, W + 6, W + 6, 0, A1 - 1);
+
+  const lab = labelSprite('Beacon Tower', `${H} ft`);
+  lab.position.set(x, H + 20, z);
   lab.scale.set(96, 24, 1);
   root.add(lab);
   return lab;
+}
+
+/** Profile of a bell-shaped (ogee) roof: radius r at the eaves, height h. */
+function bellProfile(r: number, h: number) {
+  const pts: THREE.Vector2[] = [];
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    // flare at the eaves, swell, then a concave neck to the top
+    const rad = r * (t < 0.08 ? 1 - t * 0.6 : 0.95 * Math.cos(t * Math.PI * 0.5) ** 0.7 * (1 - 0.15 * Math.sin(t * Math.PI)));
+    pts.push(new THREE.Vector2(Math.max(0.05, rad), t * h));
+  }
+  pts.push(new THREE.Vector2(0.01, h));
+  return pts;
+}
+
+function urnProfile(s: number) {
+  return [[0.01, 0], [0.8, 0], [0.8, 0.5], [0.45, 0.8], [0.5, 1.2], [1.0, 1.8], [1.1, 2.4], [0.9, 3.0], [0.55, 3.2], [0.7, 3.5], [0.01, 3.6]]
+    .map(([r, y]) => new THREE.Vector2(r * s, y * s));
+}
+
+/**
+ * A spread eagle, about 2 units across, facing +z: a breasted body, a hooked
+ * head turned aside, raised wings of layered feathers, and a fanned tail.
+ */
+function eagleGeometry() {
+  const g = new Gather();
+  const body = new THREE.SphereGeometry(0.22, 10, 8);
+  g.add(body, [0, 0, 0.05], [0, 0, 0], [1, 1.7, 0.8]);
+  g.add(new THREE.SphereGeometry(0.12, 8, 6), [0.06, 0.42, 0.1]);
+  g.add(new THREE.ConeGeometry(0.05, 0.14, 6), [0.17, 0.42, 0.12], [0, 0, -Math.PI / 2]);
+  const feather = leafGeometry(0.35, 1, 0.15);
+  for (const s of [-1, 1]) {
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const ang = s * (0.35 + t * 1.1) - (row * s * 0.08);
+        const len = 0.55 + t * 0.25 - row * 0.12;
+        g.add(feather, [s * (0.15 + t * 0.55), 0.2 + t * 0.35 - row * 0.06, 0.02 + row * 0.02], [0, 0, -ang], [0.5, len, 0.5]);
+      }
+    }
+  }
+  for (let i = -2; i <= 2; i++) g.add(feather, [i * 0.04, -0.3, 0.02], [0, 0, Math.PI + i * 0.25], [0.45, 0.45, 0.4]);
+  return g.geometry();
+}
+
+/** A draped standing figure about 8 ft tall, facing +z, as one geometry. */
+function statueGeometry() {
+  const g = new Gather();
+  const prof = [[0.01, 0], [1.3, 0], [1.15, 2.2], [0.85, 4.2], [1.0, 5.6], [0.8, 6.4], [0.35, 6.8], [0.01, 6.9]].map(([r, y]) => new THREE.Vector2(r, y));
+  g.add(new THREE.LatheGeometry(prof, 12), [0, 0, 0], [0, 0, 0], [1, 1, 0.75]);
+  g.add(new THREE.SphereGeometry(0.5, 10, 8), [0, 7.3, 0.05]);
+  g.add(new THREE.CylinderGeometry(0.2, 0.23, 3, 6), [0.75, 6.2, 0.35], [0, 0, -0.25]);
+  g.add(new THREE.CylinderGeometry(0.2, 0.23, 3, 6), [-0.6, 5.4, 0.4], [0.5, 0, 0.15]);
+  return g.geometry();
 }
 
 /** A draped standing figure about 9 ft tall. */

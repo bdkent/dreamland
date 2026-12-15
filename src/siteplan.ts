@@ -74,8 +74,14 @@ export const TOWER = {
   x: 0,
   z: 428,
   base: 50,
-  height: 375,
-  deckY: 260,
+  /**
+   * 275 ft, one of the published figures (375 is the most repeated). Every 1905
+   * photograph shows the tower about 4.5 times as tall as it is wide, which with
+   * the atlas's 50 ft base gives 230-275 ft; 375 ft would make it twice as slender.
+   */
+  height: 275,
+  /** The balcony round the stage above the shaft's crowning frieze (0.69 of the height). */
+  deckY: 190,
 };
 
 export const AIRSHIP = { x: 2, z: 310 };
@@ -233,5 +239,5 @@ export const VIEWPOINTS = [
   { name: 'Footbridge over the lake', x: 0, z: 730, y: 14, yaw: 0 },
   { name: 'Top of the Chutes', x: 0, z: 1112, y: 96, yaw: 0 },
   { name: 'Pier, outside the ballroom', x: -165, z: 1150, y: 15, yaw: Math.PI },
-  { name: 'Tower observation deck', x: 0, z: 446, y: 260, yaw: Math.PI },
+  { name: 'Tower observation deck', x: 0, z: 446, y: TOWER.deckY, yaw: Math.PI },
 ];

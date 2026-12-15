@@ -411,7 +411,7 @@ export function buildWorld(): World {
   beam.userData.noPick = true;
   const beamPivot = new THREE.Group();
   beamPivot.userData.dynamic = true;
-  beamPivot.position.set(TOWER.x, 345, TOWER.z);
+  beamPivot.position.set(TOWER.x, TOWER.height * 0.94, TOWER.z);
   beam.rotation.x = Math.PI / 2 + 0.12;
   beamPivot.add(beam);
   root.add(beamPivot);

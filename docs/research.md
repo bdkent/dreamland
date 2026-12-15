@@ -122,7 +122,7 @@ Origin at the Surf Avenue curb on the centerline of old West 8th Street. +x east
 
 | Fact | Values found | Use |
 |---|---|---|
-| Tower height | 375, 370, 275 ft | 375 (majority; plausible for a Giralda copy, the real one is ~343 ft) |
+| Tower height | 375, 370, 275 ft | **275** (Dec 2026 revision). Measured off the 1905 Detroit photographs the tower is about 4.5 times as tall as it is wide; with the atlas's 50 ft base that is 230–275 ft, so 375 cannot be right with that base. Was 375 (majority figure). |
 | Tower bulbs | 44,700 / 100,000 | Doesn't matter visually; outline every edge |
 | Tower position | "at north end of lagoon" / "in the center of the lagoon" / "fourth side of the court" | North end of lagoon, facing the Chutes across the water (matches photos) |
 | Pier length | ~500 ft / "nearly half a mile" / "nearly 2,000 ft" | Check against the atlas |

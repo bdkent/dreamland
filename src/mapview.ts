@@ -26,7 +26,7 @@ const PLACES: Place[] = [
     x: b.x, z: b.z, w: b.w, d: b.d, color: b.color,
   })),
   {
-    name: 'Beacon Tower', note: '375 ft, modeled on the Giralda in Seville, outlined in tens of thousands of bulbs. Elevators ran to an observation deck; press E at its foot to ride up.',
+    name: 'Beacon Tower', note: `${TOWER.height} ft, modeled on the Giralda in Seville, outlined in tens of thousands of bulbs. Elevators ran to an observation deck; press E at its foot to ride up.`,
     x: TOWER.x, z: TOWER.z, w: 50, d: 50, color: '#ffffff',
   },
   {

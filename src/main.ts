@@ -105,7 +105,7 @@ function useElevator() {
     say('Down the elevator to the base of the tower');
   } else if (nearBase) {
     player.teleport(TOWER.x, TOWER.deckY, TOWER.z + 18, Math.PI);
-    say('Up the elevator to the observation deck, 260 ft');
+    say(`Up the elevator to the observation deck, ${TOWER.deckY} ft`);
   } else {
     say('Walk up to the Beacon Tower to ride the elevator');
   }
@@ -282,7 +282,7 @@ function updateInfo() {
     const conf = { measured: 'Size from period sources', described: 'Position described in sources, size estimated', guess: 'Placement is a guess' }[best.confidence];
     html = `<h3>${best.name}</h3><p>${best.note}</p><small>${conf}</small>`;
   } else if (Math.hypot(player.pos.x - TOWER.x, player.pos.z - TOWER.z) < 60) {
-    html = `<h3>Beacon Tower</h3><p>375 ft, modeled on the Giralda in Seville. White and gold, outlined in tens of thousands of bulbs, with a searchlight on top. Two elevators ran to an observation deck. Press E (or Lift) to ride up.</p><small>Height and base from period sources</small>`;
+    html = `<h3>Beacon Tower</h3><p>${TOWER.height} ft, modeled on the Giralda in Seville. White and gold, outlined in tens of thousands of bulbs, with a searchlight on top. Two elevators ran to an observation deck. Press E (or Lift) to ride up.</p><small>Height and base from period sources</small>`;
   }
   if (html !== lastInfo) {
     info.innerHTML = html;
