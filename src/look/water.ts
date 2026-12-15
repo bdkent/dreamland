@@ -97,11 +97,15 @@ void main() {
   #include <logdepthbuf_fragment>
   float d = vW.z - uShore;
   float dist = length( cameraPosition - vW );
-  vec3 n = waterNormal( vW.xz );
+  // Two copies of the ripple field, one rotated and rescaled, blended by a slow
+  // large-scale mask so the 50 ft repeat never lines up into a visible grid.
+  vec2 rp = mat2( 0.8, -0.6, 0.6, 0.8 ) * vW.xz * 1.37 + 91.0;
+  float mask = smoothstep( 0.3, 0.7, texture2D( uNormal, vW.xz / 900.0 ).x );
+  vec3 n = normalize( mix( waterNormal( vW.xz ), waterNormal( rp ), mask ) );
   // Larger swells, and calmer-looking water toward the horizon to hide tiling.
   vec3 n3 = texture2D( uNormal, vW.xz / 310.0 + vec2( uTime * 0.002, 0.0 ) ).xyz * 2.0 - 1.0;
   n = normalize( n + vec3( n3.x, 0.0, n3.y ) * 0.25 );
-  n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), smoothstep( 150.0, 1800.0, dist ) * 0.85 ) );
+  n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), smoothstep( 90.0, 1400.0, dist ) * 0.93 ) );
   vec3 v = normalize( cameraPosition - vW );
   float cosT = clamp( dot( n, v ), 0.0, 1.0 );
   float F = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
