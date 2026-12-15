@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Dreamland, Coney Island, 1906</title>
+    <meta name="claude:search" content="A walkable 3D blockout of Dreamland, the Coney Island amusement park of 1904 to 1911. Walk in first person around the lagoon, ride up the Beacon Tower, and switch between day and a night lit by tens of thousands of bulbs. Plain massing models at period dimensions, a historical reconstruction." />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="intro">
+      <div class="card">
+        <h1>Dreamland</h1>
+        <p class="sub">Coney Island, summer 1906 &middot; rough blockout</p>
+        <p>Plain blocks at the sizes found in period sources, laid out around the lagoon. Facades and detail come later.</p>
+        <ul class="keys desktop-only">
+          <li><b>Mouse</b> look &nbsp; <b>W A S D</b> walk &nbsp; <b>Shift</b> run</li>
+          <li><b>N</b> day / night &nbsp; <b>L</b> labels &nbsp; <b>M</b> map</li>
+          <li><b>E</b> tower elevator &nbsp; <b>1&ndash;6</b> jump to a viewpoint &nbsp; <b>Esc</b> free the mouse</li>
+        </ul>
+        <ul class="keys touch-only">
+          <li>Drag on the left half to walk, the right half to look.</li>
+        </ul>
+        <button id="start">Enter through the Surf Avenue gate</button>
+      </div>
+    </div>
+    <div id="toolbar">
+      <button id="time-btn">Night</button>
+      <button id="label-btn">Labels</button>
+      <button id="lift-btn">Lift</button>
+      <select id="viewpoints"><option value="">Go to&hellip;</option></select>
+    </div>
+    <div id="info" class="hidden"></div>
+    <div id="toast"></div>
+    <canvas id="minimap" width="160" height="380"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

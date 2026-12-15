@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import type { World } from './world';
+
+const EYE = 5.5; // feet
+const RADIUS = 1.4;
+const STEP = 3.2; // highest step the player can walk up
+const WALK = 10; // ft/s, a brisk stroll scaled up so the park doesn't take all day
+const RUN = 32;
+
+export class Player {
+  pos = new THREE.Vector3(155, 0, -40);
+  yaw = Math.PI; // 0 looks north (-z)
+  pitch = 0;
+  keys = new Set<string>();
+  /** Touch joystick input, -1..1. */
+  touchMove = new THREE.Vector2();
+  enabled = false;
+
+  constructor(private world: World, private camera: THREE.PerspectiveCamera) {}
+
+  teleport(x: number, y: number, z: number, yaw: number) {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.pitch = 0;
+  }
+
+  look(dx: number, dy: number) {
+    this.yaw -= dx * 0.0022;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0022, -1.45, 1.45);
+  }
+
+  private blocked(x: number, y: number, z: number) {
+    for (const c of this.world.colliders) {
+      if (y + EYE + 0.5 <= c.minY || y >= c.maxY - 0.01) continue;
+      if (x + RADIUS > c.minX && x - RADIUS < c.maxX && z + RADIUS > c.minZ && z - RADIUS < c.maxZ) return true;
+    }
+    return false;
+  }
+
+  /** The floor the player would stand on at (x, z), or null if there is none they can reach. */
+  private floorFor(x: number, z: number, y: number): number | null {
+    let best: number | null = null;
+    for (const f of this.world.floorsAt(x, z)) {
+      if (f <= y + STEP && (best === null || f > best)) best = f;
+    }
+    // Don't walk off edges (pier, tower deck, bridge sides): no drops over a step.
+    if (best === null || best < y - STEP) return null;
+    return best;
+  }
+
+  private tryMove(nx: number, nz: number) {
+    const f = this.floorFor(nx, nz, this.pos.y);
+    if (f === null || this.blocked(nx, f, nz)) return false;
+    this.pos.set(nx, f, nz);
+    return true;
+  }
+
+  update(dt: number) {
+    let fwd = 0, side = 0;
+    const k = this.keys;
+    if (k.has('KeyW') || k.has('ArrowUp')) fwd += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) fwd -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) side += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) side -= 1;
+    fwd += -this.touchMove.y;
+    side += this.touchMove.x;
+    const len = Math.hypot(fwd, side);
+    if (len > 1) { fwd /= len; side /= len; }
+    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN : WALK;
+    if (len > 0.01) {
+      // yaw 0 = facing -z
+      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+      const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+      const dx = (fx * fwd + rx * side) * speed * dt;
+      const dz = (fz * fwd + rz * side) * speed * dt;
+      // Move in small sub-steps and slide along walls one axis at a time
+      const steps = Math.ceil(Math.hypot(dx, dz) / 0.8);
+      for (let i = 0; i < steps; i++) {
+        const sx = dx / steps, sz = dz / steps;
+        if (!this.tryMove(this.pos.x + sx, this.pos.z + sz)) {
+          this.tryMove(this.pos.x + sx, this.pos.z) || this.tryMove(this.pos.x, this.pos.z + sz);
+        }
+      }
+    }
+    this.camera.position.set(this.pos.x, this.pos.y + EYE, this.pos.z);
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+  }
+}
