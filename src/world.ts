@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, mat, nightTinted, plane } from './kit';
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
+import { BUILDERS } from './models/buildings';
 import {
   AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, FOOTBRIDGE, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
   TOWER, lagoonLamps, surfZ,
@@ -169,7 +170,9 @@ export function buildWorld(): World {
     const y0 = b.base ?? 0;
     const y1 = y0 + b.h;
     const m = mat(b.color);
-    switch (b.shape) {
+    const detailed = BUILDERS[b.id];
+    if (detailed) detailed(ctx, b);
+    else switch (b.shape) {
       case 'box': {
         root.add(box(b.w, b.h, b.d, m, b.x, y0, b.z));
         root.add(cornice(b.w, b.d, gold, b.x, y1 - 3, b.z));

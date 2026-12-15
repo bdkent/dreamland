@@ -179,7 +179,7 @@ export const BLOCKS: Block[] = [
   {
     id: 'pompeii', name: 'Destruction of Pompeii', x: 307, z: 652, w: 84, d: 216, h: 45,
     shape: 'box', color: '#ece4d2', confidence: 'guess',
-    note: 'A classical Greek temple front; inside, a staged show of Vesuvius erupting. The atlas leaves this building unnamed, so its placement here is a guess.',
+    note: 'A classical Greek temple front; inside, a staged show of Vesuvius erupting. 1905 photographs from the Chutes show its Ionic colonnade on the west side, where End of the World stands by 1907; the show may have moved or closed. Placed here in an unnamed atlas footprint as a guess.',
   },
   {
     id: 'skating', name: 'Roller Skating', x: 175, z: 721, w: 170, d: 80, h: 32,
@@ -194,7 +194,7 @@ export const BLOCKS: Block[] = [
   {
     id: 'japanese', name: 'Japanese Tea Garden', x: 327, z: 822, w: 138, d: 100, h: 30,
     shape: 'box', color: '#e8dcc0', confidence: 'guess',
-    note: 'A Japanese building with a central tower by the beach in the southeast; Santos-Dumont\'s Airship No. 9 was shown here for a time. The atlas leaves this building unnamed.',
+    note: 'A Japanese building with a pagoda tower; Santos-Dumont\'s Airship No. 9 was shown here for a time. 1905 photographs show it just south of Fighting the Flames by the beach steps, where the 1907 atlas has Roller Skating, so this placement in an unnamed southeast footprint is a guess.',
   },
   // --- Pier -----------------------------------------------------------------
   {
