@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BuildCtx, box, mat, pointedArchPoints } from '../kit';
 import { STAFF_WHITE } from '../siteplan';
+import { buildAngel } from './angel';
 
 // The Surf Avenue entrance, 1905–1911.
 //
@@ -170,87 +171,4 @@ function signTexture() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
-}
-
-/**
- * The colossal winged woman: about 40 ft to the top of her head, with wings
- * spreading some 80 ft. Built from simple solids; her arms are raised to her
- * face as in the photograph. Faces +z in its own frame.
- */
-function buildAngel(m: THREE.Material) {
-  const g = new THREE.Group();
-  // Draped body, widening into a robe at the base
-  const prof: [number, number][] = [
-    [0.01, 0], [7.5, 0], [7, 3], [5.6, 9], [4.6, 15], [4.0, 19], [4.4, 23], [4.9, 27], [4.4, 30], [2.0, 31.5], [1.4, 33], [0.01, 33.2],
-  ];
-  const body = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 20), m);
-  body.scale.z = 0.75;
-  body.castShadow = true;
-  g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 12), m);
-  head.position.set(0, 35.5, 0.6);
-  head.rotation.x = 0.35;
-  head.castShadow = true;
-  g.add(head);
-  // Hair falling to the shoulders
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(2.9, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.7), m);
-  hair.position.set(0, 35.4, -0.4);
-  hair.scale.y = 1.3;
-  g.add(hair);
-  // Arms raised, hands brought up to the bowed face
-  const limb = (from: THREE.Vector3, to: THREE.Vector3, r: number) => {
-    const len = from.distanceTo(to);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, len, 8), m);
-    c.position.copy(from).add(to).multiplyScalar(0.5);
-    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-    c.castShadow = true;
-    g.add(c);
-    const joint = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), m);
-    joint.position.copy(to);
-    g.add(joint);
-  };
-  for (const s of [-1, 1]) {
-    const shoulder = new THREE.Vector3(s * 4.3, 30.2, 0.4);
-    const elbow = new THREE.Vector3(s * 4.8, 34.8, 3.4);
-    const hand = new THREE.Vector3(s * 1.0, 36.4, 3.6);
-    limb(shoulder, elbow, 1.15);
-    limb(elbow, hand, 0.9);
-  }
-  // Wings: fans of long feathers rising from the shoulders, plus rows of coverts
-  const featherGeo = new THREE.BoxGeometry(1, 1, 1);
-  const wing = (side: number, spread: number, lift: number) => {
-    const w = new THREE.Group();
-    w.position.set(side * 2.5, 29, -2.5);
-    const n = 13;
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      const ang = side * (lift + spread * t); // tilt away from vertical
-      const len = 44 - t * 22;
-      const f = new THREE.Mesh(featherGeo, m);
-      f.scale.set(4.2 - t * 1.2, len, 0.9);
-      f.position.set(Math.sin(ang) * -len / 2 * -1, Math.cos(ang) * len / 2, -t * 0.8);
-      f.rotation.z = -ang;
-      f.rotation.y = i % 2 ? 0.18 : -0.12; // let alternate feathers catch the light
-      f.castShadow = true;
-      w.add(f);
-    }
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 9; i++) {
-        const t = i / 8;
-        const ang = side * (lift + 0.1 + spread * t * 0.9);
-        const len = 16 - row * 4;
-        const f = new THREE.Mesh(featherGeo, m);
-        f.scale.set(3, len, 1.1);
-        const r0 = 4 + row * 2;
-        f.position.set(Math.sin(ang) * (r0 + len / 2), Math.cos(ang) * (r0 + len / 2), 0.9 + row * 0.5);
-        f.rotation.z = -ang;
-        w.add(f);
-      }
-    }
-    return w;
-  };
-  // The near wing sweeps up and outward over the arch; the far wing rises behind her head.
-  g.add(wing(-1, 0.9, 0.12));
-  g.add(wing(1, 0.55, 0.05));
-  return g;
 }
