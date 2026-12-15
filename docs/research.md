@@ -179,3 +179,12 @@ The building outlines in `src/siteplan.ts` are now traced from E. Belcher Hyde, 
 ## 12. Interiors
 
 What is known about the inside of each attraction (ride systems, routes, scene lists, sizes), two period patents that likely match Hell Gate and Creation, the enthusiast and period sources, and an image register with credits and rights for the in-world photo feature: see [`interiors.md`](interiors.md).
+
+## 13. Real photographs in the walkthrough
+
+The walkthrough shows the real images behind the model (toolbar **Photos**, or **P**): Library of Congress Detroit Publishing negatives (1904–05), H. C. White stereographs (1904), halftones from 1906–08 publications, Eugene Wemlinger's 1908 entrance photograph (Brooklyn Museum), the 1907 Hyde atlas plate, and two period patents that may explain the Hell Gate whirlpool and the Creation turntable.
+
+- **Data:** `src/sources/catalog.ts` lists each image with title, date, creator, collection, reference, link and rights. Images are shrunk into `src/sources/img/` with `tools/prepare_source_image.py`.
+- **In the park:** walking near a building with photos shows a chip ("2 real photos of Bostock's Arena"); camera markers stand where photographs were taken; "Stand where it was taken" moves you there and fades the photo over the 3D view with a slider. Camera spots and lenses are estimates read from the photographs.
+- **Rights rule:** only public-domain images or ones marked "no known restrictions". The Wemlinger photograph's rights are not yet confirmed (the museum page states none), and the viewer says so. The Coney Island History Project scans of the 1906–07 souvenir book are watermarked and need permission, so they are left out.
+- **Fetching:** `tile.loc.gov` serves Library of Congress images directly (`.../pnp/det/4a10000/4a12000/4a12400/4a12418v.jpg`, ~1024 px) even though `www.loc.gov` blocks bots.
