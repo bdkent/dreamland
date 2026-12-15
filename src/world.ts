@@ -653,6 +653,7 @@ export function buildWorld(): World {
     }),
   );
   beam.geometry.translate(0, -700, 0);
+  beam.userData.noPick = true;
   const beamPivot = new THREE.Group();
   beamPivot.position.set(TOWER.x, 345, TOWER.z);
   beam.rotation.x = Math.PI / 2 + 0.12;

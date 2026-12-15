@@ -177,35 +177,120 @@ vpSelect.addEventListener('change', () => {
   vpSelect.blur();
 });
 
-// --- Touch: left half moves, right half looks -----------------------------------
+// --- Walk to a spot: double-tap (touch) or double-click (mouse) -------------------
+const raycaster = new THREE.Raycaster();
+raycaster.far = 2000;
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(1.6, 2.4, 32),
+  new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }),
+);
+marker.rotation.x = -Math.PI / 2;
+marker.visible = false;
+scene.add(marker);
+
+function walkToScreen(clientX: number, clientY: number) {
+  const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster
+    .intersectObject(world.root, true)
+    .find((h) => (h.object as THREE.Mesh).isMesh && !h.object.userData.noPick);
+  if (!hit) return;
+  const p = hit.point.clone();
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+  if (n.y < 0.5) {
+    // Tapped a wall: stop a few feet short of it.
+    p.addScaledVector(raycaster.ray.direction, -4);
+    p.y = player.pos.y;
+  }
+  player.walkTo(p.x, p.z);
+  marker.position.set(p.x, p.y + 0.3, p.z);
+  marker.visible = true;
+  (marker.material as THREE.MeshBasicMaterial).opacity = 0.9;
+}
+
+canvas.addEventListener('dblclick', (e) => {
+  if (!player.enabled) return;
+  if (document.pointerLockElement === canvas) walkToScreen(innerWidth / 2, innerHeight / 2);
+  else walkToScreen(e.clientX, e.clientY);
+});
+
+// --- Touch: drag to look, double-tap to walk there, joystick to steer --------------
+const joy = document.getElementById('joystick')!;
+const knob = document.getElementById('knob')!;
 if (isTouch) {
   document.body.classList.add('touch');
-  let moveId: number | null = null, lookId: number | null = null;
-  const moveStart = new THREE.Vector2(), lookLast = new THREE.Vector2();
+  let lookId: number | null = null;
+  const lookLast = new THREE.Vector2();
+  const tapStart = new THREE.Vector2();
+  let tapTime = 0, lastTap = { t: 0, x: 0, y: 0 };
   canvas.addEventListener('touchstart', (e) => {
-    for (const t of Array.from(e.changedTouches)) {
-      if (t.clientX < innerWidth / 2 && moveId === null) { moveId = t.identifier; moveStart.set(t.clientX, t.clientY); }
-      else if (lookId === null) { lookId = t.identifier; lookLast.set(t.clientX, t.clientY); }
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    if (lookId === null) {
+      lookId = t.identifier;
+      lookLast.set(t.clientX, t.clientY);
+      tapStart.set(t.clientX, t.clientY);
+      tapTime = performance.now();
     }
-  }, { passive: true });
+  }, { passive: false });
   canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === moveId) {
-        player.touchMove.set((t.clientX - moveStart.x) / 60, (t.clientY - moveStart.y) / 60).clampLength(0, 1);
-      } else if (t.identifier === lookId) {
-        player.look((t.clientX - lookLast.x) * 2, (t.clientY - lookLast.y) * 2);
+      if (t.identifier === lookId) {
+        player.look((t.clientX - lookLast.x) * 2.2, (t.clientY - lookLast.y) * 2.2);
         lookLast.set(t.clientX, t.clientY);
       }
     }
-  }, { passive: true });
+  }, { passive: false });
   const end = (e: TouchEvent) => {
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === moveId) { moveId = null; player.touchMove.set(0, 0); }
-      if (t.identifier === lookId) lookId = null;
+      if (t.identifier !== lookId) continue;
+      lookId = null;
+      const now = performance.now();
+      const isTap = now - tapTime < 250 && tapStart.distanceTo(new THREE.Vector2(t.clientX, t.clientY)) < 12;
+      if (!isTap) continue;
+      if (now - lastTap.t < 350 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40) {
+        walkToScreen(t.clientX, t.clientY);
+        lastTap.t = 0;
+      } else {
+        lastTap = { t: now, x: t.clientX, y: t.clientY };
+      }
     }
   };
   canvas.addEventListener('touchend', end);
   canvas.addEventListener('touchcancel', end);
+
+  // Joystick
+  let joyId: number | null = null;
+  const center = new THREE.Vector2();
+  const R = 50;
+  const setKnob = (dx: number, dy: number) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+  joy.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyId = t.identifier;
+    const r = joy.getBoundingClientRect();
+    center.set(r.left + r.width / 2, r.top + r.height / 2);
+  }, { passive: false });
+  joy.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier !== joyId) continue;
+      const v = new THREE.Vector2(t.clientX - center.x, t.clientY - center.y).clampLength(0, R);
+      setKnob(v.x, v.y);
+      player.touchMove.set(v.x / R, v.y / R);
+    }
+  }, { passive: false });
+  const joyEnd = (e: TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier !== joyId) continue;
+      joyId = null;
+      setKnob(0, 0);
+      player.touchMove.set(0, 0);
+    }
+  };
+  joy.addEventListener('touchend', joyEnd);
+  joy.addEventListener('touchcancel', joyEnd);
 }
 
 // --- Minimap --------------------------------------------------------------------
@@ -288,6 +373,12 @@ function frame(dt: number) {
   if (player.enabled) player.update(dt);
   else player.update(0);
   world.update(dt);
+  if (marker.visible) {
+    const m = marker.material as THREE.MeshBasicMaterial;
+    if (!player.target) m.opacity -= dt * 2;
+    marker.scale.setScalar(1 + 0.15 * Math.sin(performance.now() / 150));
+    if (m.opacity <= 0) marker.visible = false;
+  }
   composer.render();
   drawMap();
   updateInfo();
@@ -308,6 +399,14 @@ if (params.has('static')) {
       player.pitch = pitch;
       intro.classList.add('hidden');
       frame(0.016);
+    },
+    tapWalk(sx: number, sy: number, seconds: number) {
+      player.enabled = true;
+      walkToScreen(sx, sy);
+      const target = player.target ? { x: player.target.x, z: player.target.y } : null;
+      for (let t = 0; t < seconds; t += 1 / 30) player.update(1 / 30);
+      frame(0);
+      return { target, x: player.pos.x, y: player.pos.y, z: player.pos.z, walking: !!player.target };
     },
     walk(code: string, seconds: number) {
       player.enabled = true;

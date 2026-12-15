@@ -20,3 +20,16 @@ button, select { font: inherit; color: #f7ecd0; background: #3a3022; border: 1px
 #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 0.5rem 1rem; background: rgba(20, 18, 14, 0.85); border-radius: 6px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 4; }
 #toast.show { opacity: 1; }
 #minimap { position: fixed; right: 10px; bottom: 10px; width: 120px; height: 285px; border: 1px solid #8f7a45; border-radius: 4px; z-index: 3; }
+#joystick { display: none; position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(28, 24, 18, 0.45); border: 2px solid rgba(201, 162, 58, 0.7); z-index: 4; touch-action: none; }
+body.touch #joystick { display: block; }
+#knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(243, 217, 152, 0.85); pointer-events: none; }
+@media (max-width: 700px) {
+  #info { max-width: 58vw; padding: 0.5rem 0.6rem; top: 56px; }
+  #info p { font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #info small { display: none; }
+  #toolbar { left: 10px; right: 10px; justify-content: flex-end; flex-wrap: wrap; }
+  button, select { padding: 0.5rem 0.6rem; min-height: 40px; }
+  #viewpoints { width: 6.5rem; }
+  #minimap { width: 80px; height: 190px; }
+  #intro h1 { font-size: 2rem; }
+}

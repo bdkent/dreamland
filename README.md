@@ -21,6 +21,7 @@ npm run build:single   # one self-contained HTML file in dist-single/
 | Key | Action |
 |---|---|
 | Mouse | Look (click the view to capture the mouse; Esc frees it). If the browser refuses, drag to look. |
+| Double-click | Walk to that spot |
 | W A S D / arrows | Walk |
 | Shift | Run |
 | N | Day / night |
@@ -29,7 +30,7 @@ npm run build:single   # one self-contained HTML file in dist-single/
 | E | Ride the Beacon Tower elevator (stand at the tower's foot) |
 | 1–6 | Jump to a viewpoint |
 
-On a phone or tablet, drag on the left half of the screen to walk and the right half to look.
+On a phone or tablet: double-tap any spot to walk there, drag to look around, or steer with the joystick in the bottom-left corner.
 
 ## How it's built
 

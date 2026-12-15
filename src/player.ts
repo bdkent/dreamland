@@ -15,10 +15,19 @@ export class Player {
   /** Touch joystick input, -1..1. */
   touchMove = new THREE.Vector2();
   enabled = false;
+  /** Point the player is walking to after a double-tap, or null. */
+  target: THREE.Vector2 | null = null;
+  private stuck = 0;
 
   constructor(private world: World, private camera: THREE.PerspectiveCamera) {}
 
+  walkTo(x: number, z: number) {
+    this.target = new THREE.Vector2(x, z);
+    this.stuck = 0;
+  }
+
   teleport(x: number, y: number, z: number, yaw: number) {
+    this.target = null;
     this.pos.set(x, y, z);
     this.yaw = yaw;
     this.pitch = 0;
@@ -55,6 +64,17 @@ export class Player {
     return true;
   }
 
+  /** Move in small sub-steps and slide along walls one axis at a time. */
+  private moveBy(dx: number, dz: number) {
+    const steps = Math.ceil(Math.hypot(dx, dz) / 0.8);
+    for (let i = 0; i < steps; i++) {
+      const sx = dx / steps, sz = dz / steps;
+      if (!this.tryMove(this.pos.x + sx, this.pos.z + sz)) {
+        this.tryMove(this.pos.x + sx, this.pos.z) || this.tryMove(this.pos.x, this.pos.z + sz);
+      }
+    }
+  }
+
   update(dt: number) {
     let fwd = 0, side = 0;
     const k = this.keys;
@@ -66,21 +86,38 @@ export class Player {
     side += this.touchMove.x;
     const len = Math.hypot(fwd, side);
     if (len > 1) { fwd /= len; side /= len; }
-    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN : WALK;
-    if (len > 0.01) {
+    let speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN : WALK;
+    // Manual input cancels a walk-to; otherwise head for the target.
+    if (len > 0.01) this.target = null;
+    let autoDx = 0, autoDz = 0;
+    if (this.target && dt > 0) {
+      const tx = this.target.x - this.pos.x, tz = this.target.y - this.pos.z;
+      const dist = Math.hypot(tx, tz);
+      if (dist < 1.5) {
+        this.target = null;
+      } else {
+        speed = dist > 150 ? RUN : WALK * 1.6;
+        const step = Math.min(dist, speed * dt);
+        autoDx = (tx / dist) * step;
+        autoDz = (tz / dist) * step;
+        // Turn smoothly to face where we're going
+        const want = Math.atan2(-tx, -tz);
+        let dy = want - this.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        this.yaw += dy * Math.min(1, dt * 4);
+      }
+    }
+    if (autoDx || autoDz) {
+      const before = this.pos.clone();
+      this.moveBy(autoDx, autoDz);
+      const moved = before.distanceTo(this.pos);
+      this.stuck = moved < Math.hypot(autoDx, autoDz) * 0.2 ? this.stuck + dt : 0;
+      if (this.stuck > 0.4) this.target = null; // something is in the way
+    } else if (len > 0.01) {
       // yaw 0 = facing -z
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      const dx = (fx * fwd + rx * side) * speed * dt;
-      const dz = (fz * fwd + rz * side) * speed * dt;
-      // Move in small sub-steps and slide along walls one axis at a time
-      const steps = Math.ceil(Math.hypot(dx, dz) / 0.8);
-      for (let i = 0; i < steps; i++) {
-        const sx = dx / steps, sz = dz / steps;
-        if (!this.tryMove(this.pos.x + sx, this.pos.z + sz)) {
-          this.tryMove(this.pos.x + sx, this.pos.z) || this.tryMove(this.pos.x, this.pos.z + sz);
-        }
-      }
+      this.moveBy((fx * fwd + rx * side) * speed * dt, (fz * fwd + rz * side) * speed * dt);
     }
     this.camera.position.set(this.pos.x, this.pos.y + EYE, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
