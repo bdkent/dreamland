@@ -383,3 +383,147 @@ export function bulbText(text: string, height: number, spacing = 1.3, maxWidth =
   }
   return out;
 }
+
+/**
+ * Raised lettering, as cut or cast in staff on the show fronts. The text is
+ * rasterised on a canvas and every run of filled cells in each row becomes a
+ * thin box, so the letters stand `depth` proud of the wall (front at z = depth,
+ * back at z = 0). Centered on x = 0, baseline at y = 0, cap height `height`.
+ */
+export function reliefText(text: string, height: number, depth = 0.5, opts: { font?: string; maxWidth?: number; res?: number } = {}) {
+  const res = opts.res ?? Math.max(0.12, height / 22); // feet per cell
+  const px = 1 / res;
+  const family = opts.font ?? 'bold {S}px Georgia, "Times New Roman", serif';
+  const size = Math.round(height * px * 1.38);
+  const font = family.replace('{S}', String(size));
+  const c = document.createElement('canvas');
+  const g = c.getContext('2d')!;
+  g.font = font;
+  const natural = g.measureText(text).width;
+  const maxPx = (opts.maxWidth ?? Infinity) * px;
+  const squeeze = Math.min(1, maxPx / natural);
+  c.width = Math.ceil(natural * squeeze) + 4;
+  c.height = Math.ceil(height * px * 1.6);
+  g.font = font;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  g.fillStyle = '#fff';
+  const base = Math.round(height * px * 1.3);
+  g.setTransform(squeeze, 0, 0, 1, c.width / 2, 0);
+  g.fillText(text, 0, base);
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  const parts: THREE.BufferGeometry[] = [];
+  for (let y = 0; y < c.height; y++) {
+    let start = -1;
+    for (let x = 0; x <= c.width; x++) {
+      const on = x < c.width && data[(y * c.width + x) * 4 + 3] > 110;
+      if (on && start < 0) start = x;
+      if (!on && start >= 0) {
+        const w = (x - start) * res;
+        const b = new THREE.BoxGeometry(w, res, depth);
+        b.translate((start - c.width / 2) * res + w / 2, (base - y - 0.5) * res, depth / 2);
+        parts.push(b);
+        start = -1;
+      }
+    }
+  }
+  if (!parts.length) return new THREE.BufferGeometry();
+  return mergeAll(parts);
+}
+
+/**
+ * A cusped ogee arch like the Doge's Palace arcades: jambs up to `spring`, then
+ * an S-curve to a point at `h`, with `lobes` scalloped cusps along each side.
+ * Bottom center at (ox, oy); returned as a closed outline from the left foot.
+ */
+export function cuspedOgee(w: number, spring: number, h: number, ox = 0, oy = 0, lobes = 3, cusp = 0.09, segs = 30): THREE.Vector2[] {
+  const side: THREE.Vector2[] = [];
+  const P0 = [-w / 2, spring], P1 = [-w / 2, spring + 0.62 * (h - spring)], P2 = [-w * 0.04, h - 0.5 * (h - spring)], P3 = [0, h];
+  const bz = (t: number, i: number) => (1 - t) ** 3 * P0[i] + 3 * (1 - t) ** 2 * t * P1[i] + 3 * (1 - t) * t * t * P2[i] + t ** 3 * P3[i];
+  for (let k = 0; k <= segs; k++) {
+    const t = k / segs;
+    const x = bz(t, 0), y = bz(t, 1);
+    const t2 = Math.min(1, t + 1e-3), t1 = Math.max(0, t - 1e-3);
+    const dx = bz(t2, 0) - bz(t1, 0), dy = bz(t2, 1) - bz(t1, 1), l = Math.hypot(dx, dy) || 1;
+    const fr = (t * lobes * 0.92) % 1; // the last lobe stops short of the point
+    const d = t > 0.92 ? 0 : cusp * w * (1 - Math.sin(Math.PI * fr));
+    side.push(new THREE.Vector2(x + (dy / l) * d, y - (dx / l) * d));
+  }
+  const pts = [new THREE.Vector2(ox - w / 2, oy)];
+  for (const p of side) pts.push(new THREE.Vector2(ox + p.x, oy + p.y));
+  for (let k = side.length - 2; k >= 0; k--) pts.push(new THREE.Vector2(ox - side[k].x, oy + side[k].y));
+  pts.push(new THREE.Vector2(ox + w / 2, oy));
+  return pts;
+}
+
+/** A quatrefoil (four overlapping circles, lobes up, down and to the sides), radius `r`, centered at (ox, oy). */
+export function quatrefoil(r: number, ox: number, oy: number, segs = 32, rotate = 0): THREE.Vector2[] {
+  const a = 0.44 * r, rho = 0.56 * r;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < segs; i++) {
+    const th = (i / segs) * Math.PI * 2;
+    const ux = Math.cos(th), uy = Math.sin(th);
+    let best = 0;
+    for (let k = 0; k < 4; k++) {
+      const ph = rotate + (k * Math.PI) / 2;
+      const cx = a * Math.cos(ph), cy = a * Math.sin(ph);
+      const cu = cx * ux + cy * uy;
+      const disc = rho * rho - (cx * cx + cy * cy - cu * cu);
+      if (disc >= 0) best = Math.max(best, cu + Math.sqrt(disc));
+    }
+    pts.push(new THREE.Vector2(ox + ux * best, oy + uy * best));
+  }
+  return pts;
+}
+
+/** A turned profile (radius, height pairs) as a lathe, for capitals, finials and urns. */
+export function turned(profile: [number, number][], segs = 12) {
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(0.01, r), y)), segs);
+}
+
+/**
+ * The painted drop at the end of the Venice canal: the Grand Canal at dusk,
+ * palace fronts down both sides and the dome of the Salute closing the view.
+ */
+export function veniceBackdrop() {
+  return cached('scene:venice', () => canvasTex(1024, 512, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 330);
+    sky.addColorStop(0, '#1d2742'); sky.addColorStop(0.6, '#5b5a78'); sky.addColorStop(1, '#d9a777');
+    g.fillStyle = sky; g.fillRect(0, 0, 1024, 512);
+    g.fillStyle = '#fff6d8';
+    for (let i = 0; i < 70; i++) { const x = (i * 337) % 1024, y = (i * 131) % 200; g.fillRect(x, y, 2, 2); }
+    // the Salute: drum, dome, lantern
+    g.fillStyle = '#c9bfae';
+    g.fillRect(452, 230, 120, 90);
+    g.beginPath(); g.ellipse(512, 232, 62, 58, 0, Math.PI, 0); g.fill();
+    g.fillRect(504, 160, 16, 24); g.beginPath(); g.ellipse(512, 160, 12, 12, 0, Math.PI, 0); g.fill();
+    g.fillStyle = '#a99f8f';
+    for (let x = 456; x < 570; x += 14) g.fillRect(x, 250, 5, 60);
+    // palace fronts receding on both sides
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 6; k++) {
+        const x0 = s < 0 ? k * 70 : 1024 - (k + 1) * 70;
+        const top = 120 + k * 26, bottom = 380 - k * 10;
+        g.fillStyle = ['#b88a6a', '#d6c6a8', '#a8705a', '#cdb38c', '#b9a284', '#9c6b56'][k];
+        g.fillRect(x0, top, 70, bottom - top);
+        g.fillStyle = '#2b2422';
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+          const wx = x0 + 10 + c * 20, wy = top + 14 + r * ((bottom - top - 30) / 4);
+          g.fillRect(wx, wy + 6, 10, 18);
+          g.beginPath(); g.moveTo(wx, wy + 6); g.lineTo(wx + 5, wy); g.lineTo(wx + 10, wy + 6); g.fill();
+        }
+        g.fillStyle = '#f2c46a';
+        if ((k + (s > 0 ? 1 : 0)) % 2) g.fillRect(x0 + 30, top + 40, 8, 14);
+      }
+    }
+    // water with reflected lights, a gondola
+    const water = g.createLinearGradient(0, 360, 0, 512);
+    water.addColorStop(0, '#3a4560'); water.addColorStop(1, '#12182a');
+    g.fillStyle = water; g.fillRect(0, 370, 1024, 142);
+    g.fillStyle = 'rgba(242,196,106,0.5)';
+    for (let i = 0; i < 40; i++) g.fillRect(380 + ((i * 53) % 260), 380 + ((i * 29) % 120), 18, 2);
+    g.fillStyle = '#0b0b0d';
+    g.beginPath(); g.moveTo(600, 430); g.quadraticCurveTo(660, 446, 720, 424); g.lineTo(716, 434); g.quadraticCurveTo(660, 452, 604, 438); g.fill();
+    g.fillRect(668, 396, 3, 38);
+  }));
+}

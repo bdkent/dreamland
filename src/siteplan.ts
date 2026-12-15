@@ -163,22 +163,22 @@ export const BLOCKS: Block[] = [
   },
   // --- East side ------------------------------------------------------------
   {
-    id: 'shows', name: 'Shows', x: 145, z: 329, w: 73, d: 300, h: 35,
+    id: 'shows', name: 'Shows', x: 145, z: 257, w: 73, d: 156, h: 35,
     shape: 'box', color: '#efe6d0', confidence: 'measured',
-    note: 'A long row of smaller shows on the east promenade, labeled SHOWS on the atlas.',
+    note: 'A row of smaller shows on the east promenade north of Venice, labeled SHOWS on the atlas. The atlas strip runs on in front of Venice, but the c.1906 souvenir-book view of the east walk shows the Venice arcade itself on the walk, so the row stops at Venice.',
   },
   {
-    id: 'venice', name: 'Canals of Venice', x: 287, z: 391, w: 190, d: 109, h: 55,
+    id: 'venice', name: 'Canals of Venice', x: 245, z: 391, w: 274, d: 109, h: 55,
     shape: 'box', color: '#efe3c8', confidence: 'measured',
-    note: 'Its front was a reduced copy of the Doge\'s Palace; inside, gondolas floated through Venice at night. Named on the atlas.',
+    note: 'Its front was a reduced copy of the Doge\'s Palace; inside, gondolas floated through Venice at night. Named on the atlas; its front is brought forward to the walk, where the souvenir-book plates (pp.58, 61) show it.',
   },
   {
-    id: 'switzerland', name: 'Coasting Through Switzerland', x: 278, z: 503, w: 204, d: 52, h: 40,
+    id: 'switzerland', name: 'Coasting Through Switzerland', x: 244, z: 503, w: 272, d: 52, h: 40,
     shape: 'box', color: STAFF_WHITE, confidence: 'measured',
-    note: 'Art Nouveau front with a golden proscenium arch 60 ft wide and 30 ft high. A scenic railway through painted Alpine scenery. Named on the atlas.',
+    note: 'Art Nouveau front with a golden proscenium arch 60 ft wide and 30 ft high. A scenic railway through painted Alpine scenery. Named on the atlas; its front is brought forward to the walk, where the souvenir-book plates (pp.58, 63, 68) show it.',
   },
   {
-    id: 'flames', name: 'Fighting the Flames', x: 164, z: 590, w: 162, d: 144, h: 40,
+    id: 'flames', name: 'Fighting the Flames', x: 164, z: 596, w: 162, d: 132, h: 40,
     shape: 'box', color: '#d9cdb5', confidence: 'guess',
     note: 'A street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed.',
   },
