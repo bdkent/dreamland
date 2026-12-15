@@ -131,7 +131,8 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   const winHoles: THREE.Vector2[][] = [];
   for (let i = 0; i < nw; i++) winHoles.push(pointedArch(winW, winH, -W / 2 + wbay * (i + 0.5), winY));
   f.mesh(pierced(W, upH, winHoles, 1.6), stone, 0, upY, z - 0.4);
-  f.box(W - 2, upH - 1, 0.6, mat('#2b2622'), 0, upY + 0.5, z - 3.4);
+  f.box(W - 2, upH - 1, 0.6, mat('#2b2622'), 0, upY + 0.5, z - 2.3); // dark glass just behind the window openings
+  f.box(W - 1, H - arcH + 1.5, gal - 2.6, mass, 0, arcH - 1.5, zb + (gal - 2.6) / 2); // the floor above the gallery, so the upper wall is not a free-standing screen
   // CANALS OF VENICE in raised letters (p.61, p.58)
   f.mesh(reliefText('CANALS', 5.4, 0.55), cream, -W * 0.27, upY + 2.2, z - 0.4);
   f.mesh(reliefText('of', 3.4, 0.5), cream, 0, upY + 2.2, z - 0.4);
@@ -152,8 +153,10 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
     f.bulbPath(pts.slice(1, -1), z + 0.8, 1.3, wx, wy);
     // a flag hung from the sill (p.58)
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), mat(flagCols[i % flagCols.length], { side: THREE.DoubleSide }));
-    fl.position.set(wx + 1.6, wy - 2.6, z + 1.6);
-    fl.rotation.set(-0.25, 0.5, 0.1);
+    // a flag hung from a short staff run out from the sill (p.58)
+    f.box(0.15, 0.15, 3.2, mat('#5a4a3a'), wx + 1.4, wy - 0.75, z + 1.6);
+    fl.rotation.y = Math.PI / 2;
+    fl.position.set(wx + 1.4, wy - 0.7 - 1.6, z + 1.8);
     f.add(fl);
   }
   // corner quoins
@@ -164,7 +167,7 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   const leaf = solidShape(leafPts(1.1, 3.2), 0.6);
   for (let x = -W / 2 + 1.4; x <= W / 2 - 1.4; x += 2.8) f.mesh(leaf, cream, x, H, z - 0.2);
   for (const s of [-1, 1]) {
-    for (let zz = z - 4; zz > zb - 6; zz -= 2.8) f.mesh(leaf, cream, s * (W / 2 - 0.3), H, zz, Math.PI / 2);
+    for (let zz = z - 4; zz > z - gal - 1; zz -= 2.8) f.mesh(leaf, cream, s * (W / 2 - 0.3), H, zz, Math.PI / 2);
   }
   for (const s of [-1, 1]) {
     const px = s * (W / 2 - 0.8);
@@ -176,7 +179,7 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
 
   // side walls: the front's return, then plain
   for (const s of [-1, 1]) {
-    f.box(0.6, H - 1, gal + 2, stone, s * (W / 2 - 0.3), 0, z - gal / 2 - 1);
+    f.box(0.6, H, gal + 2, stone, s * (W / 2 - 0.3), 0, z - gal / 2 - 1);
   }
 
   // Lion of St Mark on a column at the walk corner

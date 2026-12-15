@@ -97,7 +97,7 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   f.bulbLine(-W / 2, H + 0.3, z + 0.9, W / 2, H + 0.3, z + 0.9, 1.6);
   // Towers: centre (tall, twin globes) and the two ends
   const tower = (x: number, w: number, h: number, twin: boolean) => {
-    f.box(w, h, w, wall, x, 0, z - w / 2 + 1);
+    f.box(w, h - 4 + (w - 5) / 2 + 1, w, wall, x, 0, z - w / 2 + 1); // the shaft runs up to the top trim
     const niche = mat('#c4baa6');
     f.box(w - 5, h - 22, 0.6, niche, x, 18, z + 1.05);
     f.mesh(new THREE.CircleGeometry((w - 5) / 2, 16, 0, Math.PI), niche, x, h - 4, z + 1.06);
@@ -236,7 +236,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       f.mesh(new THREE.TorusGeometry(9.2, 0.7, 8, 20, Math.PI), trim(), x, 11.5, z + 0.2);
       posterRow(4);
       posterRow(11);
-      sign(f, name, w - 6, 3.4, x, H - 5, z + 0.2, { bg: '#7b2a22', fg: '#f6ecd0', font: 'bold 52px Georgia, serif' });
+      sign(f, name, w - 6, 3.4, x, H - 10, z + 0.2, { bg: '#7b2a22', fg: '#f6ecd0', font: 'bold 52px Georgia, serif' });
       break;
     }
     default: {
@@ -305,7 +305,7 @@ export function buildSkating(ctx: BuildCtx, b: Block) {
   f.box(W, H, D, windowsMat(Math.round(D / 10), 2), 0, 0, 0);
   f.solid(0, 0, W, D, 0, H + W / 2);
   const roof = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 1, W / 2 + 1, D + 2, 24, 1, false, -Math.PI / 2, Math.PI), mat('#a7a39a', { metalness: 0.3, roughness: 0.6 }));
-  roof.rotation.x = Math.PI / 2;
+  roof.rotation.x = -Math.PI / 2; // half-cylinder arched upward over the walls
   roof.scale.set(1, 1, 0.45);
   roof.position.set(0, H, 0);
   f.add(roof);
@@ -346,6 +346,7 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
   f.box(W, 0.6, D, mat('#cfc2a8'), 0, 22, 0);
   f.balustrade(white(), -W / 2 + 1, z - 1, W / 2 - 1, z - 1, 11.8);
   f.balustrade(white(), -W / 2 + 1, -z + 1, W / 2 - 1, -z + 1, 11.8);
+  f.box(W, 3.8, 0.6, mat('#f1ebdc'), 0, 18.2, z - 0.3); // fascia between the veranda posts that carries the sign
   sign(f, 'BATHING PAVILION', W * 0.5, 3, 0, 18.6, z + 0.1, { bg: '#f1ebdc', fg: '#2a3c55', font: 'bold 70px Georgia, serif' });
   // central cupola
   f.box(12, 8, 12, white(), 0, 30, 0);
@@ -392,10 +393,11 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   sign(f, 'AIR SHIP', 18, 2.6, 0, 9.5, z + 0.5, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 90px Georgia, serif' });
   // five-tiered pagoda
   let y = H2 + 12, s = 24;
+  f.box(s - 8, 12.5, s - 8, mat('#e2d6bd'), 0, H2 - 0.5, -6); // the pagoda's base rises out of the roof
   for (let tier = 0; tier < 5; tier++) {
     const h = tier === 0 ? 8 : 6.5;
     f.box(s - 6, h, s - 6, tier % 2 ? plaster : mat('#e2d6bd'), 0, y, -6);
-    f.balustrade(post, -(s - 5) / 2, -6 + (s - 5) / 2, (s - 5) / 2, -6 + (s - 5) / 2, y + 0.2, 1.3);
+    f.balustrade(post, -(s - 7.2) / 2, -6 + (s - 7.2) / 2, (s - 7.2) / 2, -6 + (s - 7.2) / 2, y + 0.2, 1.3);
     f.mesh(frustum(s + 4, s + 4, s - 4, s - 4, 1.8), tiles, 0, y + h, -6);
     f.mesh(hipRoof(s - 4, s - 4, 3.2), tiles, 0, y + h + 1.8, -6);
     for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.bulb(cx * (s / 2 + 2), y + h + 0.3, -6 + cz * (s / 2 + 2));

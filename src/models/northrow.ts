@@ -126,7 +126,7 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   f.bulbLine(-ow / 2 + 2, 15.9, sz + 1.2, ow / 2 - 2, 15.9, sz + 1.2, 1.2);
   // tall admission boards either side of the doors
   for (const sx of [-1, 1]) {
-    f.box(2.4, 9, 0.4, mat('#2b2a2c'), sx * (ow / 2 - 2.2), 1, sz + 1);
+    f.box(2.4, 10, 0.4, mat('#2b2a2c'), sx * (ow / 2 - 2.2), 0, sz + 1);
     f.box(1.6, 1.6, 0.4, mat('#f3ecd8'), sx * (ow / 2 - 2.2), 8.4, sz + 1.2);
   }
   // reveals of the arch
@@ -268,7 +268,7 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
     const t = k / 14, a = Math.PI - t * Math.PI;
     f.sphere(0.5, mat('#3e5a34', { roughness: 1 }), Math.cos(a) * 4.6, 7.5 + Math.sin(a) * 4.4 - Math.abs(Math.cos(a)) * 1.2, z + bayP + 0.9, 6);
   }
-  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) f.sphere(0.45, mat('#3e5a34', { roughness: 1 }), sx * 4.4, 1 + k * 1.2, z + bayP + 0.9, 6);
+  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) f.sphere(0.45, mat('#3e5a34', { roughness: 1 }), sx * 4.1, 1 + k * 1.2, z + bayP + 0.6, 6);
   // the banner: INCUBATOR, hung down the bay
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 11), new THREE.MeshStandardMaterial({ map: bannerTexture(), roughness: 0.9, side: THREE.DoubleSide }));
   banner.position.set(-bayW / 2 + 4, H1 + 4.5, z + bayP + 1.6);
@@ -376,7 +376,7 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   // a central square keep behind the gate
   f.box(14, H + 22, 14, blue, 0, 0, z - 14);
   for (let k = -6; k <= 6; k += 3) for (const [dx, dz] of [[k, 7], [k, -7], [7, k], [-7, k]]) f.box(1.8, 2.6, 1.8, blue, dx, H + 22, z - 14 + dz);
-  flag(f, 0, H + 24.6, z - 14, 16, '#e9e4d4');
+  flag(f, 0, H + 22, z - 14, 16, '#e9e4d4');
   sign(f, 'OUR BOYS IN BLUE', W - 16, 3.2, 0, H - 4, z + 0.2, { bg: '#e9e4d4', fg: '#2a3c6b', font: 'bold 70px Georgia, serif' });
   f.mesh(figure(6), white(), -10, H + 6.6, z - 1.5);
   f.mesh(figure(6), white(), 10, H + 6.6, z - 1.5);

@@ -73,7 +73,7 @@ export function band(f: Frame, width: number, y: number, z: number, m: THREE.Mat
 
 /** A flagpole with a pennant, on top of something. */
 export function flag(f: Frame, x: number, y: number, z: number, h = 14, color = '#b8322a') {
-  f.cyl(0.15, 0.2, h, mat('#6b5d4b'), x, y, z, 6);
+  f.cyl(0.15, 0.2, h + 1, mat('#6b5d4b'), x, y - 1, z, 6); // foot sunk into its roof or finial
   const p = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.6), mat(color, { side: THREE.DoubleSide }));
   p.position.set(x + 2.3, y + h - 1.6, z);
   f.add(p);

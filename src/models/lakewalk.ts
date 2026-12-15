@@ -117,6 +117,9 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
       }
     }
   }
+  // The railing opens where each stair arrives at the deck.
+  const stairList = stairs();
+  const atStairHead = (x: number, z: number, pad = 0) => stairList.some((st) => Math.hypot(x - st.x, z - st.z) < st.w / 2 + pad);
   for (let s = 0; s < total; s += step) {
     const a = loopPoint(s), b = loopPoint(s + step);
     const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -129,6 +132,7 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
       const ox = mx + nx * side * (half - 0.2), oz = mz + nz * side * (half - 0.2);
       boxAt(trim, len + 0.15, 1.6, 0.6, ox, deckY - 1.8, oz, ry);
       if (a.south && b.south && Math.abs(mx - LAGOON.x) < balEdge) continue; // the stone balustrade over the Chutes
+      if (atStairHead(ox, oz, 1.4)) continue;
       // Pipe railing: top and middle rails
       boxAt(iron, len + 0.15, 0.25, 0.25, ox, deckY + 3.4, oz, ry);
       boxAt(iron, len + 0.15, 0.2, 0.2, ox, deckY + 1.8, oz, ry);
@@ -174,6 +178,7 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
     if (p.south && Math.abs(p.x - LAGOON.x) < balEdge) continue; // the balustrade has its own pedestals
     for (const side of [-1, 1]) {
       const x = p.x + p.nx * side * (half - 0.2), z = p.z + p.nz * side * (half - 0.2);
+      if (atStairHead(x, z, 1.4)) continue;
       put(iron, new THREE.CylinderGeometry(0.15, 0.15, 3.5, 5), new THREE.Matrix4().makeTranslation(x, deckY + 1.75, z));
     }
   }
@@ -189,7 +194,7 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
   // Bulbs along both railings
   for (let s = 0; s < total; s += 3) {
     const p = loopPoint(s);
-    for (const side of [-1, 1]) bulbs.add(p.x + p.nx * side * half, deckY + 3.7, p.z + p.nz * side * half);
+    for (const side of [-1, 1]) if (!atStairHead(p.x + p.nx * side * half, p.z + p.nz * side * half, 1)) bulbs.add(p.x + p.nx * side * half, deckY + 3.7, p.z + p.nz * side * half);
   }
 
   // Stairs up from the track
@@ -202,15 +207,30 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
       const d = st.dx * (k + 0.5) * tread, e = st.dz * (k + 0.5) * tread;
       boxAt(white, st.w, h, tread + 0.05, st.x + d, h / 2, st.z + e, ry);
     }
+    // Handrails on both sides, carried on posts that stand on the treads, with
+    // a newel at the foot and where the rail meets the deck railing at the head.
+    const surface = (u: number) => (u >= st.run ? 0 : deckY - Math.floor(u / tread) * 0.6);
     for (const side of [-1, 1]) {
-      const ox = st.dz !== 0 ? side * st.w / 2 : 0, oz = st.dx !== 0 ? side * st.w / 2 : 0;
-      const a = new THREE.Vector3(st.x + ox, deckY + 3.4, st.z + oz);
-      const b = new THREE.Vector3(st.x + ox + st.dx * st.run, 3.4, st.z + oz + st.dz * st.run);
-      const len = a.distanceTo(b);
-      const g = new THREE.BoxGeometry(0.3, 0.3, len);
-      const m4 = new THREE.Matrix4().lookAt(a, b, new THREE.Vector3(0, 1, 0)).setPosition(a.clone().add(b).multiplyScalar(0.5));
-      put(iron, g, m4);
-      bulbs.line(a, b, 3);
+      const ox = st.dz !== 0 ? side * (st.w / 2 - 0.2) : 0, oz = st.dx !== 0 ? side * (st.w / 2 - 0.2) : 0;
+      for (const rh of [3.4, 1.8]) {
+        const a = new THREE.Vector3(st.x + ox, deckY + rh, st.z + oz);
+        const b = new THREE.Vector3(st.x + ox + st.dx * st.run, rh, st.z + oz + st.dz * st.run);
+        const g = new THREE.BoxGeometry(rh > 2 ? 0.28 : 0.2, rh > 2 ? 0.28 : 0.2, a.distanceTo(b) + 0.2);
+        const m4 = new THREE.Matrix4().lookAt(a, b, new THREE.Vector3(0, 1, 0)).setPosition(a.clone().add(b).multiplyScalar(0.5));
+        put(iron, g, m4);
+        if (rh > 2) bulbs.line(a, b, 3);
+      }
+      const nPosts = Math.max(2, Math.round(st.run / 4));
+      for (let k = 0; k <= nPosts; k++) {
+        const u = (k / nPosts) * st.run;
+        const railY = deckY + 3.4 - (u / st.run) * deckY;
+        const footY = k === nPosts ? 0 : surface(Math.min(u + 0.01, st.run - 0.01));
+        const newel = k === 0 || k === nPosts;
+        const h = railY - footY + (newel ? 0.6 : 0);
+        const r = newel ? 0.32 : 0.15;
+        put(iron, new THREE.CylinderGeometry(r, r, h, 6), new THREE.Matrix4().makeTranslation(st.x + ox + st.dx * u, footY + h / 2, st.z + oz + st.dz * u));
+        if (newel) put(trim, new THREE.SphereGeometry(0.45, 8, 6), new THREE.Matrix4().makeTranslation(st.x + ox + st.dx * u, footY + h + 0.2, st.z + oz + st.dz * u));
+      }
     }
   }
 
