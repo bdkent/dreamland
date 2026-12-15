@@ -51,7 +51,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   };
 
   const rubble = rubbleMat();
-  const stone = mat('#6f5444', { roughness: 0.95 });
+  const stone = mat('#bdb5a8', { roughness: 0.9 }); // dressed trim: the smooth bands and arch rings read pale in the plate
   const devil = mat('#4a1a14', { roughness: 0.7 });
   const membrane = mat('#2e110d', { roughness: 0.8, side: THREE.DoubleSide });
   const bone = mat('#1c0b09', { roughness: 0.6 });
@@ -83,7 +83,8 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     sign.position.set(fx, archH - 9, -2);
     g.add(sign);
     // The passage behind, dark, with the steps rising into it
-    g.add(box(FW, FH, FD - 3, stone, fx, 0, -3 - (FD - 3) / 2));
+    // (its face shows through the arch, so it is dark like the passage in plate p.55)
+    g.add(box(FW, FH, FD - 3, dark, fx, 0, -3 - (FD - 3) / 2));
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(archW, archH), dark);
     hole.position.set(fx, archH / 2, -FD + 0.2);
     g.add(hole);
@@ -129,9 +130,9 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
 
   // --- The whirlpool house: rubble drum, dome and spire ------------------------
   const R = 32; // drum radius
-  const DH = 38; // drum height
+  const DH = 48; // drum height: about nine times a man standing in front, in the plate
   const dx = W / 2 - R - 1, dz = -R - 6; // drum center
-  const archW = 24, archH = 27;
+  const archW = 28, archH = 27; // the plate's arch is over half the drum's width
   const archHalf = Math.asin((archW / 2 + 3) / R);
   const N = 56;
   const seg = (2 * Math.PI * R) / N + 0.3;
@@ -173,6 +174,9 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.2, R + 1.2, 1.6, N, 1, true), stone);
   band.position.set(dx, DH - 9, dz);
   g.add(band);
+  const band2 = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.0, R + 1.0, 1.2, N, 1, true), stone);
+  band2.position.set(dx, DH - 1.2, dz);
+  g.add(band2);
   const parapet = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 2.4, N, 1, true), rubble);
   parapet.position.set(dx, DH + 1.2, dz);
   g.add(parapet);
@@ -189,32 +193,39 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     bulb(dx + Math.cos(a) * (R + 2.2), DH - 8.2, dz + Math.sin(a) * (R + 2.2));
   }
   // Shallow dome
-  const domeH = 12;
-  const domeGeo = new THREE.SphereGeometry(R - 0.5, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-  domeGeo.scale(1, domeH / (R - 0.5), 1);
-  const dome = new THREE.Mesh(domeGeo, mat('#7a6a5c', { roughness: 0.8 }));
+  // The plate shows a smooth, rather full dome set inside the battlements,
+  // about five-sixths of the drum's width and two-thirds as high as it is wide.
+  const domeR = R * 0.84, domeH = domeR * 0.66;
+  const domeGeo = new THREE.SphereGeometry(domeR, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeo.scale(1, domeH / domeR, 1);
+  const dome = new THREE.Mesh(domeGeo, mat('#77726b', { roughness: 0.65, metalness: 0.1 }));
   dome.position.set(dx, DH, dz);
   dome.castShadow = true;
   g.add(dome);
   // Spire: a collar with little windows, a tall tapering rubble shaft, gallery, cap and flag
-  const sy = DH + domeH - 1.5;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 4.5, 20), stone);
+  // Proportions from the plate: a broad collar a third of the drum's radius,
+  // a stout tapering shaft about 2.5 times as tall as it is wide at the foot.
+  const sy = DH + domeH - 2;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(10.4, 10.8, 4.5, 28), stone);
   collar.position.set(dx, sy + 2.25, dz);
+  const collarCap = new THREE.Mesh(new THREE.CylinderGeometry(11.2, 11.2, 0.8, 28), stone);
+  collarCap.position.set(dx, sy + 4.9, dz);
+  g.add(collarCap);
   g.add(collar);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const w = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 0.4), dark);
-    w.position.set(dx + Math.cos(a) * 7.5, sy + 2.4, dz + Math.sin(a) * 7.5);
+    w.position.set(dx + Math.cos(a) * 10.7, sy + 2.4, dz + Math.sin(a) * 10.7);
     w.rotation.y = -a + Math.PI / 2;
     g.add(w);
   }
-  const SH = 34;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.6, SH, 20), rubble);
+  const SH = 30;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 6.8, SH, 28), rubble);
   shaft.position.set(dx, sy + 4.5 + SH / 2, dz);
   shaft.castShadow = true;
   g.add(shaft);
   const gy = sy + 4.5 + SH;
-  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.2, 1.6, 20), stone);
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 4.6, 2.2, 24), stone);
   gallery.position.set(dx, gy + 0.8, dz);
   g.add(gallery);
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 4, 16), stone);
@@ -241,7 +252,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     for (let t = 0; t <= 1.001; t += 0.08) {
-      const r = 5.8 - 2.2 * t;
+      const r = 7.0 - 2.4 * t;
       bulb(dx + Math.cos(a) * r, sy + 4.5 + SH * t, dz + Math.sin(a) * r);
     }
   }
@@ -351,8 +362,8 @@ function feetUV(m: THREE.Mesh) {
     n.fromBufferAttribute(nor, i).applyMatrix3(nm);
     const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
     const [u, v] = ay > ax && ay > az ? [p.x, p.z] : ax > az ? [p.z, p.y] : [p.x, p.y];
-    uv[i * 2] = u / 10;
-    uv[i * 2 + 1] = v / 10;
+    uv[i * 2] = u / 14;
+    uv[i * 2 + 1] = v / 14;
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
@@ -435,34 +446,50 @@ let rubbleCache: THREE.MeshStandardMaterial | null = null;
 /** Rough rubble facing: irregular stones in mortar, tiled in world feet by UV. */
 function rubbleMat() {
   if (rubbleCache) return rubbleCache;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#6a5648';
-  g.fillRect(0, 0, 256, 256);
+  // Colour map and a matching height map: rounded fieldstones (the plate shows
+  // pale, rounded stones laid in dark sunk mortar) on a 512 px tile.
+  const S = 512;
+  const c = document.createElement('canvas'), h = document.createElement('canvas');
+  c.width = c.height = h.width = h.height = S;
+  const g = c.getContext('2d')!, hg = h.getContext('2d')!;
+  g.fillStyle = '#5d5852';
+  g.fillRect(0, 0, S, S);
+  hg.fillStyle = '#000';
+  hg.fillRect(0, 0, S, S);
   let seed = 5;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let row = 0; row < 12; row++) {
-    let x = -rnd() * 20;
-    const y = row * 22;
-    while (x < 256) {
-      const w = 14 + rnd() * 22, h = 15 + rnd() * 8;
-      const l = 0.75 + rnd() * 0.5;
-      g.fillStyle = `rgb(${Math.round(158 * l)},${Math.round(128 * l)},${Math.round(108 * l)})`;
-      g.beginPath();
-      g.ellipse(x + w / 2, y + h / 2 + 2, w / 2, h / 2, (rnd() - 0.5) * 0.4, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(255,240,220,0.12)';
-      g.beginPath();
-      g.ellipse(x + w / 2 - 2, y + h / 2, w / 3, h / 4, 0, 0, Math.PI * 2);
-      g.fill();
-      x += w + 2;
+  const stone = (x: number, y: number, w: number, hh: number, rot: number) => {
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const l = 0.78 + rnd() * 0.4, warm = rnd() * 14;
+      g.fillStyle = `rgb(${Math.round(172 * l + warm)},${Math.round(166 * l + warm * 0.6)},${Math.round(154 * l)})`;
+      g.beginPath(); g.ellipse(x + ox, y + oy, w / 2, hh / 2, rot, 0, Math.PI * 2); g.fill();
+      // shading: lit upper-left, darker lower-right, so stones read as rounded
+      const gr = g.createRadialGradient(x + ox - w * 0.18, y + oy - hh * 0.2, 1, x + ox, y + oy, Math.max(w, hh) * 0.6);
+      gr.addColorStop(0, 'rgba(255,250,240,0.22)'); gr.addColorStop(0.7, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.28)');
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x + ox, y + oy, w / 2, hh / 2, rot, 0, Math.PI * 2); g.fill();
+      const hgr = hg.createRadialGradient(x + ox, y + oy, 1, x + ox, y + oy, Math.max(w, hh) * 0.55);
+      hgr.addColorStop(0, '#fff'); hgr.addColorStop(0.75, '#9a9a9a'); hgr.addColorStop(1, '#222');
+      hg.fillStyle = hgr;
+      hg.beginPath(); hg.ellipse(x + ox, y + oy, w / 2, hh / 2, rot, 0, Math.PI * 2); hg.fill();
+    }
+  };
+  for (let row = 0; row < 22; row++) {
+    let x = rnd() * 20;
+    const y = row * 23.3 + 12;
+    while (x < S) {
+      const w = 18 + rnd() * 26, hh = 15 + rnd() * 9;
+      stone(x + w / 2, y + (rnd() - 0.5) * 5, w, hh, (rnd() - 0.5) * 0.5);
+      x += w + 3 + rnd() * 3;
     }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  rubbleCache = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
+  t.anisotropy = 4;
+  const bt = new THREE.CanvasTexture(h);
+  bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
+  rubbleCache = new THREE.MeshStandardMaterial({ map: t, bumpMap: bt, bumpScale: 3, roughness: 0.95 });
   return rubbleCache;
 }
 

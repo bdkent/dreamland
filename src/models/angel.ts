@@ -386,17 +386,25 @@ function wingGeometry(s: number) {
   return geometry();
 }
 
+const cache = new Map<number, { fig: THREE.BufferGeometry; wings: THREE.BufferGeometry[] }>();
+
+/** The figure and her wings. Geometry is sculpted once and shared by every copy (the Creation front has a second cast). */
 export function buildAngel(m: THREE.Material, res = 176) {
   const g = new THREE.Group();
-  const t0 = performance.now();
-  const fig = new THREE.Mesh(figureGeometry(res), m);
-  console.info(`[dreamland] angel sculpted in ${Math.round(performance.now() - t0)} ms`);
+  let c = cache.get(res);
+  if (!c) {
+    const t0 = performance.now();
+    c = { fig: figureGeometry(res), wings: [wingGeometry(-1), wingGeometry(1)] };
+    cache.set(res, c);
+    console.info(`[dreamland] angel sculpted in ${Math.round(performance.now() - t0)} ms`);
+  }
+  const fig = new THREE.Mesh(c.fig, m);
   fig.castShadow = fig.receiveShadow = true;
   g.add(fig);
   // The photograph shows wings about as wide as she is tall: scale the
   // feathered wings out from the shoulder blades.
   for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(wingGeometry(s), m);
+    const w = new THREE.Mesh(c.wings[s < 0 ? 0 : 1], m);
     w.castShadow = w.receiveShadow = true;
     const pivot = new THREE.Group();
     pivot.position.set(s * 1.6, 31.5, -2.8);
