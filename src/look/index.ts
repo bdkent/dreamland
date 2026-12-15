@@ -141,7 +141,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       for (const m of nightTinted) if (m.emissiveIntensity > 0) m.emissiveIntensity = t === 'night' ? 0.035 : 0;
       for (const g of globes) {
         g.emissive.set(t === 'day' ? '#000000' : '#ffd29a');
-        g.emissiveIntensity = t === 'night' ? 3 : t === 'dusk' ? 1.6 : 0;
+        // Frosted globes: bright, but not so bright that bloom swells them into balls of light.
+        g.emissiveIntensity = t === 'night' ? 1.4 : t === 'dusk' ? 0.9 : 0;
       }
       lookUniforms.uGlow.value = t === 'night' ? 0.16 : t === 'dusk' ? 0.12 : 0;
       for (const l of pointLights) l.intensity = t === 'night' ? 18 : 10;

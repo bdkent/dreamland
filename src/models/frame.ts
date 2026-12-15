@@ -13,6 +13,10 @@ import { Block } from '../siteplan';
 
 export type Facing = 'north' | 'south' | 'east' | 'west';
 
+/** Test hook (?audit): every primitive's world-space box, recorded before meshes are merged. */
+export const auditLog: { src: string; type: string; min: number[]; max: number[] }[] | null =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('audit') ? [] : null;
+
 const ROT: Record<Facing, number> = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
 
 export class Frame {
@@ -116,6 +120,17 @@ export class Frame {
 
   /** Merge static meshes by material and add the building to the world. */
   finish() {
+    if (auditLog) {
+      this.g.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      for (const o of this.g.children) {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) continue;
+        box.setFromObject(mesh, true);
+        auditLog.push({ src: `${Math.round(this.cx)},${Math.round(this.cz)}`, type: mesh.geometry.type, min: box.min.toArray(), max: box.max.toArray() });
+      }
+    }
+    this.g.userData.frame = true;
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     const loose: THREE.Object3D[] = [];
     for (const o of [...this.g.children]) {

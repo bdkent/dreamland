@@ -42,7 +42,8 @@ const PRESETS: Record<TimeOfDay, Preset> = {
     // Shade on white staff is lit mostly by bounce from sunlit sand, paving and the
     // facing walls, so it reads warm grey in the photographs, not sky blue.
     hemiSky: '#eceae6', hemiGround: '#dccaa6', hemi: 0.8, env: 0.12,
-    fog: '#cdd8e1', fogDensity: 0.00021, exposure: 0.8,
+    // Salt haze off the sea: the far end of the park and the horizon soften, as in the photographs.
+    fog: '#d3dde6', fogDensity: 0.0003, exposure: 0.8,
     horizon: '#cfdce6', zenith: '#4f86c4', waterAmbient: 1, clouds: '#ffffff', cloudOpacity: 0.95,
   },
   dusk: {

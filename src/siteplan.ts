@@ -97,7 +97,7 @@ export const CHUTES = {
 };
 
 /** Ballroom pier, west of the Chutes. */
-export const PIER = { x: -200, z0: 870, z1: 1430, w: 112, deckY: 15, rampX: -170, rampZ0: 835, rampZ1: 890 };
+export const PIER = { x: -208, z0: 870, z1: 1430, w: 124, deckY: 15, rampX: -170, rampZ0: 835, rampZ1: 890 };
 /** Leap-Frog Railway trestle, between the Chutes and the (New) Iron Pier. */
 export const LEAPFROG = { x: 150, z0: 885, z1: 1260 };
 /** The Iron Pier east of the park (not part of Dreamland). */

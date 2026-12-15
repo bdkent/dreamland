@@ -117,6 +117,10 @@ float lookH = 0.0;
       diffuseColor.rgb *= mix( 1.0, det.r * 2.0, uDetailStrength );
       lookRough = mix( 1.0, det.g * 2.0, uDetailStrength );
       lookH = det.b;
+      // Building-to-building differences in paint: some fronts fresher and whiter,
+      // some older and creamier, varying over a couple of hundred feet.
+      float tone = texture2D( uDetail, vLookW.xz / 230.0 + 0.37 ).r * 2.0 - 1.0;
+      diffuseColor.rgb *= 1.0 + uDetailStrength * tone * vec3( 0.03, 0.02, -0.035 );
     #endif
     if ( abs( n.y ) < 0.6 ) {
       // Grime and contact shadow where walls meet the ground, and splash-back from the paving.

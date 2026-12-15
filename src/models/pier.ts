@@ -85,7 +85,7 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
   for (const s of [-1, 1]) {
     f.box(7, 0.8, D, cream, s * (W / 2 + 3.5), 20, 0);
     f.balustrade(trim(), s * (W / 2 + 6.6), -z + 2, s * (W / 2 + 6.6), z - 2, 20.8);
-    for (let zz = -z + 6; zz < z - 4; zz += 25) f.box(0.8, 0.8, 0.8, cream, s * (W / 2 + 6.6), 18, zz);
+    for (let zz = -z + 6; zz < z - 4; zz += 25) f.cyl(0.4, 0.45, 20, cream, s * (W / 2 + 6.4), 0, zz, 8); // gallery posts down to the deck
     f.bulbLine(s * (W / 2 + 7.2), 24.4, -z, s * (W / 2 + 7.2), 24.4, z, 2);
   }
   f.box(W + 4, 2.4, D + 4, trim(), 0, H - 2.4, 0);
@@ -131,8 +131,8 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
       }
     }
     // balcony deck over the side aisle, balustrade on its edge
-    f.box(9, 1.2, arcLen, cream, s * (aIn + 4.5), 16, -6);
-    f.balustrade(trim(), s * (aIn - 0.4), -6 - arcLen / 2, s * (aIn - 0.4), -6 + arcLen / 2, 17.2, 1.4);
+    f.box(10.6, 1.2, arcLen, cream, s * (aIn + 3.7), 16, -6); // deck runs out over the arcade to carry the balusters and columns
+    f.balustrade(trim(), s * (aIn - 0.9), -6 - arcLen / 2, s * (aIn - 0.9), -6 + arcLen / 2, 17.2, 1.4);
     // upper arcade over the balcony (4a12423, souvenir book p.67): tall round arches on
     // columns with big Corinthian capitals, every archivolt beaded with bulbs
     const upY = 17.2, upH = H - 4 - 2.4 - upY;
@@ -153,7 +153,7 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
   // end balcony over the door
   f.box(inW, 1.2, 12, cream, 0, 16, z - t - 6);
   f.box(inW, 2, 0.8, trim(), 0, 14, z - t - 12);
-  f.balustrade(trim(), -aIn, z - t - 12.4, aIn, z - t - 12.4, 17.2, 1.4);
+  f.balustrade(trim(), -aIn, z - t - 11.5, aIn, z - t - 11.5, 17.2, 1.4);
   // ceiling: coffered, with deep beams on brackets, bulbs everywhere
   const ceilY = H - 4;
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(inW, D - 2 * t), cofferCeiling(inW, D));
@@ -248,6 +248,7 @@ export function buildRestaurant(ctx: BuildCtx, b: Block) {
   f.mesh(spire(7.6, 22, 8), mat('#d8cfba'), 0, H + 18, 0);
   flag(f, 0, H + 40, 0, 10);
   f.bulbLine(0, H + 18, 4.2, 0, H + 40, 0, 1.4);
+  f.box(W - 1, 4.4, 0.6, mat('#f1ebdc'), 0, H - 4.6, z - 0.3); // fascia on the veranda posts
   sign(f, 'OCEAN BREEZE RESTAURANT', W - 6, 3.4, 0, H - 4.4, z + 0.1, { bg: '#f1ebdc', fg: '#2c4a7a', font: 'bold 70px Georgia, serif' });
   f.finish();
 }

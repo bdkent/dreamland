@@ -5,6 +5,7 @@ import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
 import { buildPlacards } from './interiors';
 import { buildChutes } from './models/chutes';
+import { seatedLion } from './models/ornament';
 import { buildLakeWalk } from './models/lakewalk';
 import {
   AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
@@ -33,6 +34,8 @@ export interface World {
   /** Lake and ocean surfaces, restyled by src/look/water.ts. */
   water: THREE.Mesh;
   ocean: THREE.Mesh;
+  /** Baluster positions (x, y, z triples), for the geometry audit. */
+  balusterPts?: number[];
 }
 
 export function buildWorld(): World {
@@ -129,8 +132,12 @@ export function buildWorld(): World {
     const globe = new THREE.Mesh(new THREE.SphereGeometry(2.8, 16, 10), white);
     globe.position.set(x, 7.6, z);
     root.add(globe);
-    root.add(box(2.6, 5, 4.5, white, x, 9.8, z));
-    root.add(box(2.4, 2.6, 2.6, white, x, 14.4, z - 1.2));
+    // the lion sits on the globe, its plinth sunk into the top so it does not balance on a point
+    const lion = new THREE.Mesh(seatedLion(7), white);
+    lion.position.set(x, 7.6 + 2.8 - 0.5, z);
+    lion.rotation.y = z < LAGOON.z ? Math.PI : 0; // facing out along the walk, away from the lake
+    lion.castShadow = true;
+    root.add(lion);
     solid(x, z, 8, 8, 0, 17);
   }
 
@@ -483,5 +490,5 @@ export function buildWorld(): World {
   }
 
   buildPlacards(ctx);
-  return { root, colliders, labels, floorsAt, setNight, update, sun, water, ocean };
+  return { root, colliders, labels, floorsAt, setNight, update, sun, water, ocean, balusterPts: balusters.pts };
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld } from './world';
+import { auditLog } from './models/frame';
 import { Player } from './player';
 import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
@@ -339,6 +340,24 @@ if (params.has('static')) {
       player.pitch = pitch;
       intro.classList.add('hidden');
       frame(0.016);
+    },
+    /** Every primitive's world box and every baluster, for the floating-geometry check (load with ?audit&nobatch). */
+    audit() {
+      const out = [...(auditLog ?? [])];
+      const box = new THREE.Box3();
+      const walk = (o: THREE.Object3D) => {
+        if (o.userData.frame || o.userData.dynamic) return;
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh && !(mesh as unknown as THREE.InstancedMesh).isInstancedMesh && mesh.geometry.type !== 'PlaneGeometry') {
+          box.setFromObject(mesh, true);
+          if (box.max.x - box.min.x < 1500) out.push({ src: 'world', type: mesh.geometry.type, min: box.min.toArray(), max: box.max.toArray() });
+        }
+        for (const c of o.children) walk(c);
+      };
+      walk(world.root);
+      const p = world.balusterPts ?? [];
+      for (let i = 0; i < p.length; i += 3) out.push({ src: 'baluster', type: 'baluster', min: [p[i] - 0.5, p[i + 1], p[i + 2] - 0.5], max: [p[i] + 0.5, p[i + 1] + 3, p[i + 2] + 0.5] });
+      return out;
     },
     /** Let the park run for a while (crowds, boats, flags) without drawing. */
     advance(seconds: number) {
