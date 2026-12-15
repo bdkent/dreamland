@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { BuildCtx, box, mat, pointedArchPoints } from '../kit';
 import { STAFF_WHITE } from '../siteplan';
 import { buildAngel } from './angel';
+import { Gather, along, cloudMass, leafGeometry, offsetPath, rng, rosetteGeometry } from './carving';
+import { archBand, ribbedGlobe } from './ornament';
 
 // The Surf Avenue entrance, 1905–1911.
 //
@@ -38,43 +40,54 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   facade.castShadow = facade.receiveShadow = true;
   root.add(facade);
 
-  // Scalloped, carved border along the outer edge
-  const along = (pts: THREE.Vector2[], every: number, fn: (p: THREE.Vector2, t: THREE.Vector2) => void) => {
-    let acc = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i];
-      const seg = a.distanceTo(b);
-      const dir = b.clone().sub(a).normalize();
-      while (acc <= seg) {
-        fn(a.clone().addScaledVector(dir, acc), dir);
-        acc += every;
-      }
-      acc -= seg;
-    }
-  };
-  const scallopGeo = new THREE.SphereGeometry(1.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-  along(outerPts.slice(1, -1), 3.4, (p) => {
-    const s = new THREE.Mesh(scallopGeo, carved);
-    s.position.set(cx + p.x, p.y, z0 - 0.4);
-    s.rotation.x = -Math.PI / 2;
-    root.add(s);
+  // Carved ornament on the arch face, built in a frame turned to face the
+  // street: local +z points north toward Surf Avenue, local +x is the
+  // viewer's right (west), and z = 0 is the front of the slab.
+  const face = new THREE.Group();
+  face.rotation.y = Math.PI;
+  face.position.set(cx, 0, z0 - 1);
+  root.add(face);
+  const toWorld = (lx: number, ly: number, lz: number) => ({ x: cx - lx, y: ly, z: z0 - 1 - lz });
+
+  // The broad border round the outer edge: a raised band carrying a running
+  // garland of overlapping carved leaves, between two thin beads.
+  const outerOpen = outerPts.slice(1, -1);
+  const band = new THREE.Mesh(archBand(offsetPath(outerPts, 0.2), -3.6, 1.4), carved);
+  band.position.z = 1.4;
+  band.castShadow = band.receiveShadow = true;
+  face.add(band);
+  const leaf = leafGeometry(0.62, 3, 0.4);
+  const garland = new Gather();
+  along(offsetPath(outerOpen, -1.9), 1.5, (p, ang, i) => {
+    garland.add(leaf, [p.x, p.y, 1.45], [0, 0, ang - Math.PI / 2 + (i % 2 ? 0.12 : -0.12)], [3.0, 2.7, 2.2]);
   });
-  // Two carved mouldings (archivolts) around the opening
-  for (const [off, r] of [[1.4, 1.3], [4.6, 0.9]]) {
-    const inner = pointedArchPoints(IN.halfW + off, IN.spring, IN.radius + off);
+  for (const off of [-0.1, -3.7]) {
+    const pts = offsetPath(outerOpen, off);
     const path = new THREE.CurvePath<THREE.Vector3>();
-    for (let i = 1; i < inner.length; i++) {
-      path.add(new THREE.LineCurve3(
-        new THREE.Vector3(cx + inner[i - 1].x, inner[i - 1].y, z0 - 0.6),
-        new THREE.Vector3(cx + inner[i].x, inner[i].y, z0 - 0.6),
-      ));
-    }
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 160, r, 6, false), carved);
-    root.add(tube);
+    for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(pts[i - 1].x, pts[i - 1].y, 1.6), new THREE.Vector3(pts[i].x, pts[i].y, 1.6)));
+    face.add(new THREE.Mesh(new THREE.TubeGeometry(path, 200, 0.45, 6, false), carved));
   }
+  face.add(garland.mesh(carved));
+
+  // The inner archivolt: a stepped moulding, then a row of short feathered
+  // leaves radiating from the opening, as in the 1908 photograph.
+  const innerOpen = innerPts.slice(1, -1);
+  for (const [off, r, dz] of [[0.9, 1.1, 0.8], [5.4, 0.7, 1.0]] as const) {
+    const pts = offsetPath(innerOpen, off);
+    const path = new THREE.CurvePath<THREE.Vector3>();
+    for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(pts[i - 1].x, pts[i - 1].y, dz), new THREE.Vector3(pts[i].x, pts[i].y, dz)));
+    face.add(new THREE.Mesh(new THREE.TubeGeometry(path, 200, r, 8, false), carved));
+  }
+  const feathers = new Gather();
+  const quill = leafGeometry(0.42, 1, 0.25);
+  along(offsetPath(innerOpen, 1.6), 0.95, (p, ang) => {
+    feathers.add(quill, [p.x, p.y, 0.3], [0, 0, ang], [2.2, 3.6, 2.0]);
+  });
+  face.add(feathers.mesh(carved));
+
   // Bulbs: the outer edge, and the opening
-  along(outerPts.slice(1, -1), 2, (p) => bulbs.add(cx + p.x, p.y, z0 - 2.4));
-  along(innerPts.slice(1, -1), 1.6, (p) => bulbs.add(cx + p.x, p.y, z0 - 1.6));
+  along(offsetPath(outerOpen, -1.9), 2, (p) => { const w = toWorld(p.x, p.y, 3.4); bulbs.add(w.x, w.y, w.z); });
+  along(innerOpen, 1.6, (p) => bulbs.add(cx + p.x, p.y, z0 - 1.6));
 
   // --- Vaulted passage behind the opening -------------------------------------
   const shell = new THREE.Shape(pointedArchPoints(IN.halfW + 2, IN.spring, IN.radius + 2));
@@ -90,60 +103,139 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   for (const s of [-1, 1]) solid(cx + s * (IN.halfW + 1), z0 + depth / 2, 2.4, depth, 0, 80);
   for (const s of [-1, 1]) solid(cx + s * (OUT.halfW + IN.halfW) / 2, z0 + faceDepth / 2, OUT.halfW - IN.halfW, faceDepth + 2, 0, 90);
 
-  // Great curved shell rising behind the arch
-  // phi 0..PI is the +z half, so the shell opens toward the facade and bulges away from the street.
-  const back = new THREE.Mesh(
-    new THREE.SphereGeometry(44, 32, 16, 0, Math.PI, 0, Math.PI / 2),
-    mat(STAFF_WHITE, { side: THREE.DoubleSide }),
-  );
-  back.scale.set(1, 1.6, 0.9);
-  back.position.set(cx, 0, z0 + faceDepth + 2);
-  back.castShadow = true;
-  root.add(back);
+  // The great curved shell behind the arch: a half-round hood whose walls
+  // rise nearly to the crown and curve back from the facade, capped by a
+  // shallow half-dome.
+  const shellMat = mat(STAFF_WHITE, { side: THREE.DoubleSide });
+  const wallH = 50;
+  const hood = new THREE.Mesh(new THREE.CylinderGeometry(44, 44, wallH, 40, 1, true, -Math.PI / 2, Math.PI), shellMat);
+  hood.position.set(cx, wallH / 2, z0 + faceDepth + 1);
+  hood.scale.z = 0.95;
+  hood.castShadow = hood.receiveShadow = true;
+  root.add(hood);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(44, 40, 10, 0, Math.PI, 0, Math.PI / 2), shellMat);
+  cap.position.set(cx, wallH, z0 + faceDepth + 1);
+  cap.scale.set(1, 0.42, 0.95);
+  cap.castShadow = true;
+  root.add(cap);
+  const capRing = new THREE.Mesh(new THREE.TorusGeometry(44.4, 0.9, 6, 40, Math.PI), carved);
+  capRing.rotation.set(Math.PI / 2, 0, 0);
+  capRing.position.set(cx, wallH, z0 + faceDepth + 1);
+  capRing.scale.y = 0.95;
+  root.add(capRing);
 
-  // --- Crown: carved clouds, sunburst and sign ------------------------------
+  // --- Crown -----------------------------------------------------------------
   const apex = OUT.spring + Math.sqrt(OUT.radius ** 2 - (OUT.radius - OUT.halfW) ** 2);
-  const clouds: [number, number, number][] = [
-    [-30, 50, 7], [-22, 60, 8], [-12, 68, 8.5], [0, apex - 2, 9], [12, 68, 8.5], [22, 60, 8], [30, 50, 7], [-6, apex + 4, 6], [7, apex + 3, 6.5],
-  ];
-  for (const [dx, y, r] of clouds) {
-    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), carved);
-    c.position.set(cx + dx, y, z0 + 3);
-    c.scale.z = 0.6;
-    c.castShadow = true;
-    root.add(c);
+  // An entablature across the head of the arch on the west half, carried on
+  // a row of brackets, its frieze pierced with a row of round rosettes; it
+  // turns and runs back along the top of the great shell.
+  const ent = new THREE.Group();
+  face.add(ent);
+  const rosette = rosetteGeometry(8);
+  const dentil = new THREE.BoxGeometry(0.9, 1.6, 1.2);
+  const runs: [number, number, number, number][] = [[-12, 41, 0, 0]]; // [x0, length, z, turn]
+  let rx = runs[0][0], rz = 0;
+  for (const [, len, , turn] of runs) {
+    const seg = new THREE.Group();
+    seg.position.set(rx, apex - 10, rz);
+    seg.rotation.y = turn;
+    ent.add(seg);
+    seg.add(box(len, 7.5, 4, white, len / 2, 0, -2));
+    seg.add(box(len + 0.6, 1.4, 5.6, carved, len / 2, 7.5, -1.4));
+    seg.add(box(len + 0.4, 0.8, 4.8, carved, len / 2, 6.5, -1.6));
+    const g = new Gather();
+    for (let u = 1.6; u < len - 0.8; u += 3.1) g.add(rosette, [u, 4.2, 0.05], [0, 0, 0], 1.15);
+    for (let u = 0.6; u < len; u += 1.7) g.add(dentil, [u, -0.6, -0.2]);
+    seg.add(g.mesh(carved));
+    for (let u = 1.6; u < len - 0.8; u += 3.1) {
+      const lp = new THREE.Vector3(u, 4.2, 1.2).applyEuler(new THREE.Euler(0, turn, 0)).add(new THREE.Vector3(rx, apex - 10, rz));
+      const w = toWorld(lp.x, lp.y, lp.z);
+      bulbs.add(w.x, w.y, w.z);
+    }
+    rx += Math.cos(turn) * len;
+    rz -= Math.sin(turn) * len;
   }
-  const rayMat = mat('#d9d2c2', { metalness: 0.3, roughness: 0.5 });
-  const rays = 9;
+
+  // Billowing carved clouds heaped over the crown, deepest on the east side
+  // where they climb to the sign and sunburst.
+  const r = rng(7);
+  const puffs: [number, number, number, number][] = [];
+  const spots: [number, number, number][] = [
+    [-34, apex - 22, 5], [-28, apex - 13, 6.5], [-21, apex - 6, 7.5], [-13, apex - 1, 8], [-5, apex + 1, 8], [4, apex - 1, 7],
+    [12, apex - 3, 6], [20, apex - 2, 5.5], [28, apex - 3, 5], [36, apex - 4, 4.5], [-18, apex + 7, 6.5], [-7, apex + 8, 6],
+    [6, apex + 5, 5.5], [16, apex + 4, 4.5], [-26, apex - 1, 5.5], [-38, apex - 30, 4],
+  ];
+  for (const [x, y, rad] of spots) {
+    puffs.push([x, y, 0.5 + r() * 1.5, rad]);
+    for (let k = 0; k < 3; k++) puffs.push([x + (r() - 0.5) * rad * 1.4, y + (r() - 0.3) * rad, 1.5 + r() * 2.5, rad * (0.35 + r() * 0.3)]);
+  }
+  const clouds = new THREE.Mesh(cloudMass(puffs, 3, 0.32, 3), carved);
+  clouds.castShadow = clouds.receiveShadow = true;
+  clouds.scale.z = 0.75;
+  face.add(clouds);
+
+  // Ribbed globes: one on the east shoulder of the arch, one on the crest
+  const globeGeo = ribbedGlobe(3.6, 14);
+  for (const [gx, gy, gz] of [[-37, apex - 19, 3], [24, apex + 8, -2]]) {
+    const gm = new THREE.Mesh(globeGeo, carved);
+    gm.position.set(gx, gy, gz);
+    gm.castShadow = true;
+    face.add(gm);
+  }
+
+  // The sunburst: a fan of iron lattice rays studded with bulbs, rising from
+  // the clouds behind a tilted bulb-lettered CREATION sign.
+  const iron = mat('#4b4640', { roughness: 0.7, metalness: 0.3 });
+  const hub = new THREE.Vector2(-12, apex + 4);
+  const rays = 7;
   for (let i = 0; i < rays; i++) {
-    const a = Math.PI * (0.22 + (0.56 * i) / (rays - 1));
-    const len = 40 - Math.abs(i - (rays - 1) / 2) * 3;
-    const ray = new THREE.Mesh(new THREE.BoxGeometry(3.2, len, 0.8), rayMat);
+    const a = THREE.MathUtils.degToRad(152 - (i * 82) / (rays - 1));
+    const len = 26 + (i % 2) * 5 - Math.abs(i - 3) * 1.5;
     const ox = Math.cos(a), oy = Math.sin(a);
-    ray.position.set(cx + ox * (12 + len / 2), apex + oy * (12 + len / 2) - 4, z0 + 6);
+    const c0 = 8;
+    const ray = new THREE.Group();
+    ray.position.set(hub.x + ox * (c0 + len / 2), hub.y + oy * (c0 + len / 2), -3);
     ray.rotation.z = a - Math.PI / 2;
-    root.add(ray);
-    for (let t = 12; t <= 12 + len; t += 1.8) {
-      bulbs.add(cx + ox * t - oy * 1.9, apex + oy * t - 4 + ox * 1.9, z0 + 5.4);
-      bulbs.add(cx + ox * t + oy * 1.9, apex + oy * t - 4 - ox * 1.9, z0 + 5.4);
+    ray.add(box(2.8, len, 0.5, iron, 0, -len / 2, 0));
+    for (const sx of [-1.25, 1.25]) ray.add(box(0.3, len, 0.9, iron, sx, -len / 2, 0));
+    face.add(ray);
+    for (let t = c0 + 1; t <= c0 + len; t += 1.25) {
+      for (const sd of [-1, 1]) {
+        const w = toWorld(hub.x + ox * t - oy * sd * 1.6, hub.y + oy * t + ox * sd * 1.6, -2.2);
+        bulbs.add(w.x, w.y, w.z);
+      }
     }
   }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(52, 9), new THREE.MeshStandardMaterial({ map: signTexture(), transparent: true, roughness: 0.6 }));
-  sign.position.set(cx, apex + 20, z0 + 5);
-  sign.rotation.y = Math.PI; // reads from Surf Avenue (looking south)
-  root.add(sign);
-  for (let t = -25; t <= 25; t += 1.6) {
-    bulbs.add(cx + t, apex + 15.2, z0 + 4.4);
-    bulbs.add(cx + t, apex + 24.8, z0 + 4.4);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(34, 7.5), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 }));
+  sign.position.set(-14, apex + 4, 5.5);
+  sign.rotation.set(-0.3, -0.12, 0.42);
+  face.add(sign);
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(34.8, 8.2, 0.6), iron);
+  backing.position.copy(sign.position);
+  backing.rotation.copy(sign.rotation);
+  backing.translateZ(-0.4);
+  face.add(backing);
+  {
+    const m = new THREE.Matrix4().compose(sign.position, new THREE.Quaternion().setFromEuler(sign.rotation), new THREE.Vector3(1, 1, 1));
+    for (let t = -16.5; t <= 16.5; t += 1.3) {
+      for (const sy of [-3.4, 3.4]) {
+        const v = new THREE.Vector3(t, sy, 0.25).applyMatrix4(m);
+        const w = toWorld(v.x, v.y, v.z);
+        bulbs.add(w.x, w.y, w.z);
+      }
+    }
   }
 
   // --- The winged figure ------------------------------------------------------
   // Viewed from Surf Avenue (looking south) the figure stands on the left, which is east (+x).
+  // She stands just in front of the east jamb of the opening, her wings laid
+  // against the arch face, as in the 1908 photograph.
   const angel = buildAngel(white);
-  angel.position.set(cx + 11, 0, z0 - 5);
-  angel.rotation.y = Math.PI + 0.25;
+  angel.position.set(cx + 11, 0, z0 - 4.5);
+  angel.rotation.y = Math.PI + 0.18;
+  angel.scale.setScalar(1.1);
   root.add(angel);
-  solid(cx + 11, z0 - 5, 14, 10, 0, 45);
+  solid(cx + 11, z0 - 4.5, 14, 10, 0, 45);
 
   // Low carved wings of wall tying the arch to the neighbouring buildings
   for (const s of [-1, 1]) {
@@ -154,21 +246,31 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   return apex;
 }
 
+/** The CREATION sign over the crown, as the 1908 photograph shows it: bulb-studded letters on a dark board. */
 function signTexture() {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 180;
+  c.width = 1024; c.height = 226;
   const g = c.getContext('2d')!;
-  g.fillStyle = 'rgba(40,34,26,0.92)';
-  g.fillRect(0, 0, 1024, 180);
-  g.strokeStyle = '#c9a23a';
-  g.lineWidth = 10;
-  g.strokeRect(8, 8, 1008, 164);
-  g.fillStyle = '#f6ecd2';
-  g.font = 'bold 120px Georgia, serif';
+  g.fillStyle = '#2b2722';
+  g.fillRect(0, 0, 1024, 226);
+  g.strokeStyle = '#8a7a5a';
+  g.lineWidth = 8;
+  g.strokeRect(6, 6, 1012, 214);
+  g.fillStyle = '#e9e1cc';
+  g.font = 'bold 170px Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('DREAMLAND', 512, 96, 960);
+  g.fillText('CREATION', 512, 122, 970);
+  // bulb sockets studding the letters
+  const img = g.getImageData(0, 0, 1024, 226);
+  g.fillStyle = '#fffaf0';
+  for (let y = 20; y < 210; y += 13) {
+    for (let x = 20; x < 1004; x += 13) {
+      if (img.data[(y * 1024 + x) * 4] > 180) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
+    }
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { noise3 } from './carving';
 
 // The colossal winged woman over the Surf Avenue entrance (1905–1911), read
 // from the 1908 photograph. She stands about 38 ft tall on a cloud plinth,
@@ -53,6 +54,16 @@ function ell(px: number, py: number, pz: number, c: V3, r: V3, tilt = 0, roll = 
   return k1 === 0 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1;
 }
 
+/**
+ * Fold profile along a phase: about -0.35 on the broad rounded ridges and
+ * +1 in the narrow creases between them (positive pushes the surface in).
+ */
+function crease(ph: number) {
+  const u = Math.abs(Math.sin(ph));
+  const v = 1 - u;
+  return v * v * v * 1.35 - 0.35 * u;
+}
+
 const sph = (px: number, py: number, pz: number, c: V3, r: number) =>
   Math.hypot(px - c[0], py - c[1], pz - c[2]) - r;
 
@@ -89,6 +100,8 @@ function body(x: number, y: number, z: number) {
     [[-3.2, 35.6, 0.6], 2.0], [[-0.8, 35.4, -0.4], 1.9], [[2.2, 34.2, -0.8], 1.7],
     [[4.7, 32.4, -1.0], 1.6], [[5.9, 28.5, -1.3], 1.4], [[6.2, 24.5, -1.5], 1.2], [[5.8, 21.0, -1.6], 0.8],
   ];
+  // the heavy mass of hair or veil heaped on the bowed head, spilling over the forearms
+  d = smin(d, ell(x, y, z, [-2.2, 36.2, 1.2], [3.4, 1.9, 2.6], 0.3, 0.35) + 0.15 * crease(2.2 * x + 1.4 * z), 0.9);
   for (let i = 0; i < hair.length - 1; i++) {
     const [a, ra] = hair[i], [b, rb] = hair[i + 1];
     d = smin(d, cone(x, y, z, a, b, ra, rb), 0.7);
@@ -127,13 +140,33 @@ function drapery(x: number, y: number, z: number) {
   // The knot at her right hip and the fall of cloth below it
   d = smin(d, ell(x, y, z, [-1.6, 18.6, 1.9], [1.8, 1.1, 1.1]), 0.6);
   d = smin(d, cone(x, y, z, [-1.6, 18.0, 2.2], [-2.6, 6.0, 3.2], 0.9, 1.6), 1.2);
-  // Folds: deep flutes, mostly vertical, swinging in from the knot
+  // The bunched roll of cloth gathered across the front from that knot,
+  // crumpled into short, sharp pleats
+  let roll = cone(x, y, z, [-3.4, 18.6, 1.0], [1.4, 16.4, 2.5], 1.25, 0.8);
+  roll += 0.28 * crease(2.6 * x - 1.9 * y + 0.8 * z) + 0.12 * crease(5.1 * y + 3.3 * z);
+  d = smin(d, roll, 0.7);
+  // A loose end falling from the knot down the outside of her right thigh
+  d = smin(d, ell(x, y, z, [-3.9, 14.5, 1.5], [1.0, 3.6, 0.9], 0.15, 0.25) + 0.2 * crease(3.4 * x + 0.5 * y), 0.8);
+  // Folds: deep flutes, mostly vertical, swinging in from the knot. Each
+  // flute is a broad rounded ridge between narrow, sharp creases, the way
+  // heavy wet-look cloth was modelled in staff; the spacing wanders so the
+  // folds don't read as a fluted column.
   const th = Math.atan2(z, x + 1.5);
-  const amp = 0.35 + 0.6 * t;
-  d += amp * Math.sin(8 * th + 0.08 * y + 0.6 * Math.sin(0.25 * y + th * 2)) * 0.6;
-  d += 0.12 * Math.sin(15 * th - 0.4 * y) * t;
+  const amp = (0.4 + 0.8 * t) * (0.7 + 0.45 * noise3(th * 1.3, y * 0.12, 3.1));
+  // Round the sides and back the folds hang straight down; across the front
+  // they fan out from the knot at her right hip.
+  const phBack = 4.5 * th + 0.9 * noise3(th * 1.1, y * 0.09, 0.4);
+  const fan = Math.atan2(x + 1.6, 21.5 - y);
+  const phFront = 9 * fan + 0.7 * noise3(fan * 3, y * 0.08, 5.2);
+  const wf = Math.min(1, Math.max(0, z / 2));
+  d += amp * (crease(phBack) * (1 - wf) + crease(phFront) * wf);
+  // finer secondary folds
+  d += 0.14 * t * crease(10 * th - 0.35 * y + 2 * noise3(th, y * 0.2, 7.7));
+  // Diagonal folds dragged across the front from the knot at her right hip
   const sw = y - (13 + 0.7 * x);
-  d += 0.25 * Math.sin(sw * 1.3) * Math.exp(-((sw * sw) / 30)) * (z > 0 ? 1 : 0.3);
+  d += 0.32 * crease(sw * 1.25) * Math.exp(-((sw * sw) / 34)) * (z > 0 ? 1 : 0.3);
+  // Shallow ripples where the cloth breaks over the feet and pools
+  if (y < 4) d += 0.22 * crease(1.6 * x + 0.9 * z + 0.6 * Math.sin(1.3 * z)) * (1 - y / 4);
   // Upper edge, softened so the cloth meets the skin without a slit
   const edge = edgeY(x, z) - y;
   d = smax(d, -edge, 1.4);
@@ -159,24 +192,45 @@ function figureSDF(x: number, y: number, z: number) {
   return Math.max(d, -y - 0.01 + 0.0); // flat underside at y = 0
 }
 
-/** Meshes the figure: fills a marching-cubes field with -SDF and copies the surface out. */
+/**
+ * Meshes the figure: fills a marching-cubes field with -SDF and copies the
+ * surface out. To keep the load fast at a fine voxel size, the field is filled
+ * in 4-voxel blocks: one sample at a block's centre, and only blocks that the
+ * surface could pass through are sampled voxel by voxel.
+ */
 function figureGeometry(res: number) {
   const H = 41, cy = 19.5, half = H / 2; // the cube spans y -1 .. 40, x and z ±20.5
-  const mc = new MarchingCubes(res, new THREE.MeshBasicMaterial(), false, false, 160000);
+  const mc = new MarchingCubes(res, new THREE.MeshBasicMaterial(), false, false, 600000);
   mc.isolation = 0;
   const f = mc.field as Float32Array;
   f.fill(-1);
   const n = res, hs = n / 2;
-  for (let k = 1; k < n - 1; k++) {
-    const z = ((k - hs) / hs) * half;
-    if (z < -7 || z > 7.5) continue;
-    for (let j = 1; j < n - 1; j++) {
-      const y = ((j - hs) / hs) * half + cy;
-      if (y < -0.6 || y > 39.5) continue;
-      for (let i = 1; i < n - 1; i++) {
-        const x = ((i - hs) / hs) * half;
-        if (x < -11.5 || x > 9.5) continue;
-        f[i + j * n + k * n * n] = -figureSDF(x, y, z);
+  const h = half / hs; // voxel size in feet
+  const co = (i: number) => ((i - hs) / hs) * half;
+  const B = 4;
+  // Folds and the inexact ellipsoid distance make the field only roughly
+  // Lipschitz, so skip a block only when it is clearly clear of the surface.
+  const skip = Math.sqrt(3) * (B / 2) * h + 1.2;
+  for (let k0 = 1; k0 < n - 1; k0 += B) {
+    for (let j0 = 1; j0 < n - 1; j0 += B) {
+      for (let i0 = 1; i0 < n - 1; i0 += B) {
+        const i1 = Math.min(i0 + B, n - 1), j1 = Math.min(j0 + B, n - 1), k1 = Math.min(k0 + B, n - 1);
+        const xc = co((i0 + i1 - 1) / 2), yc = co((j0 + j1 - 1) / 2) + cy, zc = co((k0 + k1 - 1) / 2);
+        if (xc < -12.5 || xc > 10.5 || yc < -1.5 || yc > 40.5 || zc < -8 || zc > 8.5) continue;
+        const dc = figureSDF(xc, yc, zc);
+        if (dc > skip) continue; // outside: the field already holds -1
+        for (let k = k0; k < k1; k++) {
+          const z = co(k);
+          for (let j = j0; j < j1; j++) {
+            const y = co(j) + cy;
+            for (let i = i0; i < i1; i++) {
+              const idx = i + j * n + k * n * n;
+              if (dc < -skip) { f[idx] = 1; continue; }
+              if (y < -0.6 || y > 39.5) continue;
+              f[idx] = -figureSDF(co(i), y, z);
+            }
+          }
+        }
       }
     }
   }
@@ -332,17 +386,24 @@ function wingGeometry(s: number) {
   return geometry();
 }
 
-export function buildAngel(m: THREE.Material, res = 112) {
+export function buildAngel(m: THREE.Material, res = 176) {
   const g = new THREE.Group();
   const t0 = performance.now();
   const fig = new THREE.Mesh(figureGeometry(res), m);
   console.info(`[dreamland] angel sculpted in ${Math.round(performance.now() - t0)} ms`);
   fig.castShadow = fig.receiveShadow = true;
   g.add(fig);
+  // The photograph shows wings about as wide as she is tall: scale the
+  // feathered wings out from the shoulder blades.
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(wingGeometry(s), m);
     w.castShadow = w.receiveShadow = true;
-    g.add(w);
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 1.6, 31.5, -2.8);
+    w.position.set(-s * 1.6, -31.5, 2.8);
+    pivot.scale.set(1.4, 1.3, 1.2);
+    pivot.add(w);
+    g.add(pivot);
   }
   return g;
 }
