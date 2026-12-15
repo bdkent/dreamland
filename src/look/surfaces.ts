@@ -187,7 +187,8 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
       if (m.color.getHexString() === 'f3f0e6' && m.roughness <= 0.25) globes.push(m);
       // Painted staff: slightly warm, matte with a faint sheen.
       if (hsl.l > 0.7 && hsl.s < 0.4) m.roughness = Math.min(m.roughness, 0.78);
-      patch(m, null, null, hsl.l > 0.55 ? 0.9 : 0.55);
+      // Painted scenery and signs keep most of their own texture.
+      patch(m, null, null, m.map ? 0.25 : hsl.l > 0.55 ? 0.9 : 0.55);
     }
   });
   return { globes };
@@ -225,12 +226,12 @@ export function buildGlowMap(positions: ArrayLike<number>, size = 512) {
     const x = (positions[i * 3] - box.x) * sx;
     const y = positions[i * 3 + 1];
     const z = (positions[i * 3 + 2] - box.y) * sz;
-    g.globalAlpha = Math.min(1, 0.045 * stride);
+    g.globalAlpha = Math.min(1, 0.07 * stride);
     g.drawImage(wallSprite, x - rw, z - rw, rw * 2, rw * 2);
     if (y < 45) {
       // Low bulbs throw a wider, softer pool onto the pavement.
       const rg = (12 + y * 0.6) * sx;
-      g.globalAlpha = Math.min(1, (0.07 / (1 + y / 12)) * stride);
+      g.globalAlpha = Math.min(1, (0.12 / (1 + y / 12)) * stride);
       g.drawImage(groundSprite, x - rg, z - rg, rg * 2, rg * 2);
     }
   }

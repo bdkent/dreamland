@@ -112,7 +112,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
         g.emissive.set(t === 'day' ? '#000000' : '#ffd29a');
         g.emissiveIntensity = t === 'night' ? 3 : t === 'dusk' ? 1.6 : 0;
       }
-      lookUniforms.uGlow.value = t === 'night' ? 0.75 : t === 'dusk' ? 0.45 : 0;
+      lookUniforms.uGlow.value = t === 'night' ? 0.9 : t === 'dusk' ? 0.5 : 0;
       for (const l of pointLights) l.intensity = t === 'night' ? 18 : 10;
       lookUniforms.uGlowColor.value.copy(BULB);
       if (bulbPoints) (bulbPoints.material as THREE.PointsMaterial).color.copy(BULB).multiplyScalar(t === 'dusk' ? 2.5 : 3);
