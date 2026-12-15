@@ -39,7 +39,9 @@ const PRESETS: Record<TimeOfDay, Preset> = {
   day: {
     sunElev: 40, sunAz: 240, sunColor: '#fff3e2', sunIntensity: 6.0,
     turbidity: 3.2, rayleigh: 1.1, mie: 0.004,
-    hemiSky: '#cfe0f2', hemiGround: '#b9a888', hemi: 0.1, env: 0.18,
+    // Shade on white staff is lit mostly by bounce from sunlit sand, paving and the
+    // facing walls, so it reads warm grey in the photographs, not sky blue.
+    hemiSky: '#eceae6', hemiGround: '#dccaa6', hemi: 0.8, env: 0.12,
     fog: '#cdd8e1', fogDensity: 0.00021, exposure: 0.8,
     horizon: '#cfdce6', zenith: '#4f86c4', waterAmbient: 1, clouds: '#ffffff', cloudOpacity: 0.95,
   },
