@@ -5,7 +5,8 @@ import {
   buildBathing, buildFlames, buildJapanese, buildPikesPeak, buildPompeii, buildShows, buildSkating,
 } from './eastside';
 import { buildSwitzerland } from './switzerland';
-import { buildElectricity, buildEndOfWorld, buildLilliputia, buildOffice, buildScenic } from './westside';
+import { buildElectricity, buildLilliputia, buildOffice, buildScenic } from './westside';
+import { buildEndOfWorld } from './endworld';
 import { buildBostock, buildBoysInBlue, buildIncubators } from './northrow';
 import { buildBallroom, buildRestaurant } from './pier';
 import { buildHellGate } from './hellgate';
