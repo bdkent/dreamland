@@ -66,12 +66,19 @@ void main() {
   vec3 v = normalize( cameraPosition - vW );
   float cosT = clamp( dot( n, v ), 0.0, 1.0 );
   float F = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
-  vec2 uv = vUv.xy / vUv.w + n.xz * uDistort;
+  // Ripples tilt the reflected ray mostly toward and away from the viewer, so
+  // reflections smear into vertical streaks, as in any photo of a pond.
+  vec3 nv = ( viewMatrix * vec4( n, 0.0 ) ).xyz;
+  float graze = 1.0 - cosT;
+  vec2 uv = vUv.xy / vUv.w + vec2( nv.x * 0.35, nv.z * ( 1.0 + 2.0 * graze ) ) * uDistort;
   vec3 refl = texture2D( tDiffuse, uv ).rgb;
-  vec3 spec = uSunColor * pow( max( dot( reflect( -uSunDir, n ), v ), 0.0 ), 400.0 ) * 6.0;
-  vec3 body = uWaterColor * uAmbient;
-  // Still water reads as a mirror even looking fairly steeply down.
-  vec3 col = mix( body, refl, clamp( F * 1.6 + 0.22, 0.0, 0.96 ) ) + spec;
+  // Two sun lobes: a tight glint and a broad sheen from the small ripples.
+  float rs = max( dot( reflect( -uSunDir, n ), v ), 0.0 );
+  vec3 spec = uSunColor * ( pow( rs, 600.0 ) * 9.0 + pow( rs, 40.0 ) * 0.08 );
+  // Murky green-brown water: darker where you look straight down into it.
+  vec3 body = uWaterColor * uAmbient * ( 0.55 + 0.45 * graze );
+  // Still water is a good mirror at a low angle and a poor one looking down.
+  vec3 col = mix( body, refl, clamp( F * 1.25 + 0.1, 0.0, 0.95 ) ) + spec;
   gl_FragColor = vec4( col, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -167,9 +174,10 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
   });
   const lm = lagoon.material as THREE.ShaderMaterial;
   lm.fog = true;
-  lm.uniforms.uWaterColor.value.set('#2f5b50');
-  lm.uniforms.uNormalScale.value = 16;
-  lm.uniforms.uChop.value = 0.22;
+  lm.uniforms.uWaterColor.value.set('#3a5a45');
+  lm.uniforms.uNormalScale.value = 26;
+  lm.uniforms.uChop.value = 0.14;
+  lm.uniforms.uDistort.value = 0.022;
   lagoon.position.copy(lagoonMesh.position);
   lagoon.rotation.copy(lagoonMesh.rotation);
   lagoon.userData.noPick = false;

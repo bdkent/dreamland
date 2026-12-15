@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { nightTinted } from '../kit';
 import { PARK } from '../siteplan';
 import type { World } from '../world';
@@ -11,6 +12,7 @@ import { batchStatic } from './batch';
 import { buildCrowd } from './crowd';
 import { buildFlags } from './flags';
 import { detectQuality, type Quality } from './quality';
+import { createGradePass, GRADES } from './post';
 import { buildGlowMap, lookUniforms, upgradeSurfaces } from './surfaces';
 import { buildWater } from './water';
 
@@ -37,7 +39,9 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   renderer.setPixelRatio(q.pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Khronos PBR Neutral keeps sunlit white staff white and the sky's hue true,
+  // where ACES greys and yellows the highlights.
+  renderer.toneMapping = THREE.NeutralToneMapping;
 
   // --- Surfaces and night light ----------------------------------------------------
   const { globes } = upgradeSurfaces(world.root, q);
@@ -91,12 +95,31 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: canMsaaFloat ? q.msaa : 0 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
+  // Ambient occlusion: contact shadows under cornices, in arcades, where people
+  // stand on the pavement. Desktop tier only; it renders the scene's normals once more.
+  let ao: GTAOPass | null = null;
+  if (q.ao) {
+    ao = new GTAOPass(scene, camera, 1, 1);
+    ao.updateGtaoMaterial({ radius: 7, distanceExponent: 1.6, thickness: 6, scale: 1.15, samples: 16, distanceFallOff: 1 });
+    ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+    const aoSetSize = ao.setSize.bind(ao);
+    // Keep the AO buffers near two megapixels on high-DPI screens.
+    ao.setSize = (w: number, h: number) => {
+      const k = Math.min(1, Math.sqrt(2.2e6 / Math.max(1, w * h)));
+      aoSetSize(Math.round(w * k), Math.round(h * k));
+    };
+    composer.addPass(ao);
+  }
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.5, 1.0);
   const bloomSetSize = bloom.setSize.bind(bloom);
   bloom.setSize = (w: number, h: number) => bloomSetSize(Math.round(w * q.bloomScale), Math.round(h * q.bloomScale));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  const grade = createGradePass();
+  composer.addPass(grade.pass);
 
+  // Test hook for the render scripts (see ?static in main.ts).
+  if (new URLSearchParams(location.search).has('static')) (window as unknown as Record<string, unknown>).__look = { renderer, THREE, lookUniforms };
   const look: Look = {
     quality: q,
     time: 'day',
@@ -106,22 +129,26 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       atm.set(t);
       const p = atm.preset;
       // World tints every surface warm at night; the bulb light map now does most of that.
-      for (const m of nightTinted) if (m.emissiveIntensity > 0) m.emissiveIntensity = t === 'night' ? 0.12 : 0;
+      for (const m of nightTinted) if (m.emissiveIntensity > 0) m.emissiveIntensity = t === 'night' ? 0.035 : 0;
       for (const g of globes) {
         g.emissive.set(t === 'day' ? '#000000' : '#ffd29a');
         g.emissiveIntensity = t === 'night' ? 3 : t === 'dusk' ? 1.6 : 0;
       }
-      lookUniforms.uGlow.value = t === 'night' ? 0.9 : t === 'dusk' ? 0.5 : 0;
+      lookUniforms.uGlow.value = t === 'night' ? 0.16 : t === 'dusk' ? 0.12 : 0;
       for (const l of pointLights) l.intensity = t === 'night' ? 18 : 10;
-      lookUniforms.uGlowColor.value.copy(BULB);
+      // Light reflected off white staff reads less orange than the filaments themselves,
+      // much as a tungsten-balanced photograph of the time would have rendered it.
+      lookUniforms.uGlowColor.value.set(1.0, 0.8, 0.58);
       if (bulbPoints) (bulbPoints.material as THREE.PointsMaterial).color.copy(BULB).multiplyScalar(t === 'dusk' ? 2.5 : 3);
+      grade.set(GRADES[t], q.tier === 'low' ? 0.6 : 1);
+      if (ao) ao.blendIntensity = t === 'day' ? 1 : t === 'dusk' ? 0.85 : 0.6;
       bloom.enabled = t !== 'day';
       bloom.strength = t === 'night' ? 0.55 : 0.4;
       bloom.radius = t === 'night' ? 0.3 : 0.25;
       bloom.threshold = t === 'night' ? 1.1 : 1.3;
       water.setLight({
         sunDir: atm.sunDir,
-        sunColor: new THREE.Color(p.sunColor).multiplyScalar(p.sunIntensity / 3),
+        sunColor: new THREE.Color(p.sunColor).multiplyScalar(p.sunIntensity / 6),
         horizon: new THREE.Color(p.horizon),
         zenith: new THREE.Color(p.zenith),
         ambient: p.waterAmbient,
@@ -132,6 +159,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       water.update(dt);
       crowd.update(dt, viewer);
       flags.update(dt);
+      grade.update(dt);
     },
     render() {
       composer.render();
@@ -141,6 +169,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
       water.setSize(w, h);
+      grade.setSize(w, h);
     },
   };
   look.setSize(innerWidth, innerHeight);

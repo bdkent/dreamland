@@ -113,7 +113,10 @@ if ( uGlow > 0.0 ) {
   vec3 n = normalize( vLookN );
   // Ground and decks take the pooled light of nearby low bulbs; walls take all of it.
   float up = smoothstep( 0.6, 0.9, n.y );
-  float lit = mix( gm.r, gm.g, up );
+  // Steeper than linear: walls right behind a bulb line glow, the bays between them fall into shade.
+  float wall = gm.r * gm.r * ( 1.6 - 0.6 * gm.r );
+  // Pavement under lamp posts and arcades collects much more of the light than a wall does.
+  float lit = mix( wall, gm.g * 3.0, up );
   totalEmissiveRadiance += uGlowColor * uGlow * lit * diffuseColor.rgb;
 }
 `;
@@ -226,7 +229,7 @@ export function buildGlowMap(positions: ArrayLike<number>, size = 512) {
     const x = (positions[i * 3] - box.x) * sx;
     const y = positions[i * 3 + 1];
     const z = (positions[i * 3 + 2] - box.y) * sz;
-    g.globalAlpha = Math.min(1, 0.07 * stride);
+    g.globalAlpha = Math.min(1, 0.05 * stride);
     g.drawImage(wallSprite, x - rw, z - rw, rw * 2, rw * 2);
     if (y < 45) {
       // Low bulbs throw a wider, softer pool onto the pavement.

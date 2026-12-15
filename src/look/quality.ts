@@ -20,6 +20,8 @@ export interface Quality {
   msaa: number;
   bloomScale: number;
   peopleCastShadows: boolean;
+  /** Screen-space ambient occlusion. */
+  ao: boolean;
 }
 
 export function detectQuality(): Quality {
@@ -33,12 +35,12 @@ export function detectQuality(): Quality {
     return {
       tier, pixelRatio: Math.min(devicePixelRatio, 1.5), shadowMapSize: 1024, shadowRadius: 220,
       reflectionScale: 0.35, reflectionEvery: 2, textureSize: 512, anisotropy: 4, crowd: 450, msaa: 2,
-      bloomScale: 0.5, peopleCastShadows: false,
+      bloomScale: 0.5, peopleCastShadows: false, ao: false,
     };
   }
   return {
     tier, pixelRatio: Math.min(devicePixelRatio, 2), shadowMapSize: 2048, shadowRadius: 340,
     reflectionScale: 0.6, reflectionEvery: 1, textureSize: 1024, anisotropy: 8, crowd: 1400, msaa: 4,
-    bloomScale: 1, peopleCastShadows: true,
+    bloomScale: 1, peopleCastShadows: true, ao: params.get('ao') !== 'off',
   };
 }

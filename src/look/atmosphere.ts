@@ -36,25 +36,27 @@ interface Preset {
 
 const PRESETS: Record<TimeOfDay, Preset> = {
   day: {
-    sunElev: 40, sunAz: 240, sunColor: '#fff0d8', sunIntensity: 3.0,
+    sunElev: 40, sunAz: 240, sunColor: '#fff3e2', sunIntensity: 6.0,
     turbidity: 3.2, rayleigh: 1.1, mie: 0.004,
-    hemiSky: '#cfe0f2', hemiGround: '#b9a888', hemi: 0.35, env: 0.1,
-    fog: '#cdd8e1', fogDensity: 0.00021, exposure: 0.6,
+    hemiSky: '#cfe0f2', hemiGround: '#b9a888', hemi: 0.1, env: 0.18,
+    fog: '#cdd8e1', fogDensity: 0.00021, exposure: 0.8,
     horizon: '#cfdce6', zenith: '#4f86c4', waterAmbient: 1, clouds: '#ffffff', cloudOpacity: 0.7,
   },
   dusk: {
-    sunElev: 1.2, sunAz: 298, sunColor: '#ff9a52', sunIntensity: 1.6,
+    sunElev: 1.2, sunAz: 298, sunColor: '#ff9a52', sunIntensity: 3.2,
     turbidity: 7, rayleigh: 2.6, mie: 0.006,
-    hemiSky: '#8f8fb8', hemiGround: '#6e5440', hemi: 0.32, env: 0.6,
-    fog: '#8e7674', fogDensity: 0.00026, exposure: 0.9,
+    hemiSky: '#8f8fb8', hemiGround: '#6e5440', hemi: 0.25, env: 0.45,
+    fog: '#8e7674', fogDensity: 0.00026, exposure: 1.1,
     horizon: '#e9a679', zenith: '#3c4f80', waterAmbient: 0.55, clouds: '#e0907a', cloudOpacity: 0.15,
   },
   night: {
-    sunElev: 30, sunAz: 160, sunColor: '#9fb2ff', sunIntensity: 0,
+    // A waxing moon in the south-east: a faint, cool key light that gives the
+    // white buildings their shape between the pools of warm bulb light.
+    sunElev: 34, sunAz: 150, sunColor: '#8ea4d6', sunIntensity: 0.8,
     turbidity: 2, rayleigh: 0.5, mie: 0.003,
-    hemiSky: '#4a5888', hemiGround: '#2a2218', hemi: 0.16, env: 0.12,
-    fog: '#0c0d16', fogDensity: 0.00032, exposure: 0.9,
-    horizon: '#1d1c28', zenith: '#05070f', waterAmbient: 0.06, clouds: '#000000', cloudOpacity: 0,
+    hemiSky: '#3c4c80', hemiGround: '#2a2218', hemi: 0.12, env: 0.1,
+    fog: '#0c0d16', fogDensity: 0.00032, exposure: 1.2,
+    horizon: '#1c2036', zenith: '#050a1a', waterAmbient: 0.06, clouds: '#000000', cloudOpacity: 0,
   },
 };
 
@@ -70,9 +72,9 @@ function nightDome() {
     depthWrite: false,
     fog: false,
     uniforms: {
-      uZenith: { value: new THREE.Color('#03050c') },
-      uHorizon: { value: new THREE.Color('#151624') },
-      uGlow: { value: new THREE.Color('#3a2a1c') },
+      uZenith: { value: new THREE.Color('#040917') },
+      uHorizon: { value: new THREE.Color('#161c30') },
+      uGlow: { value: new THREE.Color('#2e2420') },
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -104,11 +106,12 @@ function starField() {
   const cols: number[] = [];
   let s = 12345;
   const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 2800; i++) {
+  for (let i = 0; i < 1400; i++) {
     const u = r() * Math.PI * 2, v = Math.asin(0.05 + r() * 0.95);
     const R = 5500;
     pts.push(Math.cos(u) * Math.cos(v) * R, Math.sin(v) * R, Math.sin(u) * Math.cos(v) * R);
-    const b = 0.3 + Math.pow(r(), 3) * 1.2;
+    // The park's glow and the summer haze wash out all but the brighter stars.
+    const b = 0.12 + Math.pow(r(), 4) * 0.9;
     cols.push(b, b, b * 1.1);
   }
   const g = new THREE.BufferGeometry();
@@ -292,14 +295,14 @@ export function createAtmosphere(
       hemi.groundColor.set(p.hemiGround);
       hemi.intensity = p.hemi;
       scene.fog = new THREE.FogExp2(p.fog, p.fogDensity);
-      scene.background = new THREE.Color(time === 'night' ? '#03050c' : p.fog);
+      scene.background = new THREE.Color(time === 'night' ? '#040917' : p.fog);
       renderer.toneMappingExposure = p.exposure;
 
       // Image-based light from the current sky.
       envScene.clear();
       if (time === 'night') {
         const d = nightDome();
-        (d.material as THREE.ShaderMaterial).uniforms.uGlow.value.set('#5a3d22');
+        (d.material as THREE.ShaderMaterial).uniforms.uGlow.value.set('#3a3026');
         envScene.add(d);
       } else {
         const s2 = new Sky();
