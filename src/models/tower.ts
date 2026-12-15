@@ -15,7 +15,7 @@ import { roundArch } from './ornament';
 //  - Up the middle of each face, a recessed panel holding three tall windows
 //    filled with light diamond lattice, in tiers divided by little balconies:
 //    one tier, then two, then a round-headed tier, capped by three roundels.
-//  - Spread eagles on the plain wall either side of the panel, three pairs.
+//  - Dark bronze spread eagles on the plain wall either side of the panel, three pairs.
 //  - A deep frieze of carved garlands where the shaft ends, with round domed
 //    bartizans corbelled out at the corners.
 //  - Above, stepped stages: a balconied stage with a big window on each face
@@ -38,6 +38,7 @@ export function buildTower(ctx: BuildCtx) {
   const carved = mat('#ece5d4');
   const gold = mat(GOLD, { metalness: 0.7, roughness: 0.35 });
   const dark = mat('#2c2b2a', { roughness: 0.9 });
+  const bronze = mat('#4b3d2c', { metalness: 0.55, roughness: 0.45 });
   const lattice = latticeMaterial('#ddd6c6', 5, 5);
   const latticeArch = latticeMaterial('#ddd6c6', 5, 3);
 
@@ -377,7 +378,7 @@ export function buildTower(ctx: BuildCtx) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(2.0, 16, 12), gold);
   ball.position.y = at(0.975) + 1.8;
   group.add(ball);
-  const top = new THREE.Mesh(eagleGeo, gold);
+  const top = new THREE.Mesh(eagleGeo, bronze);
   top.scale.setScalar(9);
   top.position.set(0, at(0.975) + 3.8 + 4, 0);
   top.rotation.y = Math.PI / 2;
@@ -388,7 +389,8 @@ export function buildTower(ctx: BuildCtx) {
   faces(gT.geometry(), trim);
   faces(gC.geometry(), carved);
   faces(gD.geometry(), dark);
-  faces(gG.geometry(), gold);
+  // the eagles are dark bronze in every photograph (souvenir plate, LoC 3c07838)
+  faces(gG.geometry(), bronze);
   faces(gL.geometry(), lattice);
   faces(gLA.geometry(), latticeArch);
 
@@ -402,6 +404,104 @@ export function buildTower(ctx: BuildCtx) {
     fig.rotation.y = s * 0.3;
     root.add(fig);
     solid(px, pz, 7, 7, 0, 20);
+  }
+
+  // --- The Tower Walk: crowned columns along the lake front ------------------
+  // The souvenir plate "The Tower Walk" and the 1907 panorama from the Chutes
+  // show the lake side of the tower flanked by two pairs of tall free-standing
+  // columns, each carrying a crown, joined by a balustrade, with a figure on a
+  // globe at each end.
+  {
+    const cw = new Gather(), ct = new Gather();
+    const zc = z + hw + 10;
+    const colH = 24, rad = 1.35;
+    const shaft = new THREE.CylinderGeometry(rad * 0.88, rad, colH, 16);
+    const leaf = leafGeometry(1.0, 3, 0.35);
+    const crown = new THREE.LatheGeometry(
+      [[0.01, 0], [1.5, 0], [1.9, 0.8], [2.1, 1.8], [1.7, 2.8], [0.9, 3.4], [0.5, 3.9], [0.7, 4.3], [0.01, 4.6]]
+        .map(([r, yy]) => new THREE.Vector2(r, yy)), 16);
+    const column = (cx: number) => {
+      ct.add(cube, [cx, 2.6, zc], [0, 0, 0], [4.4, 5.2, 4.4]);
+      ct.add(cube, [cx, 5.5, zc], [0, 0, 0], [4.8, 0.6, 4.8]);
+      ct.add(new THREE.CylinderGeometry(rad + 0.4, rad + 0.5, 0.8, 16), [cx, 6.2, zc]);
+      cw.add(shaft, [cx, 6.6 + colH / 2, zc]);
+      const cy = 6.6 + colH;
+      // a bell capital wrapped in two rows of leaves, then the abacus
+      ct.add(new THREE.CylinderGeometry(rad * 1.25, rad * 0.88, 3, 16), [cx, cy + 1.5, zc]);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        for (const [row, sc] of [[0, 1.6], [1, 2.2]] as const) {
+          const aa = a + row * (Math.PI / 8);
+          ct.add(leaf, [cx + Math.sin(aa) * rad * 0.95, cy + row * 0.7, zc + Math.cos(aa) * rad * 0.95], [-0.35, aa, 0], sc);
+        }
+      }
+      ct.add(cube, [cx, cy + 3.3, zc], [0, 0, 0], [3.8, 0.6, 3.8]);
+      // the crown: a swelling cap ringed with upturned points, and a knop
+      cw.add(crown, [cx, cy + 3.6, zc]);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        cw.add(leaf, [cx + Math.sin(a) * 1.7, cy + 4.4, zc + Math.cos(a) * 1.7], [-0.25, a, 0], 1.7);
+      }
+      bulbs.add(x + cx, cy + 8.4, zc);
+      for (let i = 0; i < 6; i++) bulbs.add(x + cx + Math.sin(i) * 2.0, cy + 4.0, zc + Math.cos(i) * 2.0);
+      solid(x + cx, zc, 4.4, 4.4, 0, cy + 8);
+    };
+    for (const s of [-1, 1]) {
+      const pair = [s * 37, s * 47];
+      pair.forEach(column);
+      // a balustrade between the pair, and on out to the figure on a globe
+      balusters.run(root, trim, x + pair[0] + s * 2.2, zc, x + pair[1] - s * 2.2, zc, 0, 1.6);
+      const ex = s * 60;
+      balusters.run(root, trim, x + pair[1] + s * 2.2, zc, x + ex - s * 2.4, zc, 0, 1.6);
+      ct.add(cube, [ex, 3, zc], [0, 0, 0], [4.8, 6, 4.8]);
+      ct.add(cube, [ex, 6.3, zc], [0, 0, 0], [5.2, 0.6, 5.2]);
+      cw.add(new THREE.SphereGeometry(2.6, 18, 12), [ex, 9.1, zc]);
+      cw.add(statueGeometry(), [ex, 11.2, zc], [0, s * 0.4, 0], 0.9);
+      solid(x + ex, zc, 4.8, 4.8, 0, 18);
+    }
+    for (const [g, m] of [[cw, white], [ct, carved]] as const) {
+      const mesh = g.mesh(m);
+      mesh.position.set(x, 0, 0);
+      mesh.castShadow = mesh.receiveShadow = true;
+      root.add(mesh);
+    }
+  }
+
+  // --- Lines of pennants from the tower down to the walks ---------------------
+  // Both the 1907 panorama and the souvenir plate from the Chutes show strings
+  // of little flags running from the top of the shaft down to the buildings on
+  // either walk.
+  {
+    const cols = ['#b8322c', '#f1ece0', '#2e4a8a', '#d9a72e'].map((c) => mat(c, { roughness: 0.85, side: THREE.DoubleSide }));
+    const flagG = cols.map(() => new Gather());
+    const ropeG = new Gather();
+    const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1.1, 0, 0, 1.1, 0, 0, 0, -2.8, 0], 3));
+    tri.computeVertexNormals();
+    const y0 = at(0.6);
+    const lines: [THREE.Vector3, THREE.Vector3][] = [
+      [new THREE.Vector3(x - hw - 0.6, y0, z + hw + 0.6), new THREE.Vector3(-114.5, 45.5, 520)],
+      [new THREE.Vector3(x + hw + 0.6, y0, z + hw + 0.6), new THREE.Vector3(108.5, 40.5, 600)],
+    ];
+    let k = 0;
+    for (const [a, b] of lines) {
+      const len = a.distanceTo(b), sag = len * 0.05;
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40;
+        pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0)));
+      }
+      ropeG.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.12, 4), [0, 0, 0]);
+      const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
+      const n = Math.floor(len / 5);
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        const p = new THREE.Vector3().lerpVectors(a, b, t);
+        p.y -= sag * 4 * t * (1 - t);
+        flagG[k++ % cols.length].add(tri, [p.x, p.y, p.z], [0, yaw, 0]);
+      }
+    }
+    root.add(ropeG.mesh(mat('#3b3631', { roughness: 0.9 })));
+    flagG.forEach((g, i) => root.add(g.mesh(cols[i])));
   }
 
   // Walls round the deck so nobody walks off, and the core of stage B
