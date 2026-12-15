@@ -171,6 +171,8 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     // Platform and rail across the opening
     g.add(box(archW + 6, 1, 6, stone, dx, 0, dz + R + 2));
     g.add(box(archW - 2, 0.3, 0.3, iron, dx, 4, dz + R + 4.5));
+    // stanchions carrying the rail down to the platform
+    for (let u = -(archW - 2) / 2; u <= (archW - 2) / 2 + 0.01; u += (archW - 2) / 4) g.add(box(0.3, 3.2, 0.3, iron, dx + u, 1, dz + R + 4.5));
   }
   // Moulded band, parapet and battlements
   const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.2, R + 1.2, 1.6, N, 1, true), stone);

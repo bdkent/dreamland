@@ -171,12 +171,12 @@ export function buildCreation(ctx: BuildCtx, b: Block) {
 
   // --- The park side: CREATION lettered over the parapet ----------------------
   {
-    const zb = hallZ0 - 0.8;
+    const zb = hallZ0 - 0.15; // flat on the end wall
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(56, 8), signMat('CREATION', { w: 1024, h: 146, bg: '#efe8d6', fg: '#8a6a1f', font: 'bold 120px Georgia, serif', border: '#c9a23a' }));
     sg.position.set(0, H - 10, zb);
     sg.rotation.y = Math.PI;
     f.add(sg);
-    for (const p of bulbText('CREATION', 7, 1.2, 54)) f.bulb(-p.x, H - 10.5 + p.y, zb - 0.6);
+    for (const p of bulbText('CREATION', 7, 1.2, 54)) f.bulb(-p.x, H - 10.5 + p.y, zb - 0.3);
     bulbRect(f, 0, 4, W + 2, H - 2, zb - 0.6, 2.2);
   }
 

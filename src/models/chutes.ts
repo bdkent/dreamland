@@ -270,10 +270,16 @@ export function buildChutes(ctx: BuildCtx): Chutes {
         mast.add(c[i], up, 0.15);
       }
     }
+    // a little lamp platform near the top, braced back to the legs, and a cap plate
     root.add(box(mw * 3, 0.6, mw * 3, iron, mx, mTop - 8, mz));
+    for (const [sx, sz2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const kk = 1 - 0.25 * ((mTop - 14 + 2) / (mTop + 2));
+      mast.add(v(mx + sx * mw * kk, mTop - 14, mz + sz2 * mw * kk), v(mx + sx * mw * 1.45, mTop - 7.7, mz + sz2 * mw * 1.45), 0.2);
+    }
+    root.add(box(mw * 1.8, 0.5, mw * 1.8, iron, mx, mTop, mz));
     root.add(mast.build(iron));
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 14, 6), iron);
-    staff.position.set(mx, mTop + 7, mz);
+    staff.position.set(mx, mTop + 7.5, mz);
     root.add(staff);
     bulbs.line({ x: mx, y: top, z: mz - mw - 0.3 }, { x: mx, y: mTop, z: mz - mw * 0.75 - 0.3 }, 2);
   }
