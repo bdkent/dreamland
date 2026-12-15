@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BuildCtx, box, cornice, labelSprite, mat, roundArchShape, turret } from '../kit';
+import { BuildCtx, box, labelSprite, mat } from '../kit';
 import { CHUTES, GOLD, LAGOON, STAFF_WHITE } from '../siteplan';
 
 // The double Shoot-the-Chutes.
@@ -90,7 +90,7 @@ export function buildChutes(ctx: BuildCtx): Chutes {
   const trim = mat('#e6dfcf');
   const gold = mat(GOLD, { metalness: 0.7, roughness: 0.35 });
   const timber = mat('#b7a888', { roughness: 0.95 });
-  const slideWood = mat('#9a8466', { roughness: 0.8 });
+  const slideWood = waterSheetMat(); // the photographs show the slides running white with water
   const iron = mat('#3b3a37', { metalness: 0.6, roughness: 0.4 });
   const dark = mat('#2c2a27', { roughness: 0.7 });
 
@@ -193,96 +193,88 @@ export function buildChutes(ctx: BuildCtx): Chutes {
     for (const x of [-41, 41]) beams.add(v(x, y, sz0 + 2), v(x, y, sz1 - 2), 1);
   }
 
-  // Front wall facing the lake, with an arched mouth over each slide
-  const front = new THREE.Shape();
-  front.moveTo(-sw / 2, 0);
-  front.lineTo(sw / 2, 0);
-  front.lineTo(sw / 2, sh);
-  front.lineTo(-sw / 2, sh);
-  front.lineTo(-sw / 2, 0);
-  for (const lx of laneX) {
-    const arch = roundArchShape(laneW + 2, 22, 16);
-    front.holes.push(new THREE.Path(arch.getPoints().map((p) => new THREE.Vector2(p.x + lx, p.y)).reverse()));
-  }
-  const frontWall = new THREE.Mesh(new THREE.ExtrudeGeometry(front, { depth: 3, bevelEnabled: false }), white);
-  frontWall.position.set(0, top, sz0 - 1.5);
-  frontWall.castShadow = frontWall.receiveShadow = true;
-  root.add(frontWall);
-  // Arch mouldings and keystones
-  for (const lx of laneX) {
-    const r = (laneW + 2) / 2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.8, 0.8, 6, 24, Math.PI), trim);
-    ring.position.set(lx, top + 22 - r, sz0 - 1.8);
-    root.add(ring);
-    const key = box(2.4, 3.5, 1.2, gold, lx, top + 21, sz0 - 2.2);
-    root.add(key);
-    for (let i = 0; i <= 14; i++) {
-      const a = (i / 14) * Math.PI;
-      bulbs.add(lx + Math.cos(a) * (r + 2), top + 22 - r + Math.sin(a) * (r + 2), sz0 - 2.4);
+  // The station, as the 1905 photograph "Shooting the Chutes" (LoC 4a12421)
+  // and the souvenir plate "Chutes and Bridge" show it: not a closed house but
+  // an open pavilion over the heads of the slides, a flat roof with a deep
+  // fascia on slender posts, a tall obelisk with a ball rising from the middle
+  // of the roof, and beside it a tall iron lattice mast.
+  const ph = 13, roofY = top + ph;
+  const post = new THREE.CylinderGeometry(0.45, 0.55, ph, 10);
+  for (let x = -sw / 2 + 2; x <= sw / 2 - 2 + 0.01; x += (sw - 4) / 6) {
+    for (const z of [sz0 + 1, szc, sz1 - 1]) {
+      const pm = new THREE.Mesh(post, white);
+      pm.position.set(x, top + ph / 2, z);
+      pm.castShadow = true;
+      root.add(pm);
+      // brackets under the roof
+      root.add(box(0.5, 1.6, 3, trim, x, roofY - 1.6, z));
     }
-    for (const s of [-1, 1]) bulbs.line({ x: lx + s * (r + 2), y: top + 1, z: sz0 - 2.4 }, { x: lx + s * (r + 2), y: top + 22 - r, z: sz0 - 2.4 }, 1.8);
   }
-  // Pilasters between and beside the arches
-  for (const px of [-sw / 2 + 1.5, 0, sw / 2 - 1.5]) {
-    root.add(box(3.2, sh, 1.2, trim, px, top, sz0 - 2.2));
+  // roof slab, a deep panelled fascia all round and a low cresting
+  root.add(box(sw + 4, 1, sz1 - sz0 + 4, white, 0, roofY, szc));
+  for (const [dx, dz, w, d] of [[0, sz0 - 2, sw + 4.4, 0.6], [0, sz1 + 2, sw + 4.4, 0.6], [-sw / 2 - 2, szc, 0.6, sz1 - sz0 + 4.4], [sw / 2 + 2, szc, 0.6, sz1 - sz0 + 4.4]] as const) {
+    root.add(box(w, 3.2, d, trim, dx, roofY - 2.2, dz));
+    root.add(box(w + (d < 1 && w > 1 ? 0.6 : 0.4), 0.5, d + 0.4, white, dx, roofY + 1, dz));
   }
-  // Side and back walls, the roof, cornice and balustrade
-  for (const s of [-1, 1]) {
-    root.add(box(2, sh, sz1 - sz0, white, s * (sw / 2 - 1), top, szc));
-    solid(s * (sw / 2 - 1), szc, 2, sz1 - sz0, top - 2, top + sh);
-    // Side doorways onto the stair landings
-    root.add(box(0.4, 9, 6, dark, s * (sw / 2 + 0.05), top, szc + 6));
-  }
-  root.add(box(sw, sh, 2, white, 0, top, sz1 - 1));
-  solid(0, sz1 - 1, sw, 2, top - 2, top + sh);
-  for (const lx of laneX) {
-    const pier = lx < 0 ? -sw / 2 + (lx - laneW / 2 - 1 + sw / 2) / 2 : sw / 2 - (sw / 2 - (lx + laneW / 2 + 1)) / 2;
-    solid(pier, sz0, Math.abs(sw / 2 - Math.abs(lx) - laneW / 2 - 1), 3, top - 2, top + sh);
-  }
-  solid(0, sz0, 2 * (Math.abs(laneX[0]) - laneW / 2 - 1), 3, top - 2, top + sh);
-  root.add(box(sw, 1.2, sz1 - sz0, trim, 0, top + sh, szc));
-  root.add(cornice(sw, sz1 - sz0, trim, 0, top + sh - 2, szc, 2.4));
-  balusters.square(root, trim, 0, szc, sw - 2, top + sh + 1.2);
-  bulbs.outlineBox(0, szc, sw + 2.5, sz1 - sz0 + 2.5, top, top + sh);
-
-  // Name panel over the arches
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 6), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 }));
-  sign.position.set(0, top + sh - 4.6, sz0 - 1.6);
+  bulbs.rect(0, szc, sw + 5, sz1 - sz0 + 5, roofY - 2.4, 1.6);
+  bulbs.rect(0, szc, sw + 5, sz1 - sz0 + 5, roofY + 1.6, 1.6);
+  // a low railing round the open platform's edge, with gaps at the slide heads
+  for (const s2 of [-1, 1]) balusters.run(root, trim, s2 * (sw / 2 - 0.5), sz0 + 1, s2 * (sw / 2 - 0.5), sz1 - 1, top, 1.6);
+  solid(-sw / 2 + 0.5, szc, 1, sz1 - sz0, top - 2, top + 4);
+  solid(sw / 2 - 0.5, szc, 1, sz1 - sz0, top - 2, top + 4);
+  solid(0, sz1 - 0.5, sw, 1, top - 2, top + 4);
+  // SHOOT THE CHUTES on the fascia facing the lake
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(40, 2.8), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 }));
+  sign.position.set(0, roofY - 0.6, sz0 - 2.35);
   sign.rotation.y = Math.PI;
   root.add(sign);
 
-  // Central tower and cupola, with corner turrets
-  const ty = top + sh + 1.2;
-  root.add(box(18, 18, 18, white, 0, ty, szc));
-  root.add(cornice(18, 18, trim, 0, ty + 16, szc, 1.6));
-  for (const [dx, dz, ry] of [[0, -9.2, 0], [0, 9.2, 0], [-9.2, 0, Math.PI / 2], [9.2, 0, Math.PI / 2]] as const) {
-    const w = new THREE.Mesh(new THREE.ExtrudeGeometry(roundArchShape(6, 11, 10), { depth: 0.6, bevelEnabled: false }), dark);
-    w.position.set(dx, ty + 3, szc + dz - (dz ? Math.sign(dz) * 0.2 : 0));
-    w.rotation.y = ry;
-    root.add(w);
+  // The obelisk on its pedestal in the middle of the roof
+  const oy = roofY + 1;
+  root.add(box(10, 3, 10, trim, 0, oy, szc));
+  root.add(box(8, 6, 8, white, 0, oy + 3, szc));
+  root.add(box(9, 1, 9, trim, 0, oy + 9, szc));
+  {
+    const shaftH = 34;
+    const ob = new THREE.Mesh(new THREE.CylinderGeometry(2.1 * Math.SQRT2, 3.2 * Math.SQRT2, shaftH, 4, 1), white);
+    ob.rotation.y = Math.PI / 4;
+    ob.position.set(0, oy + 10 + shaftH / 2, szc);
+    ob.castShadow = true;
+    root.add(ob);
+    root.add(box(5.2, 0.8, 5.2, trim, 0, oy + 10 + shaftH, szc));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(2.6, 18, 12), white);
+    ball.position.set(0, oy + 10 + shaftH + 3.2, szc);
+    ball.castShadow = true;
+    root.add(ball);
+    for (const sx of [-1, 1]) for (const sz2 of [-1, 1]) {
+      bulbs.line({ x: sx * 3.3, y: oy + 10.5, z: szc + sz2 * 3.3 }, { x: sx * 2.2, y: oy + 10 + shaftH, z: szc + sz2 * 2.2 }, 1.6);
+    }
+    bulbs.ring(0, szc, 2.8, oy + 10 + shaftH + 3.2, 1.2);
+    root.add(flag(0, oy + 10 + shaftH + 6, szc, 0.7));
   }
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7, 6, 16), trim);
-  drum.position.set(0, ty + 21, szc);
-  root.add(drum);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gold);
-  dome.position.set(0, ty + 24, szc);
-  dome.scale.y = 1.3;
-  dome.castShadow = true;
-  root.add(dome);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 22, 6), iron);
-  pole.position.set(0, ty + 42, szc);
-  root.add(pole);
-  root.add(flag(0, ty + 49, szc));
-  bulbs.outlineBox(0, szc, 18.6, 18.6, ty, ty + 18);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    bulbs.line({ x: Math.cos(a) * 7.3, y: ty + 24.2, z: szc + Math.sin(a) * 7.3 }, { x: Math.cos(a) * 2.5, y: ty + 32, z: szc + Math.sin(a) * 2.5 }, 2.2);
-  }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const t = turret(6, 10, white, gold);
-    t.position.set(sx * (sw / 2 - 3), ty, szc + sz * ((sz1 - sz0) / 2 - 3));
-    root.add(t);
-    root.add(flag(sx * (sw / 2 - 3), ty + 22, szc + sz * ((sz1 - sz0) / 2 - 3), 0.7));
+
+  // The lattice mast west of the slides: four iron legs laced with rungs and
+  // diagonals, a little platform near the top and a flagstaff.
+  {
+    const mast = new Beams();
+    const mx = -LANE_OUTER - 8, mz = sz0 - 2, mw = 3.2, mTop = top + 78;
+    const leg = (sx: number, sz2: number) => v(mx + sx * mw, 0, mz + sz2 * mw);
+    for (const [sx, sz2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mast.add(leg(sx, sz2).setY(chuteY(mz) - 2), v(mx + sx * mw * 0.75, mTop, mz + sz2 * mw * 0.75), 0.5);
+    for (let y = chuteY(mz); y < mTop; y += 4) {
+      const k = 1 - 0.25 * ((y - chuteY(mz)) / (mTop - chuteY(mz)));
+      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz2]) => v(mx + sx * mw * k, y, mz + sz2 * mw * k));
+      for (let i = 0; i < 4; i++) {
+        mast.add(c[i], c[(i + 1) % 4], 0.22);
+        const up = c[(i + 1) % 4].clone().setY(y + 4);
+        mast.add(c[i], up, 0.15);
+      }
+    }
+    root.add(box(mw * 3, 0.6, mw * 3, iron, mx, mTop - 8, mz));
+    root.add(mast.build(iron));
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 14, 6), iron);
+    staff.position.set(mx, mTop + 7, mz);
+    root.add(staff);
+    bulbs.line({ x: mx, y: chuteY(mz), z: mz - mw - 0.3 }, { x: mx, y: mTop, z: mz - mw * 0.75 - 0.3 }, 2);
   }
 
   // Switchback stairs up the west side of the station (for show; the walk uses the viewpoint)
@@ -414,6 +406,38 @@ export function buildChutes(ctx: BuildCtx): Chutes {
       place(1, t + cycle / 2);
     },
   };
+}
+
+/**
+ * The wet slide: a sheet of water running down planks, white and streaked
+ * along the fall line, glossy. Texture u runs along the slide (in feet), v
+ * across it, as the extruded profile strips lay them out.
+ */
+function waterSheetMat() {
+  const W = 512, H = 256;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#9fa3a2';
+  g.fillRect(0, 0, W, H);
+  let seed = 9;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // plank seams under the water
+  g.fillStyle = 'rgba(70,64,56,0.35)';
+  for (let y = 0; y < H; y += 21) g.fillRect(0, y, W, 2);
+  // streaks of foam along the fall line
+  for (let i = 0; i < 900; i++) {
+    const y = rnd() * H, x = rnd() * W, len = 30 + rnd() * 220, w = 0.6 + rnd() * 2.6;
+    g.fillStyle = `rgba(245,247,246,${0.08 + rnd() * 0.35})`;
+    g.fillRect(x, y, len, w);
+    g.fillRect(x - W, y, len, w);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 40, 1 / 20);
+  t.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.18, metalness: 0.05, color: '#ffffff' });
 }
 
 function signTexture() {

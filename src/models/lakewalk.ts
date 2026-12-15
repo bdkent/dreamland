@@ -100,6 +100,23 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
   const step = 3;
   const BAY = 13;
   const archGeo = spandrelGeo(BAY, deckY - 1.2);
+  // Over the foot of the Chutes the walk becomes a proper bridge: a solid
+  // balustrade between pedestals, as in the 1905 photograph "Shooting the
+  // Chutes" and the souvenir plate "Chutes and Bridge".
+  const balEdge = laneEdge + 5;
+  {
+    const zc = loopPoint(0).z;
+    for (const side of [-1, 1]) {
+      const z = zc + side * (half - 0.5);
+      ctx.balusters.run(ctx.root, white, LAGOON.x - balEdge, z, LAGOON.x + balEdge, z, deckY, 1.3);
+      boxAt(white, 2 * balEdge, 0.6, 1.4, LAGOON.x, deckY + 0.3, z, 0);
+      for (const px of [-balEdge, 0, balEdge]) {
+        boxAt(white, 2.4, 4.4, 2.4, LAGOON.x + px, deckY + 2.2, z, 0);
+        boxAt(trim, 2.9, 0.6, 2.9, LAGOON.x + px, deckY + 4.6, z, 0);
+        put(white, new THREE.SphereGeometry(1.1, 14, 10), new THREE.Matrix4().makeTranslation(LAGOON.x + px, deckY + 6.0, z));
+      }
+    }
+  }
   for (let s = 0; s < total; s += step) {
     const a = loopPoint(s), b = loopPoint(s + step);
     const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -111,6 +128,7 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
     for (const side of [-1, 1]) {
       const ox = mx + nx * side * (half - 0.2), oz = mz + nz * side * (half - 0.2);
       boxAt(trim, len + 0.15, 1.6, 0.6, ox, deckY - 1.8, oz, ry);
+      if (a.south && b.south && Math.abs(mx - LAGOON.x) < balEdge) continue; // the stone balustrade over the Chutes
       // Pipe railing: top and middle rails
       boxAt(iron, len + 0.15, 0.25, 0.25, ox, deckY + 3.4, oz, ry);
       boxAt(iron, len + 0.15, 0.2, 0.2, ox, deckY + 1.8, oz, ry);
