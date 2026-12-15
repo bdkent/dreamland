@@ -194,7 +194,7 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
 function buildCanalHall(f: Frame, hallW: number, z0: number, z1: number) {
   const len = z1 - z0, zc = (z0 + z1) / 2;
   const canalW = 18;
-  const brick = tiled('brick', [len / 3.2, 30 / 3.2]);
+  const brick = tiled('brickrose', [len / 3.2, 30 / 3.2]);
   const stoneTrim = mat('#d8cdb7');
   const wallH = 30;
   // quays and the canal

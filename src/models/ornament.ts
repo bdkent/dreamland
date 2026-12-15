@@ -223,7 +223,7 @@ export function signMat(text: string, opts: { w?: number; h?: number; bg?: strin
 }
 
 /** A textured material that tiles every `ft` feet on box faces sized w x h. */
-export function tiled(kind: 'diaper' | 'brick' | 'timber' | 'tiles' | 'shingle' | 'clapboard' | 'stone', repeat: [number, number]) {
+export function tiled(kind: 'diaper' | 'brick' | 'brickdark' | 'brickrose' | 'timber' | 'tiles' | 'shingle' | 'clapboard' | 'stone', repeat: [number, number]) {
   const make: Record<typeof kind, () => THREE.Texture> = {
     // Doge's Palace: lozenges of rose and cream brick
     diaper: () => canvasTex(128, 128, (g) => {
@@ -242,6 +242,24 @@ export function tiled(kind: 'diaper' | 'brick' | 'timber' | 'tiles' | 'shingle' 
       for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
         const tone = 150 + ((r * 7 + c * 13) % 5) * 8;
         g.fillStyle = `rgb(${tone},${tone * 0.48},${tone * 0.36})`;
+        g.fillRect(c * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14);
+      }
+    }),
+    // Smoke-darkened brick (the Incubators' ground floor, p.73)
+    brickdark: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#6a5f55'; g.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
+        const tone = 82 + ((r * 7 + c * 13) % 5) * 7;
+        g.fillStyle = `rgb(${tone},${tone * 0.6},${tone * 0.5})`;
+        g.fillRect(c * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14);
+      }
+    }),
+    // Faded rose Venetian brick (the canal house fronts, p.62)
+    brickrose: () => canvasTex(128, 128, (g) => {
+      g.fillStyle = '#cdbfa8'; g.fillRect(0, 0, 128, 128);
+      for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
+        const tone = 168 + ((r * 7 + c * 13) % 5) * 9;
+        g.fillStyle = `rgb(${tone},${tone * 0.66},${tone * 0.55})`;
         g.fillRect(c * 32 + (r % 2) * 16 + 1, r * 16 + 1, 30, 14);
       }
     }),

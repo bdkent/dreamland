@@ -199,54 +199,146 @@ function archHole(w: number, h: number) {
 }
 
 // --- Baby Incubators -------------------------------------------------------------
-// Written sources: a German farmhouse, brick below and half-timbered above,
-// where Dr. Martin Couney's nurses cared for premature babies. No photograph
-// found for Dreamland's building; modeled on that description, gable to the park.
+// From the souvenir book plate "Infant Incubators" (p.73, c.1906): a German
+// farmhouse front along the walk. A dark brick ground floor with round-arched
+// windows; a half-timbered upper floor under a steep roof running along the
+// walk, with dormers; in the middle a projecting half-timbered gabled bay over
+// a pointed brick doorway hung with garlands, and a long banner lettered
+// INCUBATOR hanging down its face; a white railed stoop at the west end.
+// Dr. Martin Couney's nurses cared for premature babies inside.
 export function buildIncubators(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const z = D / 2;
-  const H1 = 13, H2 = 24;
-  const bw = Math.min(W, 70);
-  f.box(bw, H1, D, tiled('brick', [bw / 6, H1 / 6]), 0, 0, 0);
-  f.box(bw + 1.4, H2 - H1, D + 1.4, tiled('timber', [bw / 10, 1]), 0, H1, 0);
-  const rh = bw * 0.55;
-  f.mesh(gableRoof(D + 4, bw + 4, rh), tiled('shingle', [D / 10, rh / 6]), 0, H2, 0, Math.PI / 2);
-  const tri = new THREE.Shape([new THREE.Vector2(-bw / 2 - 0.7, 0), new THREE.Vector2(bw / 2 + 0.7, 0), new THREE.Vector2(0, rh * ((bw + 1.4) / (bw + 4)))]);
-  const tg = new THREE.ShapeGeometry(tri);
-  const uv = tg.attributes.uv, pos = tg.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 10, pos.getY(i) / 10);
-  const timberG = tiled('timber', [1, 1]);
-  f.mesh(tg, timberG, 0, H2, z + 0.75);
-  f.mesh(tg, timberG, 0, H2, -z - 0.75);
+  const H1 = 13, H2 = 23;
+  const bw = W - 6, fd = 40, rh = 17;
+  const brick = tiled('brickdark', [bw / 4, H1 / 4]);
+  const timber = tiled('timber', [bw / 9, 1]);
+  const shingle = tiled('shingle', [bw / 8, 3]);
+  const stone = mat('#d9d0bc');
+  // front range
+  f.box(bw, H1, fd, brick, 0, 0, z - fd / 2);
+  f.box(bw + 1.2, H2 - H1, fd + 1.2, timber, 0, H1, z - fd / 2);
+  f.mesh(gableRoof(bw + 4, fd + 5, rh), shingle, 0, H2, z - fd / 2);
+  for (const sx of [-1, 1]) {
+    const tri = new THREE.Shape([new THREE.Vector2(-fd / 2 - 0.6, 0), new THREE.Vector2(fd / 2 + 0.6, 0), new THREE.Vector2(0, rh * ((fd + 1.2) / (fd + 5)))]);
+    const tg = new THREE.ShapeGeometry(tri);
+    const uv = tg.attributes.uv, pos = tg.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 10, pos.getY(i) / 10);
+    f.mesh(tg, tiled('timber', [1, 1]), sx * (bw / 2 + 0.65), H2, z - fd / 2, sx * Math.PI / 2);
+  }
+  // the rest of the lot behind: a lower wing
+  f.box(bw, H2 - 2, D - fd, mat('#8a5a46'), 0, 0, (z - fd - D / 2) / 2);
+  f.box(bw + 1, 0.6, D - fd + 1, mat('#5c4a3e'), 0, H2 - 2, (z - fd - D / 2) / 2);
   f.solid(0, 0, bw, D, 0, H2 + rh);
-  // front: windows with shutters, a porch, sign
-  for (const x of [-bw * 0.32, -bw * 0.16, bw * 0.16, bw * 0.32]) {
-    f.box(3.4, 5, 0.4, mat('#2b3138'), x, 4, z + 0.2);
-    for (const s of [-1, 1]) f.box(1.7, 5, 0.3, mat('#3f6a4a'), x + s * 2.6, 4, z + 0.3);
-    f.box(3.2, 4.2, 0.3, mat('#2b3138'), x, H1 + 3, z + 0.9);
+  // ground floor: round-arched windows with stone surrounds
+  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) {
+    f.mesh(solidShapeArch(3.8, 7), mat('#262a2e', { roughness: 0.3, metalness: 0.2 }), x, 2.6, z + 0.15);
+    f.mesh(archRing(3.8, 7, 0.5), stone, x, 2.6, z + 0.35);
+    f.box(5, 0.6, 1, stone, x, 2.2, z + 0.4);
   }
-  f.box(10, 1, 8, mat('#6d5040'), 0, 10, z + 4);
-  for (const s of [-1, 1]) f.cyl(0.4, 0.4, 10, mat('#6d5040'), s * 4.5, 0, z + 7.5, 6);
-  f.box(5, 8.5, 0.4, mat('#4b3526'), 0, 0, z + 0.25);
-  sign(f, 'INFANT INCUBATORS', 26, 2.6, 0, H1 - 0.2, z + 1.1, { bg: '#f2ead6', fg: '#26303a', font: 'bold 70px Georgia, serif', border: '#26303a' });
-  // dormers along both slopes and a little ridge turret
-  for (let dz = -D / 2 + 16; dz < D / 2 - 10; dz += 22) for (const s of [-1, 1]) {
-    f.box(6, 6, 5, tiled('timber', [1, 1]), s * bw * 0.22, H2 + 3, dz);
-    f.mesh(gableRoof(5.6, 7, 3.4), tiled('shingle', [1, 1]), s * bw * 0.22, H2 + 9, dz, Math.PI / 2);
+  // upper floor: paired casements in the timbering
+  for (const x of [-0.42, -0.3, -0.18, 0.18, 0.3, 0.42].map((t) => t * bw)) {
+    f.box(4.4, 4, 0.3, mat('#2b3036', { roughness: 0.3 }), x, H1 + 3, z + 0.75);
+    f.box(0.3, 4, 0.4, mat('#efe6d2'), x, H1 + 3, z + 0.85);
+    f.box(5, 0.5, 1, mat('#4a3324'), x, H1 + 2.6, z + 0.9);
   }
-  f.box(5, 7, 5, white(), 0, H2 + rh - 2, 0);
-  f.mesh(spire(4, 7, 8), mat('#4f5f4f'), 0, H2 + rh + 5, 0);
-  flag(f, 0, H2 + rh + 12, 0, 8, '#e9e4d4');
-  f.bulbPath([{ x: -bw / 2 - 2, y: H2 }, { x: 0, y: H2 + rh }, { x: bw / 2 + 2, y: H2 }], z + 2.2, 1.6);
-  f.bulbLine(-bw / 2, H1 + 0.2, z + 1, bw / 2, H1 + 0.2, z + 1, 1.8);
-  // a fenced garden on the open side of the lot
-  if (W > bw + 10) {
-    const gx = bw / 2 + (W - bw) / 2;
-    f.box(W - bw - 4, 0.3, D - 10, mat('#7d9461', { roughness: 1 }), gx, 0, 0);
-    for (let k = 0; k < 6; k++) f.sphere(3, mat('#5d7a46', { roughness: 1 }), gx + ((k % 2) - 0.5) * 8, 4, -D / 2 + 20 + k * 22, 8);
+  // dormers
+  for (const x of [-0.32, 0.32].map((t) => t * bw)) {
+    f.box(7, 6, 6, tiled('timber', [1, 1]), x, H2 + 3, z - 8);
+    f.box(3.6, 3.4, 0.3, mat('#2b3036'), x, H2 + 4.2, z - 4.9);
+    f.mesh(gableRoof(6.6, 8.4, 4), shingle, x, H2 + 9, z - 8, Math.PI / 2);
   }
+  // central gabled bay
+  const bayW = 24, bayP = 4, bh = 15;
+  f.box(bayW, H1, bayP + 2, brick, 0, 0, z + bayP / 2 - 1);
+  f.box(bayW + 1, H2 - H1, bayP + 3, timber, 0, H1, z + bayP / 2 - 1);
+  f.mesh(gableRoof(fd / 2 + bayP + 2, bayW + 3, bh), shingle, 0, H2, z - fd / 4 + bayP / 2 + 1, Math.PI / 2);
+  const gt = new THREE.Shape([new THREE.Vector2(-bayW / 2 - 0.5, 0), new THREE.Vector2(bayW / 2 + 0.5, 0), new THREE.Vector2(0, bh * ((bayW + 1) / (bayW + 3)))]);
+  const gg = new THREE.ShapeGeometry(gt);
+  const guv = gg.attributes.uv, gpos = gg.attributes.position;
+  for (let i = 0; i < guv.count; i++) guv.setXY(i, gpos.getX(i) / 12 + 0.5, gpos.getY(i) / 12);
+  f.mesh(gg, tiled('timber', [1, 1]), 0, H2, z + bayP + 0.55);
+  f.box(4, 3, 0.3, mat('#2b3036'), 0, H2 + 3, z + bayP + 0.6);
+  // pointed doorway with stone trim and garlands
+  const door = pointedArch(6.5, 10.5, 0, 0);
+  f.mesh(solidShapePts(door), mat('#2a221c'), 0, 0.4, z + bayP + 0.2);
+  f.mesh(archBandPts(door, 0.8), stone, 0, 0.4, z + bayP + 0.4);
+  for (let k = 0; k <= 14; k++) {
+    const t = k / 14, a = Math.PI - t * Math.PI;
+    f.sphere(0.5, mat('#3e5a34', { roughness: 1 }), Math.cos(a) * 4.6, 7.5 + Math.sin(a) * 4.4 - Math.abs(Math.cos(a)) * 1.2, z + bayP + 0.9, 6);
+  }
+  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) f.sphere(0.45, mat('#3e5a34', { roughness: 1 }), sx * 4.4, 1 + k * 1.2, z + bayP + 0.9, 6);
+  // the banner: INCUBATOR, hung down the bay
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 11), new THREE.MeshStandardMaterial({ map: bannerTexture(), roughness: 0.9, side: THREE.DoubleSide }));
+  banner.position.set(-bayW / 2 + 4, H1 + 4.5, z + bayP + 1.6);
+  banner.rotation.y = 0.15;
+  f.add(banner);
+  f.cyl(0.12, 0.12, 4.2, mat('#3a2b22'), -bayW / 2 + 4, H1 + 10.1, z + bayP + 1.6, 6).rotation.z = Math.PI / 2;
+  // stoop and white railing at the west end (p.73)
+  f.box(10, 2.4, 6, stone, -bw / 2 + 7, 0, z + 3);
+  for (let k = 0; k < 3; k++) f.box(10, 0.8, 1.2, stone, -bw / 2 + 7, k * 0.8, z + 6.6 - k * 1.2);
+  for (const zz of [z + 0.5, z + 5.8]) f.balustrade(white(), -bw / 2 + 2.2, zz, -bw / 2 + 2.2, zz, 2.4, 1.2);
+  f.balustrade(white(), -bw / 2 + 2.2, z + 0.5, -bw / 2 + 2.2, z + 5.8, 2.4, 1);
+  // sign board over the doorway and bulbs on the eaves
+  sign(f, 'INFANT INCUBATORS', 18, 1.8, 0, H1 - 1.6, z + bayP + 0.95, { bg: '#f2ead6', fg: '#26303a', font: 'bold 70px Georgia, serif', border: '#26303a' });
+  f.bulbLine(-bw / 2, H2 + 0.2, z + 3, bw / 2, H2 + 0.2, z + 3, 1.8);
+  f.bulbPath([{ x: -bayW / 2 - 1.5, y: H2 }, { x: 0, y: H2 + bh }, { x: bayW / 2 + 1.5, y: H2 }], z + bayP + 1.2, 1.4);
+  flag(f, 0, H2 + bh + 0.5, z + bayP - 1, 8, '#e9e4d4');
   f.finish();
+}
+
+function solidShapePts(pts: THREE.Vector2[]) {
+  const s = new THREE.Shape(pts);
+  return new THREE.ShapeGeometry(s);
+}
+
+function solidShapeArch(w: number, h: number) {
+  return solidShapePts(roundArchPts(w, h));
+}
+
+function roundArchPts(w: number, h: number) {
+  const r = w / 2;
+  const pts = [new THREE.Vector2(-r, 0)];
+  for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI; pts.push(new THREE.Vector2(Math.cos(a) * r, h - r + Math.sin(a) * r)); }
+  pts.push(new THREE.Vector2(r, 0));
+  return pts;
+}
+
+function archRing(w: number, h: number, t: number) {
+  return archBandPts(roundArchPts(w, h), t);
+}
+
+function archBandPts(pts: THREE.Vector2[], t: number) {
+  const inner = pts.slice(1, -1);
+  const outer = inner.map((p, i) => {
+    const a = inner[Math.max(0, i - 1)], b = inner[Math.min(inner.length - 1, i + 1)];
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+    return new THREE.Vector2(p.x - (dy / l) * t, p.y + (dx / l) * t);
+  });
+  const s = new THREE.Shape([...inner, ...outer.reverse()]);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false });
+  g.translate(0, 0, -0.4);
+  return g;
+}
+
+let bannerTex: THREE.Texture | null = null;
+function bannerTexture() {
+  if (bannerTex) return bannerTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#2a2a30'; g.fillRect(0, 0, 128, 512);
+  g.strokeStyle = '#e9e1cc'; g.lineWidth = 4; g.strokeRect(6, 6, 116, 500);
+  g.save(); g.translate(64, 230); g.rotate(-Math.PI / 2);
+  g.fillStyle = '#f2ecd8'; g.font = 'bold 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('INCUBATOR', 0, 0, 400);
+  g.restore();
+  g.fillStyle = '#f2ecd8';
+  for (const y of [440, 480]) { g.beginPath(); g.arc(64, y, 12, 0, Math.PI * 2); g.fill(); }
+  bannerTex = new THREE.CanvasTexture(c);
+  bannerTex.colorSpace = THREE.SRGBColorSpace;
+  return bannerTex;
 }
 
 // --- Our Boys in Blue -----------------------------------------------------------
