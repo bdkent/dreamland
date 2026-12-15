@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import type { Quality } from './quality';
+import { waterNormals } from './textures';
+
+// Lagoon: a planar mirror (the tower and, at night, every bulb reflected in
+// still water), roughened by two scrolling normal maps.
+// Ocean: no mirror, it reflects an analytic sky instead, with surf lapping at
+// the beach.
+
+const COMMON = /* glsl */`
+uniform sampler2D uNormal;
+uniform float uTime;
+uniform float uNormalScale;
+uniform float uChop;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uWaterColor;
+uniform vec3 uSkyHorizon;
+uniform vec3 uSkyZenith;
+uniform float uAmbient;
+varying vec3 vW;
+
+vec3 waterNormal( vec2 p ) {
+  vec2 uv0 = p / uNormalScale + vec2( uTime * 0.012, uTime * 0.007 );
+  vec2 uv1 = p / ( uNormalScale * 2.7 ) - vec2( uTime * 0.005, -uTime * 0.009 );
+  vec3 a = texture2D( uNormal, uv0 ).xyz * 2.0 - 1.0;
+  vec3 b = texture2D( uNormal, uv1 ).xyz * 2.0 - 1.0;
+  vec3 n = vec3( a.xy + b.xy, a.z * b.z );
+  return normalize( vec3( n.x * uChop, 1.0, n.y * uChop ) );
+}
+vec3 skyColor( vec3 dir ) {
+  float t = pow( clamp( dir.y, 0.0, 1.0 ), 0.5 );
+  return mix( uSkyHorizon, uSkyZenith, t );
+}
+`;
+
+const VERT = /* glsl */`
+uniform mat4 textureMatrix;
+varying vec4 vUv;
+varying vec3 vW;
+#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+void main() {
+  vUv = textureMatrix * vec4( position, 1.0 );
+  vec4 w = modelMatrix * vec4( position, 1.0 );
+  vW = w.xyz;
+  vec4 mvPosition = viewMatrix * w;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`;
+
+const LAGOON_FRAG = /* glsl */`
+uniform sampler2D tDiffuse;
+uniform float uDistort;
+varying vec4 vUv;
+${COMMON}
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 n = waterNormal( vW.xz );
+  vec3 v = normalize( cameraPosition - vW );
+  float cosT = clamp( dot( n, v ), 0.0, 1.0 );
+  float F = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
+  vec2 uv = vUv.xy / vUv.w + n.xz * uDistort;
+  vec3 refl = texture2D( tDiffuse, uv ).rgb;
+  vec3 spec = uSunColor * pow( max( dot( reflect( -uSunDir, n ), v ), 0.0 ), 400.0 ) * 6.0;
+  vec3 body = uWaterColor * uAmbient;
+  // Still water reads as a mirror even looking fairly steeply down.
+  vec3 col = mix( body, refl, clamp( F * 1.6 + 0.22, 0.0, 0.96 ) ) + spec;
+  gl_FragColor = vec4( col, 1.0 );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+const OCEAN_FRAG = /* glsl */`
+uniform float uShore;
+uniform vec3 uWetSand;
+uniform vec3 uFoamColor;
+${COMMON}
+#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+void main() {
+  #include <logdepthbuf_fragment>
+  float d = vW.z - uShore;
+  float dist = length( cameraPosition - vW );
+  vec3 n = waterNormal( vW.xz );
+  // Larger swells, and calmer-looking water toward the horizon to hide tiling.
+  vec3 n3 = texture2D( uNormal, vW.xz / 310.0 + vec2( uTime * 0.002, 0.0 ) ).xyz * 2.0 - 1.0;
+  n = normalize( n + vec3( n3.x, 0.0, n3.y ) * 0.25 );
+  n = normalize( mix( n, vec3( 0.0, 1.0, 0.0 ), smoothstep( 150.0, 1800.0, dist ) * 0.85 ) );
+  vec3 v = normalize( cameraPosition - vW );
+  float cosT = clamp( dot( n, v ), 0.0, 1.0 );
+  float F = 0.02 + 0.98 * pow( 1.0 - cosT, 5.0 );
+  vec3 r = reflect( -v, n );
+  vec3 refl = skyColor( r );
+  vec3 spec = uSunColor * pow( max( dot( r, uSunDir ), 0.0 ), 300.0 ) * 5.0;
+  vec3 body = mix( uWaterColor * 1.25, uWaterColor, smoothstep( 0.0, 200.0, d ) ) * uAmbient;
+  vec3 col = mix( body, refl, F ) + spec;
+  // Surf: bands of foam running up the beach, fading out to sea.
+  float wave = sin( d * 0.22 - uTime * 0.9 + sin( vW.x * 0.013 ) * 2.0 );
+  float n2 = texture2D( uNormal, vW.xz / 37.0 ).x;
+  float foam = smoothstep( 0.75, 1.0, wave + n2 * 0.4 ) * ( 1.0 - smoothstep( 6.0, 80.0, d ) );
+  float swash = 1.0 - smoothstep( 0.0, 10.0 + sin( uTime * 0.45 + vW.x * 0.01 ) * 5.0, d );
+  col = mix( col, uFoamColor * uAmbient, clamp( foam * 0.7 + swash * 0.8, 0.0, 1.0 ) );
+  col = mix( col, uWetSand * uAmbient, 1.0 - smoothstep( -4.0, 2.0, d ) );
+  gl_FragColor = vec4( col, 1.0 );
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+function waterUniforms(normals: THREE.Texture) {
+  return {
+    uNormal: { value: normals },
+    uTime: { value: 0 },
+    uNormalScale: { value: 22 },
+    uChop: { value: 0.35 },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+    uSunColor: { value: new THREE.Color(1, 1, 1) },
+    uWaterColor: { value: new THREE.Color('#2e5a52') },
+    uSkyHorizon: { value: new THREE.Color('#c9d8e6') },
+    uSkyZenith: { value: new THREE.Color('#5d8fc6') },
+    uAmbient: { value: 1 },
+  };
+}
+
+export interface WaterSurfaces {
+  lagoon: Reflector;
+  ocean: THREE.Mesh;
+  update(dt: number): void;
+  setSize(w: number, h: number): void;
+  /** Sun direction and colors from the atmosphere. */
+  setLight(o: { sunDir: THREE.Vector3; sunColor: THREE.Color; horizon: THREE.Color; zenith: THREE.Color; ambient: number }): void;
+}
+
+export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore: number, q: Quality): WaterSurfaces {
+  const normals = waterNormals(q.tier === 'low' ? 256 : 512);
+  const pr = q.pixelRatio * q.reflectionScale;
+
+  // --- Lagoon ------------------------------------------------------------------
+  const lagoonGeo = (lagoonMesh.geometry as THREE.PlaneGeometry).clone();
+  const lagoon = new Reflector(lagoonGeo, {
+    textureWidth: Math.round(innerWidth * pr),
+    textureHeight: Math.round(innerHeight * pr),
+    clipBias: 0.002,
+    multisample: q.tier === 'low' ? 0 : 4,
+    shader: {
+      name: 'DreamlandLagoon',
+      uniforms: {
+        ...THREE.UniformsLib.fog,
+        color: { value: null },
+        tDiffuse: { value: null },
+        textureMatrix: { value: null },
+        uDistort: { value: 0.012 },
+        ...waterUniforms(normals),
+      },
+      vertexShader: VERT,
+      fragmentShader: LAGOON_FRAG,
+    },
+  });
+  const lm = lagoon.material as THREE.ShaderMaterial;
+  lm.fog = true;
+  lm.uniforms.uWaterColor.value.set('#2f5b50');
+  lm.uniforms.uNormalScale.value = 16;
+  lm.uniforms.uChop.value = 0.22;
+  lagoon.position.copy(lagoonMesh.position);
+  lagoon.rotation.copy(lagoonMesh.rotation);
+  lagoon.userData.noPick = false;
+  lagoonMesh.parent!.add(lagoon);
+  lagoonMesh.parent!.remove(lagoonMesh);
+  // On phones, refresh the reflection every other frame.
+  let frameN = 0;
+  if (q.reflectionEvery > 1) {
+    const draw = lagoon.onBeforeRender;
+    lagoon.onBeforeRender = function (...args) {
+      if (frameN++ % q.reflectionEvery === 0) draw.apply(this, args);
+    };
+  }
+
+  // --- Ocean -------------------------------------------------------------------
+  const om = new THREE.ShaderMaterial({
+    name: 'DreamlandOcean',
+    uniforms: {
+      ...THREE.UniformsLib.fog,
+      textureMatrix: { value: new THREE.Matrix4() },
+      uShore: { value: shore },
+      uWetSand: { value: new THREE.Color('#a8946c') },
+      uFoamColor: { value: new THREE.Color('#eef0ea') },
+      ...waterUniforms(normals),
+    },
+    vertexShader: VERT,
+    fragmentShader: OCEAN_FRAG,
+    fog: true,
+  });
+  om.uniforms.uWaterColor.value.set('#1f4c58');
+  om.uniforms.uNormalScale.value = 53;
+  om.uniforms.uChop.value = 0.55;
+  oceanMesh.material = om;
+  // Lift the sea over the sand so the waterline is drawn by the shader.
+  const g = oceanMesh.geometry as THREE.PlaneGeometry;
+  const depth = g.parameters.height;
+  oceanMesh.position.y = 0.08;
+  oceanMesh.position.z = shore - 12 + depth / 2;
+  oceanMesh.receiveShadow = false;
+  // Reach the horizon from the top of the tower.
+  oceanMesh.scale.set(5, 4, 1);
+  oceanMesh.position.z = shore - 12 + (depth * 4) / 2;
+
+  const mats = [lm, om];
+  return {
+    lagoon,
+    ocean: oceanMesh,
+    update(dt) {
+      for (const m of mats) m.uniforms.uTime.value += dt;
+    },
+    setSize(w, h) {
+      lagoon.getRenderTarget().setSize(Math.round(w * pr), Math.round(h * pr));
+      frameN = 0; // redraw the reflection on the next frame
+    },
+    setLight({ sunDir, sunColor, horizon, zenith, ambient }) {
+      for (const m of mats) {
+        m.uniforms.uSunDir.value.copy(sunDir);
+        m.uniforms.uSunColor.value.copy(sunColor);
+        m.uniforms.uSkyHorizon.value.copy(horizon);
+        m.uniforms.uSkyZenith.value.copy(zenith);
+        m.uniforms.uAmbient.value = ambient;
+      }
+    },
+  };
+}

@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { nightTinted } from '../kit';
+import { PARK } from '../siteplan';
+import type { World } from '../world';
+import { createAtmosphere, type TimeOfDay } from './atmosphere';
+import { batchStatic } from './batch';
+import { buildBoats } from './boats';
+import { buildCrowd } from './crowd';
+import { buildFlags } from './flags';
+import { detectQuality, type Quality } from './quality';
+import { buildGlowMap, lookUniforms, upgradeSurfaces } from './surfaces';
+import { buildWater } from './water';
+
+export type { TimeOfDay } from './atmosphere';
+
+// The scene-wide look: materials, sky and sun, water, night lighting, and the
+// life of the park (crowds, boats, flags). main.ts creates it once and calls
+// update() and render() every frame.
+
+/** Carbon-filament lamps of 1906 burned at roughly 2,100 K: a deep, warm yellow. */
+const BULB = new THREE.Color(1.0, 0.7, 0.4);
+
+export interface Look {
+  quality: Quality;
+  time: TimeOfDay;
+  setTime(t: TimeOfDay): void;
+  update(dt: number, viewer: THREE.Vector3): void;
+  render(): void;
+  setSize(w: number, h: number): void;
+}
+
+export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World): Look {
+  const q = detectQuality();
+  renderer.setPixelRatio(q.pixelRatio);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+  // --- Surfaces and night light ----------------------------------------------------
+  const { globes } = upgradeSurfaces(world.root, q);
+  let bulbs: THREE.Points | null = null;
+  world.root.traverse((o) => {
+    if ((o as THREE.Points).isPoints && !bulbs) bulbs = o as THREE.Points;
+  });
+  const bulbPoints = bulbs as THREE.Points | null;
+  if (bulbPoints) {
+    const pos = bulbPoints.geometry.attributes.position.array;
+    lookUniforms.uGlowMap.value = buildGlowMap(pos, q.tier === 'low' ? 256 : 512);
+    const bm = bulbPoints.material as THREE.PointsMaterial;
+    bm.color.copy(BULB).multiplyScalar(4);
+    bm.size = 1.1;
+    const minSize = { value: 1.6 * q.pixelRatio };
+    bm.onBeforeCompile = (shader) => {
+      shader.uniforms.uMinSize = minSize;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uMinSize;\nvarying float vFade;')
+        .replace('#include <clipping_planes_vertex>', `
+          // Keep distant bulbs at least a pixel or two wide, and dim them to match.
+          vFade = clamp( gl_PointSize / uMinSize, 0.25, 1.0 );
+          gl_PointSize = max( gl_PointSize, uMinSize );
+          #include <clipping_planes_vertex>`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        .replace('#include <premultiplied_alpha_fragment>', 'diffuseColor.a *= vFade;\n#include <premultiplied_alpha_fragment>');
+    };
+    bm.customProgramCacheKey = () => 'bulbs';
+    bm.needsUpdate = true;
+  }
+
+  const pointLights: THREE.PointLight[] = [];
+  world.root.traverse((o) => { if ((o as THREE.PointLight).isPointLight) pointLights.push(o as THREE.PointLight); });
+
+  // --- Sky, sun, water ----------------------------------------------------------------
+  const atm = createAtmosphere(renderer, scene, world.sun, q);
+  const water = buildWater(world.water, world.ocean, PARK.water, q);
+
+  // --- Life -------------------------------------------------------------------------
+  const crowd = buildCrowd(world, q);
+  const boats = buildBoats(q.tier === 'high');
+  const flags = buildFlags(world.root, q.tier === 'high');
+  scene.add(crowd.group, boats.group, flags.group);
+  // Last, once nothing else needs to find individual meshes: cut draw calls.
+  if (!new URLSearchParams(location.search).has('nobatch')) batchStatic(world.root);
+
+  // --- Post-processing ----------------------------------------------------------------
+  const gl = renderer.getContext();
+  const canMsaaFloat = renderer.capabilities.isWebGL2 && !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: canMsaaFloat ? q.msaa : 0 });
+  const composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.5, 1.0);
+  const bloomSetSize = bloom.setSize.bind(bloom);
+  bloom.setSize = (w: number, h: number) => bloomSetSize(Math.round(w * q.bloomScale), Math.round(h * q.bloomScale));
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  const look: Look = {
+    quality: q,
+    time: 'day',
+    setTime(t) {
+      look.time = t;
+      world.setNight(t !== 'day');
+      atm.set(t);
+      const p = atm.preset;
+      // World tints every surface warm at night; the bulb light map now does most of that.
+      for (const m of nightTinted) if (m.emissiveIntensity > 0) m.emissiveIntensity = t === 'night' ? 0.12 : 0;
+      for (const g of globes) {
+        g.emissive.set(t === 'day' ? '#000000' : '#ffd29a');
+        g.emissiveIntensity = t === 'night' ? 3 : t === 'dusk' ? 1.6 : 0;
+      }
+      lookUniforms.uGlow.value = t === 'night' ? 0.9 : t === 'dusk' ? 0.5 : 0;
+      for (const l of pointLights) l.intensity = t === 'night' ? 18 : 10;
+      lookUniforms.uGlowColor.value.copy(BULB);
+      if (bulbPoints) (bulbPoints.material as THREE.PointsMaterial).color.copy(BULB).multiplyScalar(t === 'dusk' ? 2.5 : 3);
+      bloom.enabled = t !== 'day';
+      bloom.strength = t === 'night' ? 0.55 : 0.4;
+      bloom.radius = t === 'night' ? 0.3 : 0.25;
+      bloom.threshold = t === 'night' ? 1.1 : 1.3;
+      water.setLight({
+        sunDir: atm.sunDir,
+        sunColor: new THREE.Color(p.sunColor).multiplyScalar(p.sunIntensity / 3),
+        horizon: new THREE.Color(p.horizon),
+        zenith: new THREE.Color(p.zenith),
+        ambient: p.waterAmbient,
+      });
+    },
+    update(dt, viewer) {
+      atm.update(dt, viewer);
+      water.update(dt);
+      crowd.update(dt, viewer);
+      boats.update(dt);
+      flags.update(dt);
+    },
+    render() {
+      composer.render();
+    },
+    setSize(w, h) {
+      renderer.setSize(w, h);
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(w, h);
+      water.setSize(w, h);
+    },
+  };
+  look.setSize(innerWidth, innerHeight);
+  console.info(`[dreamland] quality ${q.tier}`);
+  return look;
+}

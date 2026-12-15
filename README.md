@@ -24,7 +24,7 @@ npm run build:single   # one self-contained HTML file in dist-single/
 | Double-click | Walk to that spot |
 | W A S D / arrows | Walk |
 | Shift | Run |
-| N | Day / night |
+| N | Day, dusk, night |
 | L | Building labels |
 | M | Map |
 | E | Ride the Beacon Tower elevator (stand at the tower's foot) |
@@ -38,5 +38,12 @@ On a phone or tablet: double-tap any spot to walk there, drag to look around, or
 - `src/siteplan.ts` is the data: every building's footprint, height, color, a note from the sources, and whether its size is *measured*, *described* or a *guess*.
 - `src/world.ts` turns the plan into geometry, outlines everything in bulbs for the night view (one point cloud), and defines the walkable floors (ground, footbridge, pier ramp and deck, top of the Chutes, tower deck).
 - `src/player.ts` is the first-person walker with simple box collision.
+- `src/look/` is the scene-wide look, applied after the world is built so building modules keep using plain `mat(color)` calls:
+  - `surfaces.ts`: painted staff plaster (a world-space detail map, so no UVs are needed), gold leaf, and textured ground (boardwalk planks, Belgian block on Surf Avenue, sand, gravel). Ground materials opt in with `material.userData.surface`. At night every surface picks up warm light from a top-down map of the actual bulb positions.
+  - `atmosphere.ts`: sky, sun and shadows for a July afternoon, a sunset with the bulbs coming on, and night; the sun's shadow box follows the viewer.
+  - `water.ts`: the lake is a mirror (the tower and every bulb reflected), the ocean reflects the sky and has surf running up the beach.
+  - `crowd.ts`, `boats.ts`, `flags.ts`: about 1,400 people in 1906 dress (450 on phones), the two Chutes boats running their full cycle with spray, and the 45-star flag of 1906 on every roof.
+  - `batch.ts`: merges static meshes per material and map cell, which cuts draw calls about five-fold. **If a module animates something, set `userData.dynamic = true` on it** (or a parent) so it is not merged.
+  - `quality.ts`: phones get smaller shadow maps, a cheaper lake reflection, fewer people and half-resolution bloom. Force a tier with `?quality=low` or `?quality=high`.
 
 Positions are still estimates. The next step is tracing building footprints from the 1907 Hyde and Bromley atlas plates and checking sightlines against period photographs.

@@ -28,6 +28,9 @@ export interface World {
   setNight(night: boolean): void;
   update(dt: number): void;
   sun: THREE.DirectionalLight;
+  /** Lake and ocean surfaces, restyled by src/look/water.ts. */
+  water: THREE.Mesh;
+  ocean: THREE.Mesh;
 }
 
 export function buildWorld(): World {
@@ -52,6 +55,12 @@ export function buildWorld(): World {
   const paving = mat('#b8a382', { roughness: 1 });
   const road = mat('#6e6656', { roughness: 1 });
   const noGlow = new Set<THREE.Material>([ground, sand, paving, road]);
+  // Surface kinds read by src/look/surfaces.ts to texture the ground.
+  ground.userData.surface = 'gravel';
+  sand.userData.surface = 'sand';
+  paving.userData.surface = 'boardwalk';
+  road.userData.surface = 'setts';
+  road.userData.surfaceAngle = SURF.angle;
   root.add(plane(1600, PARK.beach + 300, ground, 50, 0, (PARK.beach - 300) / 2));
   root.add(plane(1600, PARK.water - PARK.beach + 40, sand, 50, 0.02, (PARK.beach + PARK.water) / 2 + 10));
   // Board walks over the whole park, and the oval track around the lake
@@ -59,6 +68,7 @@ export function buildWorld(): World {
   root.add(plane(parkW, PARK.beach - 30, paving, (PARK.west + PARK.east) / 2, 0.03, (PARK.beach + 30) / 2));
   const track = new THREE.Mesh(new THREE.CircleGeometry(1, 64), mat('#c9b48e', { roughness: 1 }));
   noGlow.add(track.material as THREE.Material);
+  (track.material as THREE.Material).userData.surface = 'track';
   track.rotation.x = -Math.PI / 2;
   track.scale.set(COURT.w / 2, COURT.d / 2, 1);
   track.position.set(COURT.x, 0.05, COURT.z);
@@ -291,6 +301,7 @@ export function buildWorld(): World {
 
   // --- Maxim's captive airships (1905), just north of the tower -------------
   const airships = new THREE.Group();
+  airships.userData.dynamic = true; // turned in update(); see src/look/batch.ts
   {
     const { x, z } = AIRSHIP;
     const steel = mat('#5d5a55', { metalness: 0.5, roughness: 0.6 });
@@ -333,6 +344,7 @@ export function buildWorld(): World {
   {
     const { x, z1, w, deckY, rampX, rampZ0, rampZ1 } = PIER;
     const deck = mat('#a38a68', { roughness: 0.9 });
+    deck.userData.surface = 'planks';
     root.add(box(w, 1.5, z1 - rampZ1, deck, x, deckY - 1.5, (rampZ1 + z1) / 2));
     // Lower-deck arcades ("Dreamland's Bowery"), shown as a screen of posts
     for (let z = rampZ1 + 10; z < z1; z += 20) {
@@ -430,6 +442,7 @@ export function buildWorld(): World {
   beam.geometry.translate(0, -700, 0);
   beam.userData.noPick = true;
   const beamPivot = new THREE.Group();
+  beamPivot.userData.dynamic = true;
   beamPivot.position.set(TOWER.x, 345, TOWER.z);
   beam.rotation.x = Math.PI / 2 + 0.12;
   beamPivot.add(beam);
@@ -501,5 +514,5 @@ export function buildWorld(): World {
     for (const fn of animated) fn(dt);
   }
 
-  return { root, colliders, labels, floorsAt, setNight, update, sun };
+  return { root, colliders, labels, floorsAt, setNight, update, sun, water, ocean };
 }
