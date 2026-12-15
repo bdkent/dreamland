@@ -4,9 +4,10 @@ import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
 import { buildChutes } from './models/chutes';
+import { buildLakeWalk } from './models/lakewalk';
 import {
-  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, FOOTBRIDGE, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
-  TOWER, lagoonLamps, surfZ,
+  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
+  TOWER, surfZ,
 } from './siteplan';
 
 /** Axis-aligned solid the player cannot walk through. */
@@ -118,18 +119,7 @@ export function buildWorld(): World {
     bulbs.ring(CIRCUS_RING.x, CIRCUS_RING.z, CIRCUS_RING.r + 0.6, 3.2, 1.8);
   }
 
-  // Lamp columns with glass globes
-  for (const p of lagoonLamps()) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 14, 10), white);
-    col.position.set(p.x, 7, p.z);
-    col.castShadow = true;
-    root.add(col);
-    const globe = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 10), mat('#f3f0e6', { roughness: 0.2 }));
-    globe.position.set(p.x, 15.5, p.z);
-    root.add(globe);
-    bulbs.add(p.x, 15.5, p.z);
-    solid(p.x, p.z, 2, 2, 0, 16);
-  }
+  // Lamp columns now stand on the lake walkway (models/lakewalk.ts).
   // Carved lions at each end of the lagoon (stand-ins)
   // A seated lion on a globe atop a pedestal at each corner, per the 1905 photograph.
   const lz1c = LAGOON.z + LAGOON.d / 2;
@@ -143,30 +133,8 @@ export function buildWorld(): World {
     solid(x, z, 8, 8, 0, 17);
   }
 
-  // Footbridge: a shallow arch across the south end of the lagoon
-  const bridgeHalf = LAGOON.w / 2 + 12;
-  const bridgeY = (x: number) => FOOTBRIDGE.h * Math.cos((Math.abs(x) / bridgeHalf) * (Math.PI / 2));
-  {
-    const seg = 24;
-    for (let i = 0; i < seg; i++) {
-      const xa = -bridgeHalf + (i / seg) * bridgeHalf * 2;
-      const xb = -bridgeHalf + ((i + 1) / seg) * bridgeHalf * 2;
-      const ya = bridgeY(xa), yb = bridgeY(xb);
-      const len = Math.hypot(xb - xa, yb - ya);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(len, 1, FOOTBRIDGE.d), white);
-      m.position.set((xa + xb) / 2, (ya + yb) / 2 - 0.5, FOOTBRIDGE.z);
-      m.rotation.z = Math.atan2(yb - ya, xb - xa);
-      m.castShadow = m.receiveShadow = true;
-      root.add(m);
-      for (const s of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 3, 0.8), white);
-        rail.position.set((xa + xb) / 2, (ya + yb) / 2 + 1.5, FOOTBRIDGE.z + (s * FOOTBRIDGE.d) / 2);
-        rail.rotation.z = m.rotation.z;
-        root.add(rail);
-        bulbs.add((xa + xb) / 2, (ya + yb) / 2 + 3.4, FOOTBRIDGE.z + (s * FOOTBRIDGE.d) / 2);
-      }
-    }
-  }
+  // The raised walkway round the lake, bridging the foot of the Chutes
+  const lakeWalk = buildLakeWalk(ctx);
 
   // --- Show buildings -------------------------------------------------------
   for (const b of BLOCKS) {
@@ -465,9 +433,8 @@ export function buildWorld(): World {
   function floorsAt(x: number, z: number): number[] {
     const out: number[] = [];
     const inLagoon = inRect(x, z, LAGOON.x - LAGOON.w / 2 - 2, LAGOON.x + LAGOON.w / 2 + 2, LAGOON.z - LAGOON.d / 2, LAGOON.z + LAGOON.d / 2);
-    const onBridge = Math.abs(x) <= bridgeHalf && Math.abs(z - FOOTBRIDGE.z) <= FOOTBRIDGE.d / 2 - 1;
     if (x > -800 && x < 900 && z > surfZ(x) - SURF.width - 12 && z < PARK.water && !inLagoon) out.push(0);
-    if (onBridge) out.push(Math.max(0, bridgeY(x)));
+    out.push(...lakeWalk.floorsAt(x, z));
     // Pier ramp and deck
     if (Math.abs(x - PIER.rampX) <= 19 && z >= PIER.rampZ0 && z <= PIER.rampZ1) {
       out.push(((z - PIER.rampZ0) / (PIER.rampZ1 - PIER.rampZ0)) * PIER.deckY);

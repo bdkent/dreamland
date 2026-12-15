@@ -109,7 +109,8 @@ export function buildChutes(ctx: BuildCtx): Chutes {
 
   // --- Boat-return incline between the slides --------------------------------
   // A narrow ramp with a center cable; the hauled boats ride it at a steady pitch.
-  const haulZ0 = zb + 14;
+  // Starts south of the lake walkway, which bridges the slides at the water's edge
+  const haulZ0 = zb + 32;
   const haulY = (z: number) => 3 + ((z - haulZ0) / (z1 - haulZ0)) * (top - 3);
   {
     const len = Math.hypot(z1 - haulZ0, top - 3);
@@ -308,9 +309,16 @@ export function buildChutes(ctx: BuildCtx): Chutes {
 
   // --- Boats ----------------------------------------------------------------
   const boats = [makeBoat(0), makeBoat(1)];
-  for (const b of boats) root.add(b.group);
+  // Moving parts are kept out of the static batching pass in look/batch.ts
+  for (const b of boats) {
+    b.group.userData.dynamic = true;
+    root.add(b.group);
+  }
   const splashes = boats.map(() => makeSplash());
-  for (const s of splashes) root.add(s);
+  for (const s of splashes) {
+    s.userData.dynamic = true;
+    root.add(s);
+  }
 
   const zLoad = z1 + 10;
   const zLip = z1 - 1;
@@ -359,10 +367,11 @@ export function buildChutes(ctx: BuildCtx): Chutes {
       y = 0.4 + Math.sin(u * Math.PI * 2) * 0.15;
     } else if ((u = stage(S.tow)) >= 0) {
       // Towed back to the foot of the incline
+      // Back along its own lane under the walkway, then across to the incline
       const k = u * u * (3 - 2 * u);
       loaded = false;
-      x = lx + (0 - lx) * k;
-      z = zEnd + (haulZ0 - zEnd) * k;
+      x = lx * (k < 0.88 ? 1 : 1 - (k - 0.88) / 0.12);
+      z = zEnd + (haulZ0 - zEnd) * Math.min(1, k / 0.88);
       y = 0.4;
     } else if ((u = stage(S.haul)) >= 0) {
       loaded = false;

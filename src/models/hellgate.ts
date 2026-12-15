@@ -4,22 +4,27 @@ import type { Block } from '../siteplan';
 
 // Hell Gate (1905-1911), on the west promenade.
 //
-// There is no photograph we can reach yet, so this follows the written
-// accounts (Themed Attraction, Mental Floss, the Coney Island History Project
-// caption "Hell Gate boat ride entrance"): an open front under a huge Satan
-// whose bat wings span the whole facade; through the open front, the queue
-// looks down on a 50 ft whirlpool that draws the boats round and down into
-// the dark-red papier-mache caverns underground. The front is modeled as a
-// rocky cave mouth framed in the same red, with the name lettered above it.
-// Proportions are interpretation; size and place come from the 1907 atlas.
+// From the souvenir book Coney Island: The People's Playground (Waite &
+// Staley, c.1906-07), plates "Hell Gate, Dreamland" (p.70) and "The West
+// Walk" (p.55), with the 1904 Bruce whirlpool patent (US 779,464) and the
+// written accounts:
+// - On the walk, a tall round-arched front lettered HELL GATE, with a wide
+//   flight of steps up into it and a dark bat-winged figure spread over the top.
+// - Beside it, the whirlpool house: a round drum faced in rough rubble stone,
+//   a moulded band, a crenellated parapet, a shallow dome, and a tall tapering
+//   lighthouse-like spire with a gallery and a flag. A horseshoe arch in the
+//   drum, lettered HELL GATE 10c, opens on the whirlpool (the patent's circular
+//   building, about as wide as it is tall).
+// - Inside, a 50 ft whirlpool: a spiral trough of wood and iron carrying the
+//   boats down to the centre, where they slip under the rim into the dark-red
+//   caverns.
+// Colors are unknown (the plates are black and white): rubble in warm dark
+// stone, the interior dark red as the written accounts say.
 
 export interface HellGate {
   update(dt: number): void;
 }
 
-const MOUTH_W = 64;
-const MOUTH_H = 36;
-const GROTTO_D = 62; // depth of the open cavern behind the mouth
 const POOL_R = 25; // 50 ft whirlpool
 const FUNNEL = 6; // how far the water drops at the center
 const BASIN = 7; // the pool is raised so the queue looks down into it
@@ -35,7 +40,6 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   root.add(g);
   const W = b.d; // facade width (along the promenade)
   const D = b.w; // building depth
-  const H = b.h;
   const toWorld = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrix);
   const bulb = (x: number, y: number, z: number) => {
     const p = toWorld(x, y, z);
@@ -46,214 +50,260 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     solid(c.x, c.z, d, w, y0 + g.position.y, y1 + g.position.y); // a quarter turn swaps the axes
   };
 
-  const red = mat(b.color, { roughness: 0.95 });
-  const rock = mat('#6e2a20', { roughness: 1, flatShading: true });
+  const rubble = rubbleMat();
+  const stone = mat('#6f5444', { roughness: 0.95 });
+  const devil = mat('#4a1a14', { roughness: 0.7 });
+  const membrane = mat('#2e110d', { roughness: 0.8, side: THREE.DoubleSide });
+  const bone = mat('#1c0b09', { roughness: 0.6 });
+  const cavern = mat('#5e1f17', { roughness: 1, side: THREE.BackSide });
   const darkRock = mat('#3a1611', { roughness: 1, flatShading: true });
-  const devil = mat('#7a1f17', { roughness: 0.7 });
-  const membrane = mat('#4a1712', { roughness: 0.8, side: THREE.DoubleSide });
-  const bone = mat('#2b0f0c', { roughness: 0.6 });
+  const dark = new THREE.MeshBasicMaterial({ color: '#0d0605' });
   // Glowing parts are made directly (not through mat) so the night tint leaves them alone.
   const ember = new THREE.MeshStandardMaterial({ color: '#ff7a2a', emissive: '#ff4a10', emissiveIntensity: 1.6, roughness: 0.5 });
   const eyes = new THREE.MeshBasicMaterial({ color: '#ffd23a', toneMapped: false });
+  const iron = mat('#2a2522', { metalness: 0.5, roughness: 0.5 });
 
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-
-  // --- Facade with the cave mouth -----------------------------------------
-  const mouth = mouthPoints(rnd);
-  const front = new THREE.Shape();
-  front.moveTo(-W / 2, 0);
-  front.lineTo(-W / 2, H);
-  // A ragged parapet line, like rock against the sky
-  for (let i = 1; i < 14; i++) front.lineTo(-W / 2 + (W * i) / 14, H + (i % 2 ? 2.5 : -1) + rnd() * 2);
-  front.lineTo(W / 2, H);
-  front.lineTo(W / 2, 0);
-  front.lineTo(-W / 2, 0);
-  front.holes.push(new THREE.Path([...mouth].reverse()));
-  const facade = new THREE.Mesh(new THREE.ExtrudeGeometry(front, { depth: 4, bevelEnabled: true, bevelThickness: 0.8, bevelSize: 0.8, bevelSegments: 1 }), red);
-  facade.position.z = -4;
-  facade.castShadow = facade.receiveShadow = true;
-  g.add(facade);
-  // Rock boulders crowding the mouth
-  const boulder = new THREE.IcosahedronGeometry(1, 0);
-  for (let i = 0; i < mouth.length; i += 2) {
-    const p = mouth[i];
-    if (p.y < 0.5 && Math.abs(p.x) < MOUTH_W / 2 - 1) continue;
-    if (p.y > MOUTH_H - 8 && Math.abs(p.x) < 26) continue; // keep the sign clear
-    const r = 1.8 + rnd() * 2;
-    const m = new THREE.Mesh(boulder, rnd() < 0.3 ? darkRock : rock);
-    m.scale.set(r, r * (0.8 + rnd() * 0.5), r * 0.6);
-    m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    const out = p.clone().setLength(p.length() + r * 1.1);
-    m.position.set(out.x, Math.max(r * 0.6, out.y), 0.8 + rnd());
-    m.castShadow = true;
-    g.add(m);
-  }
-  // Rough rock pilasters at the corners
-  for (const s of [-1, 1]) {
-    for (let y = 0; y < H; y += 5) {
-      const m = new THREE.Mesh(boulder, rock);
-      const r = 3.5 + rnd() * 1.5;
-      m.scale.set(r, 3.2, r * 0.8);
-      m.rotation.set(rnd(), rnd() * 3, rnd());
-      m.position.set(s * (W / 2 - 3), y + 2.5, 0.5);
-      g.add(m);
+  // --- The winged front on the walk -----------------------------------------
+  const FW = 40, FH = 40, FD = 18; // front width, height, depth
+  const fx = -W / 2 + FW / 2; // at the south end of the frontage (left, seen from the walk)
+  {
+    const archW = 26, archH = 32;
+    const s = new THREE.Shape();
+    s.moveTo(-FW / 2, 0); s.lineTo(FW / 2, 0); s.lineTo(FW / 2, FH); s.lineTo(-FW / 2, FH); s.lineTo(-FW / 2, 0);
+    s.holes.push(new THREE.Path(horseshoe(archW, archH, 0.15).reverse()));
+    const front = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false }), rubble);
+    front.position.set(fx, 0, -3);
+    front.castShadow = front.receiveShadow = true;
+    g.add(front);
+    // Arch moulding with HELL GATE lettered round its head
+    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape(horseshoe(archW + 3, archH + 1.5, 0.15), horseshoe(archW, archH, 0.15)), { depth: 1, bevelEnabled: false }), stone);
+    ring.position.set(fx, 0, 0);
+    g.add(ring);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(20, 4), new THREE.MeshStandardMaterial({ map: signTexture('HELL  GATE'), roughness: 0.7, transparent: true }));
+    sign.position.set(fx, archH - 9, -2);
+    g.add(sign);
+    // The passage behind, dark, with the steps rising into it
+    g.add(box(FW, FH, FD - 3, stone, fx, 0, -3 - (FD - 3) / 2));
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(archW, archH), dark);
+    hole.position.set(fx, archH / 2, -FD + 0.2);
+    g.add(hole);
+    for (let k = 0; k < 8; k++) g.add(box(archW + 4 - k * 0.4, 0.6 * (k + 1), 1.3, stone, fx, 0, 9 - k * 1.3));
+    g.add(box(archW, 4.8, FD - 3, stone, fx, 0, -3 - (FD - 3) / 2 + 0.1));
+    // Parapet and band
+    g.add(box(FW + 2, 2, 4, stone, fx, FH - 6, 0.5));
+    g.add(box(FW + 1, 1.4, FD + 1, stone, fx, FH, -FD / 2));
+    solidL(fx - FW / 2 + 3.5, -FD / 2, 7, FD, 0, FH);
+    solidL(fx + FW / 2 - 3.5, -FD / 2, 7, FD, 0, FH);
+    solidL(fx, -FD + 2, archW, 4, 0, FH);
+    // Bulbs: the arch, the parapet line and the corners
+    const hs = horseshoe(archW + 5, archH + 3, 0.15);
+    for (let i = 0; i < hs.length; i += 1) if (hs[i].y > 0.5) bulb(fx + hs[i].x, hs[i].y, 1.4);
+    for (let x = -FW / 2; x <= FW / 2; x += 2) bulb(fx + x, FH + 1.6, 1);
+    for (const sx of [-1, 1]) for (let y = 2; y < FH; y += 2.2) bulb(fx + sx * (FW / 2 + 0.3), y, 0.6);
+    // Braziers either side of the steps
+    for (const sx of [-1, 1]) {
+      g.add(box(3.5, 5, 3.5, darkRock, fx + sx * (archW / 2 + 5), 0, 8));
+      solidL(fx + sx * (archW / 2 + 5), 8, 3.5, 3.5, 0, 10);
     }
   }
-  // Bulbs around the mouth and along the parapet
-  for (let i = 0; i < mouth.length; i++) {
-    const p = mouth[i];
-    if (p.y > 0.5) bulb(p.x * 1.08, p.y * 1.04, 1.5);
+  const flames: THREE.Mesh[] = [];
+  for (const sx of [-1, 1]) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 7), ember);
+    f.position.set(fx + sx * (26 / 2 + 5), 7.5, 8);
+    f.userData.dynamic = true;
+    g.add(f);
+    flames.push(f);
   }
-  for (let x = -W / 2; x <= W / 2; x += 2.2) bulb(x, H + 0.5, 0.6);
-  for (const s of [-1, 1]) for (let y = 2; y < H; y += 2.2) bulb(s * (W / 2 + 0.4), y, 0.6);
-
-  // The name over the mouth
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 8), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.7 }));
-  sign.position.set(0, MOUTH_H + 5.5, 2.6);
-  g.add(sign);
-
-  // --- Satan and his wings ----------------------------------------------------
-  const satan = buildSatan(devil, membrane, bone, eyes, W);
-  satan.position.set(0, H - 6, -2);
+  // The bat-winged figure spread over the front
+  const satan = buildSatan(devil, membrane, bone, eyes, 58);
+  satan.scale.setScalar(0.8);
+  satan.position.set(fx, FH - 4, -4);
   g.add(satan);
-  // Outline the wings in bulbs
-  satan.updateMatrixWorld(true);
-  const tmp = new THREE.Vector3();
+  satan.updateMatrix();
   for (const tip of satan.userData.bones as [THREE.Vector3, THREE.Vector3][]) {
-    for (let t = 0; t <= 1.001; t += 0.06) {
-      tmp.lerpVectors(tip[0], tip[1], t);
-      const p = tmp.clone().applyMatrix4(satan.matrix);
+    for (let t = 0; t <= 1.001; t += 0.07) {
+      const p = new THREE.Vector3().lerpVectors(tip[0], tip[1], t).applyMatrix4(satan.matrix);
       bulb(p.x, p.y, p.z + 1);
     }
   }
 
-  // --- Cavern behind the mouth, open to the promenade -------------------------
-  const gw = MOUTH_W + 8;
-  // Side walls, back and roof of the grotto, then the solid body of the building
-  for (const s of [-1, 1]) {
-    g.add(box((W - gw) / 2, H, GROTTO_D, red, s * (gw / 2 + (W - gw) / 4), 0, -4 - GROTTO_D / 2));
-    solidL(s * (gw / 2 + (W - gw) / 4), -4 - GROTTO_D / 2, (W - gw) / 2, GROTTO_D, 0, H);
+  // --- The whirlpool house: rubble drum, dome and spire ------------------------
+  const R = 32; // drum radius
+  const DH = 38; // drum height
+  const dx = W / 2 - R - 1, dz = -R - 6; // drum center
+  const archW = 24, archH = 27;
+  const archHalf = Math.asin((archW / 2 + 3) / R);
+  const N = 56;
+  const seg = (2 * Math.PI * R) / N + 0.3;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    // Angle measured from the front (+z) of the drum
+    const fromFront = Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2));
+    const y0 = Math.abs(fromFront) < archHalf ? archH + 4 : 0;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(seg, DH - y0, 2), rubble);
+    panel.position.set(dx + Math.cos(a) * R, y0 + (DH - y0) / 2, dz + Math.sin(a) * R);
+    panel.rotation.y = -a + Math.PI / 2;
+    panel.castShadow = panel.receiveShadow = true;
+    g.add(panel);
   }
-  g.add(box(W, H, D - GROTTO_D - 4, red, 0, 0, -4 - GROTTO_D - (D - GROTTO_D - 4) / 2));
-  solidL(0, -4 - GROTTO_D - (D - GROTTO_D - 4) / 2, W, D - GROTTO_D - 4, 0, H);
-  g.add(box(gw, 3, GROTTO_D, red, 0, H - 3, -4 - GROTTO_D / 2));
-  for (const s of [-1, 1]) {
-    solidL(s * (MOUTH_W / 2 + 2), -2, (W - MOUTH_W) / 2 - 2, 5, 0, H + 30);
+  // A flat frontispiece round the horseshoe arch
+  {
+    const pw = archW + 8, ph = archH + 4;
+    const s = new THREE.Shape();
+    s.moveTo(-pw / 2, 0); s.lineTo(pw / 2, 0); s.lineTo(pw / 2, ph); s.lineTo(-pw / 2, ph); s.lineTo(-pw / 2, 0);
+    s.holes.push(new THREE.Path(horseshoe(archW, archH, 0.2).reverse()));
+    const fp = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false }), rubble);
+    fp.position.set(dx, 0, dz + R - 2.2);
+    fp.castShadow = true;
+    g.add(fp);
+    const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(ringShape(horseshoe(archW + 2.4, archH + 1.2, 0.2), horseshoe(archW, archH, 0.2)), { depth: 0.8, bevelEnabled: false }), stone);
+    ring.position.set(dx, 0, dz + R + 0.8);
+    g.add(ring);
+    const hs = horseshoe(archW + 4, archH + 2.4, 0.2);
+    for (const p of hs) if (p.y > 0.5) bulb(dx + p.x, p.y, dz + R + 1.8);
+    // HELL GATE 10c in bulbs across the head of the arch, as in the plate
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.5), new THREE.MeshStandardMaterial({ map: signTexture('HELL GATE 10¢'), roughness: 0.7, transparent: true }));
+    sign.position.set(dx, archH - 7, dz + R - 1);
+    g.add(sign);
+    // Platform and rail across the opening
+    g.add(box(archW + 6, 1, 6, stone, dx, 0, dz + R + 2));
+    g.add(box(archW - 2, 0.3, 0.3, iron, dx, 4, dz + R + 4.5));
   }
-  // Craggy lining of the cavern
-  for (let i = 0; i < 70; i++) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    const along = -6 - rnd() * (GROTTO_D - 4);
-    const onBack = i % 5 === 0;
-    const r = 3 + rnd() * 4;
-    const m = new THREE.Mesh(boulder, rnd() < 0.5 ? rock : darkRock);
-    m.scale.set(r, r * (0.7 + rnd() * 0.6), r);
-    m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    if (onBack) m.position.set((rnd() < 0.5 ? -1 : 1) * (12 + rnd() * (gw / 2 - 12)), rnd() * 12, -4 - GROTTO_D + 1);
-    else m.position.set(side * (gw / 2 - 1 - rnd() * 1.5), rnd() * (H - 4), along);
+  // Moulded band, parapet and battlements
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.2, R + 1.2, 1.6, N, 1, true), stone);
+  band.position.set(dx, DH - 9, dz);
+  g.add(band);
+  const parapet = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 2.4, N, 1, true), rubble);
+  parapet.position.set(dx, DH + 1.2, dz);
+  g.add(parapet);
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, 2.4), rubble);
+    m.position.set(dx + Math.cos(a) * (R + 0.6), DH + 3.7, dz + Math.sin(a) * (R + 0.6));
+    m.rotation.y = -a + Math.PI / 2;
     g.add(m);
   }
-  for (let i = 0; i < 26; i++) {
-    // Stalactites from the cavern roof
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    bulb(dx + Math.cos(a) * (R + 2), DH + 5.4, dz + Math.sin(a) * (R + 2));
+    bulb(dx + Math.cos(a) * (R + 2.2), DH - 8.2, dz + Math.sin(a) * (R + 2.2));
+  }
+  // Shallow dome
+  const domeH = 12;
+  const domeGeo = new THREE.SphereGeometry(R - 0.5, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeo.scale(1, domeH / (R - 0.5), 1);
+  const dome = new THREE.Mesh(domeGeo, mat('#7a6a5c', { roughness: 0.8 }));
+  dome.position.set(dx, DH, dz);
+  dome.castShadow = true;
+  g.add(dome);
+  // Spire: a collar with little windows, a tall tapering rubble shaft, gallery, cap and flag
+  const sy = DH + domeH - 1.5;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 4.5, 20), stone);
+  collar.position.set(dx, sy + 2.25, dz);
+  g.add(collar);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 0.4), dark);
+    w.position.set(dx + Math.cos(a) * 7.5, sy + 2.4, dz + Math.sin(a) * 7.5);
+    w.rotation.y = -a + Math.PI / 2;
+    g.add(w);
+  }
+  const SH = 34;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.6, SH, 20), rubble);
+  shaft.position.set(dx, sy + 4.5 + SH / 2, dz);
+  shaft.castShadow = true;
+  g.add(shaft);
+  const gy = sy + 4.5 + SH;
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.2, 1.6, 20), stone);
+  gallery.position.set(dx, gy + 0.8, dz);
+  g.add(gallery);
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 4, 16), stone);
+  lantern.position.set(dx, gy + 3.6, dz);
+  g.add(lantern);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.8, 16), stone);
+  cap.position.set(dx, gy + 6, dz);
+  g.add(cap);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 22, 6), iron);
+  pole.position.set(dx, gy + 17, dz);
+  g.add(pole);
+  const pennant = new THREE.Mesh(new THREE.PlaneGeometry(9, 4.5, 6, 1), new THREE.MeshStandardMaterial({ map: pennantTexture(), side: THREE.DoubleSide, roughness: 0.8 }));
+  {
+    const pos = pennant.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      pos.setY(i, pos.getY(i) * (1 - (x + 4.5) / 12)); // taper to a point
+      pos.setZ(i, Math.sin(x * 0.7) * 0.5);
+    }
+    pennant.geometry.computeVertexNormals();
+  }
+  pennant.position.set(dx + 4.6, gy + 25, dz);
+  g.add(pennant);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    for (let t = 0; t <= 1.001; t += 0.08) {
+      const r = 5.8 - 2.2 * t;
+      bulb(dx + Math.cos(a) * r, sy + 4.5 + SH * t, dz + Math.sin(a) * r);
+    }
+  }
+  // Collision: the drum, leaving the arch platform open
+  solidL(dx, dz - 6, 2 * R, 2 * R - 10, 0, DH + 6);
+  for (const sx of [-1, 1]) solidL(dx + sx * (R * 0.75), dz + R - 6, R * 0.5, 12, 0, DH);
+
+  // Plain mass filling the rest of the lot behind the front
+  const backW = W - FW - 0.5;
+  void backW;
+  g.add(box(FW, 30, D - FD - 2, stone, fx, 0, -FD - (D - FD - 2) / 2));
+  solidL(fx, -FD - (D - FD - 2) / 2, FW, D - FD - 2, 0, 30);
+  // A rubble wall linking the winged front to the drum along the walk
+  const gap0 = fx + FW / 2, gap1 = dx - R * 0.8;
+  if (gap1 > gap0) {
+    g.add(box(gap1 - gap0, 26, 3, rubble, (gap0 + gap1) / 2, 0, -4));
+    solidL((gap0 + gap1) / 2, -4, gap1 - gap0, 3, 0, 26);
+  }
+
+  // --- Inside the drum: the cavern and the whirlpool --------------------------
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.2, R - 1.2, DH, N, 1, true), cavern);
+  inner.position.set(dx, DH / 2, dz);
+  g.add(inner);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R - 1, 40), mat('#3a2620', { roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(dx, 0.07, dz);
+  g.add(floor);
+  const ceiling = new THREE.Mesh(new THREE.CircleGeometry(R - 1, 40), mat('#2a0f0b', { roughness: 1, side: THREE.DoubleSide }));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(dx, DH - 0.5, dz);
+  g.add(ceiling);
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 22; i++) {
     const s = new THREE.Mesh(new THREE.ConeGeometry(1 + rnd() * 1.4, 4 + rnd() * 7, 5), darkRock);
     s.rotation.x = Math.PI;
-    s.position.set((rnd() - 0.5) * (gw - 6), H - 5 - rnd() * 2, -8 - rnd() * (GROTTO_D - 10));
+    const a = rnd() * Math.PI * 2, r = 6 + rnd() * (R - 10);
+    s.position.set(dx + Math.cos(a) * r, DH - 4 - rnd() * 2, dz + Math.sin(a) * r);
     g.add(s);
   }
-  // Scorched floor of the cavern
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(gw, GROTTO_D), mat('#3a2620', { roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0.07, -4 - GROTTO_D / 2);
-  floor.receiveShadow = true;
-  g.add(floor);
   // Dark tunnel at the back where the boats go under
-  const tunnel = new THREE.Mesh(new THREE.CircleGeometry(10, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#0d0605' }));
-  tunnel.position.set(0, BASIN - 1, -4 - GROTTO_D + 2.2);
+  const tunnel = new THREE.Mesh(new THREE.CircleGeometry(9, 20, 0, Math.PI), dark);
+  tunnel.position.set(dx, BASIN - 1, dz - R + 1.4);
   g.add(tunnel);
 
-  // The pool is raised and raked toward the mouth, like a stage, so the queue can look down into it
-  const poolZ = -4 - GROTTO_D / 2 - 2;
-  const rake = new THREE.Group();
-  rake.position.set(0, BASIN, poolZ);
-  rake.rotation.x = 0.17;
-  g.add(rake);
-  const pg = new THREE.Group(); // children use the same coordinates as g
-  pg.position.set(0, -BASIN, -poolZ);
-  rake.add(pg);
-  const walk = mat('#5b4a3a', { roughness: 0.9 });
-  const galZ = poolZ + POOL_R + 6;
-  g.add(box(MOUTH_W - 6, 0.5, 8, walk, 0, 0, galZ));
-  const iron = mat('#2a2522', { metalness: 0.5, roughness: 0.5 });
-  g.add(box(MOUTH_W - 12, 0.4, 0.4, iron, 0, 3.4, galZ - 3.8));
-  for (let x = -MOUTH_W / 2 + 6; x <= MOUTH_W / 2 - 6; x += 4) g.add(box(0.3, 3.4, 0.3, iron, x, 0, galZ - 3.8));
-  solidL(0, galZ - 3.8, MOUTH_W - 12, 1, 0, 4);
-  solidL(0, poolZ, gw, POOL_R * 2 + 4, 0, BASIN + 6);
-  // Rock wall of the basin
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(POOL_R + 2, POOL_R + 3, BASIN + 8, 40, 1, true), rock);
-  basin.position.set(0, (BASIN - 8) / 2, poolZ);
-  pg.add(basin);
-
-  // --- The whirlpool ----------------------------------------------------------
-  const prof: THREE.Vector2[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const t = i / 16;
-    const r = POOL_R - (POOL_R - 2.5) * t;
-    prof.push(new THREE.Vector2(r, BASIN - 0.6 - FUNNEL * t ** 2.2));
-  }
-  const swirl = swirlTexture();
-  const pool = new THREE.Mesh(
-    new THREE.LatheGeometry(prof, 48),
-    new THREE.MeshStandardMaterial({ color: '#4b6a6c', map: swirl, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide }),
-  );
-  pool.position.set(0, 0, poolZ);
-  pg.add(pool);
-  const curb = new THREE.Mesh(new THREE.TorusGeometry(POOL_R + 0.6, 0.9, 6, 48), darkRock);
-  curb.rotation.x = Math.PI / 2;
-  curb.position.set(0, BASIN, poolZ);
-  pg.add(curb);
-  const drain = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.2, 16), new THREE.MeshBasicMaterial({ color: '#050303' }));
-  drain.position.set(0, BASIN - 0.55 - FUNNEL, poolZ);
-  pg.add(drain);
-  // The iron-and-wood trough the boats follow, spiralling down
-  const spiral: THREE.Vector3[] = [];
+  const poolZ = dz - 2;
+  const pg = rakedPool(g, dx, poolZ, darkRock);
+  const swirl = pg.userData.swirl as THREE.Texture;
+  const funnelY = pg.userData.funnelY as (r: number) => number;
   const turns = 2.25;
-  const funnelY = (r: number) => BASIN - 0.6 - FUNNEL * ((POOL_R - r) / (POOL_R - 2.5)) ** 2.2;
-  for (let i = 0; i <= 120; i++) {
-    const t = i / 120;
-    const r = POOL_R - 2 - (POOL_R - 6) * t;
-    const a = t * turns * Math.PI * 2;
-    spiral.push(new THREE.Vector3(Math.cos(a) * r, funnelY(r) + 0.5, poolZ + Math.sin(a) * r));
-  }
-  for (const off of [-1.8, 1.8]) {
-    const pts = spiral.map((p) => {
-      const rx = p.x, rz = p.z - poolZ;
-      const k = (Math.hypot(rx, rz) + off) / Math.hypot(rx, rz);
-      return new THREE.Vector3(rx * k, p.y, poolZ + rz * k);
-    });
-    pg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.3, 5), iron));
-  }
 
-  // Embers and braziers either side of the mouth
-  const flames: THREE.Mesh[] = [];
-  for (const s of [-1, 1]) {
-    g.add(box(4, 6, 4, darkRock, s * (MOUTH_W / 2 + 5), 0, 4));
-    const f = new THREE.Mesh(new THREE.ConeGeometry(2, 6, 7), ember);
-    f.position.set(s * (MOUTH_W / 2 + 5), 9, 4);
-    g.add(f);
-    flames.push(f);
-    solidL(s * (MOUTH_W / 2 + 5), 4, 4, 4, 0, 12);
-  }
   // A red glow across the cavern floor
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(POOL_R + 6, 32), new THREE.MeshBasicMaterial({ color: '#ff3a10', transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(POOL_R + 4, 32), new THREE.MeshBasicMaterial({ color: '#ff3a10', transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.rotation.x = -Math.PI / 2;
-  glow.position.set(0, BASIN + 0.6, poolZ);
+  glow.position.set(dx, BASIN + 0.6, poolZ);
   pg.add(glow);
 
   // --- Boats circling down ---------------------------------------------------
   const boats: THREE.Group[] = [];
   for (let i = 0; i < 3; i++) {
     const bt = smallBoat(i);
+    bt.userData.dynamic = true;
     pg.add(bt);
     boats.push(bt);
   }
@@ -268,7 +318,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
       const r = POOL_R - 2 - (POOL_R - 6) * s;
       const a = s * turns * Math.PI * 2;
       const bt = boats[i];
-      bt.position.set(Math.cos(a) * r, funnelY(r) + 0.6, poolZ + Math.sin(a) * r);
+      bt.position.set(dx + Math.cos(a) * r, funnelY(r) + 0.6, poolZ + Math.sin(a) * r);
       bt.rotation.y = -a; // bow along the direction of travel
       bt.rotation.z = -0.25 * s;
       bt.visible = s < 0.96;
@@ -278,32 +328,159 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
       flames[i].scale.set(1 / k, k, 1 / k);
     }
   }
+  // Lay the rubble texture out in feet, so stones are the same size on every face
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material === rubble) feetUV(m);
+  });
   update(0);
   return { update };
 }
 
-/** The outline of the cave mouth: a rough round arch, MOUTH_W wide and MOUTH_H high. */
-function mouthPoints(rnd: () => number) {
-  const pts: THREE.Vector2[] = [];
-  const hw = MOUTH_W / 2;
-  const spring = MOUTH_H - hw * 0.6;
-  pts.push(new THREE.Vector2(-hw, 0));
-  for (let y = 4; y < spring; y += 4) pts.push(new THREE.Vector2(-hw + (rnd() - 0.5) * 2.4, y));
-  const n = 22;
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI - (i / n) * Math.PI;
-    const j = i === 0 || i === n ? 0 : (rnd() - 0.5) * 2.6;
-    pts.push(new THREE.Vector2(Math.cos(a) * (hw + j), spring + Math.sin(a) * (hw * 0.6 + j)));
+/** Planar UVs in feet (one tile = 10 ft), chosen per vertex by the dominant normal axis. */
+function feetUV(m: THREE.Mesh) {
+  m.updateMatrix();
+  let geo = m.geometry;
+  if (geo.index) geo = m.geometry = geo.toNonIndexed();
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  const uv = new Float32Array(pos.count * 2);
+  const p = new THREE.Vector3(), n = new THREE.Vector3();
+  const nm = new THREE.Matrix3().getNormalMatrix(m.matrix);
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(m.matrix);
+    n.fromBufferAttribute(nor, i).applyMatrix3(nm);
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    const [u, v] = ay > ax && ay > az ? [p.x, p.z] : ax > az ? [p.z, p.y] : [p.x, p.y];
+    uv[i * 2] = u / 10;
+    uv[i * 2 + 1] = v / 10;
   }
-  for (let y = spring - 4; y > 0; y -= 4) pts.push(new THREE.Vector2(hw + (rnd() - 0.5) * 2.4, y));
-  pts.push(new THREE.Vector2(hw, 0));
-  return pts;
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
 /**
- * Satan: a horned bust rising over the parapet, arms flung out along the tops
- * of two bat wings that together span the facade. Faces +z.
+ * The whirlpool, raised and raked toward the arch like a stage so the queue can
+ * look down into it. Returns a group whose children use the same coordinates as `g`.
  */
+function rakedPool(g: THREE.Group, cx: number, cz: number, rock: THREE.Material) {
+  const rake = new THREE.Group();
+  rake.position.set(cx, BASIN, cz);
+  rake.rotation.x = 0.17;
+  g.add(rake);
+  const pg = new THREE.Group();
+  pg.position.set(-cx, -BASIN, -cz);
+  rake.add(pg);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(POOL_R + 2, POOL_R + 3, BASIN + 8, 40, 1, true), rock);
+  basin.position.set(cx, (BASIN - 8) / 2, cz);
+  pg.add(basin);
+  const prof: THREE.Vector2[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    prof.push(new THREE.Vector2(POOL_R - (POOL_R - 2.5) * t, BASIN - 0.6 - FUNNEL * t ** 2.2));
+  }
+  const swirl = swirlTexture();
+  const pool = new THREE.Mesh(
+    new THREE.LatheGeometry(prof, 48),
+    new THREE.MeshStandardMaterial({ color: '#4b6a6c', map: swirl, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide }),
+  );
+  pool.position.set(cx, 0, cz);
+  pg.add(pool);
+  const curb = new THREE.Mesh(new THREE.TorusGeometry(POOL_R + 0.6, 0.9, 6, 48), rock);
+  curb.rotation.x = Math.PI / 2;
+  curb.position.set(cx, BASIN, cz);
+  pg.add(curb);
+  const drain = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.2, 16), new THREE.MeshBasicMaterial({ color: '#050303' }));
+  drain.position.set(cx, BASIN - 0.55 - FUNNEL, cz);
+  pg.add(drain);
+  // The iron-and-wood trough the boats follow, spiralling down
+  const funnelY = (r: number) => BASIN - 0.6 - FUNNEL * ((POOL_R - r) / (POOL_R - 2.5)) ** 2.2;
+  const iron = mat('#2a2522', { metalness: 0.5, roughness: 0.5 });
+  for (const off of [-1.8, 1.8]) {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120;
+      const r = POOL_R - 2 - (POOL_R - 6) * t + off;
+      const a = t * 2.25 * Math.PI * 2;
+      pts.push(new THREE.Vector3(cx + Math.cos(a) * r, funnelY(r - off) + 0.5, cz + Math.sin(a) * r));
+    }
+    pg.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 200, 0.3, 5), iron));
+  }
+  pg.userData.swirl = swirl;
+  pg.userData.funnelY = funnelY;
+  return pg;
+}
+
+/** A horseshoe arch outline, `w` wide and `h` high; `pinch` narrows the opening at the springing. */
+function horseshoe(w: number, h: number, pinch: number) {
+  const r = w / 2;
+  const cy = h - r;
+  const extra = Math.asin(Math.min(0.9, pinch * 2)); // how far past the half-circle the arc runs
+  const foot = Math.cos(extra) * r;
+  const footY = cy - Math.sin(extra) * r;
+  const pts: THREE.Vector2[] = [new THREE.Vector2(-foot, 0), new THREE.Vector2(-foot, footY)];
+  const n = 24;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI + extra - (i / n) * (Math.PI + 2 * extra);
+    pts.push(new THREE.Vector2(Math.cos(a) * r, cy + Math.sin(a) * r));
+  }
+  pts.push(new THREE.Vector2(foot, footY), new THREE.Vector2(foot, 0));
+  return pts;
+}
+
+/** A flat band between two arch outlines (outer and inner), open at the bottom. */
+function ringShape(outer: THREE.Vector2[], inner: THREE.Vector2[]) {
+  return new THREE.Shape([...outer, ...[...inner].reverse()]);
+}
+
+let rubbleCache: THREE.MeshStandardMaterial | null = null;
+/** Rough rubble facing: irregular stones in mortar, tiled in world feet by UV. */
+function rubbleMat() {
+  if (rubbleCache) return rubbleCache;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#6a5648';
+  g.fillRect(0, 0, 256, 256);
+  let seed = 5;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let row = 0; row < 12; row++) {
+    let x = -rnd() * 20;
+    const y = row * 22;
+    while (x < 256) {
+      const w = 14 + rnd() * 22, h = 15 + rnd() * 8;
+      const l = 0.75 + rnd() * 0.5;
+      g.fillStyle = `rgb(${Math.round(158 * l)},${Math.round(128 * l)},${Math.round(108 * l)})`;
+      g.beginPath();
+      g.ellipse(x + w / 2, y + h / 2 + 2, w / 2, h / 2, (rnd() - 0.5) * 0.4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(255,240,220,0.12)';
+      g.beginPath();
+      g.ellipse(x + w / 2 - 2, y + h / 2, w / 3, h / 4, 0, 0, Math.PI * 2);
+      g.fill();
+      x += w + 2;
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  rubbleCache = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
+  return rubbleCache;
+}
+
+function pennantTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#9e2a1e';
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#f2e6c8';
+  g.font = 'bold 44px Georgia, serif';
+  g.textBaseline = 'middle';
+  g.fillText('HELL', 26, 66);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function buildSatan(skin: THREE.Material, membrane: THREE.Material, bone: THREE.Material, eyeMat: THREE.Material, span: number) {
   const g = new THREE.Group();
   const torso = new THREE.Mesh(
@@ -460,21 +637,22 @@ function swirlTexture() {
   return t;
 }
 
-function signTexture() {
+function signTexture(text: string) {
   const c = document.createElement('canvas');
-  c.width = 1024; c.height = 180;
+  c.width = 1024; c.height = 220;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#1a0b08';
-  g.fillRect(0, 0, 1024, 180);
-  const grad = g.createLinearGradient(0, 30, 0, 160);
-  grad.addColorStop(0, '#ffd34a');
-  grad.addColorStop(0.6, '#ff6a1a');
-  grad.addColorStop(1, '#b3180c');
-  g.fillStyle = grad;
-  g.font = 'bold 132px Georgia, serif';
+  g.clearRect(0, 0, 1024, 220);
+  g.font = 'bold 150px Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('HELL  GATE', 512, 96, 980);
+  g.lineWidth = 14;
+  g.strokeStyle = 'rgba(20,8,6,0.85)';
+  g.strokeText(text, 512, 116, 980);
+  const grad = g.createLinearGradient(0, 40, 0, 190);
+  grad.addColorStop(0, '#fff2c8');
+  grad.addColorStop(1, '#ffb25a');
+  g.fillStyle = grad;
+  g.fillText(text, 512, 116, 980);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
