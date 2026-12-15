@@ -1,0 +1,529 @@
+import * as THREE from 'three';
+import { BuildCtx, box, cornice, labelSprite, mat, roundArchShape, turret } from '../kit';
+import { CHUTES, GOLD, LAGOON, STAFF_WHITE } from '../siteplan';
+
+// The double Shoot-the-Chutes.
+//
+// Read from "Shooting the chutes, Dreamland" (1905), "Dreamland from the
+// chutes" (Detroit Publishing, c.1905) and the general views of the lake:
+// two side-by-side slides on a tall timber trestle run from a station out
+// over the beach (96 ft up) down into the south end of the lake, flattening
+// in a short dip so the flat-bottomed boats skip across the water toward the
+// tower. Between the slides a cable incline hauls the empty boats back up.
+// The station is a white staff pavilion with an arched mouth for each slide,
+// a central tower with a cupola and flags, and the name across the front.
+// Boats are 20-passenger scows with an upturned bow; a boatman stands at the
+// stern to steer.
+
+const LANE_OUTER = 23; // outer edge of each slide, ft from the centerline
+const LANE_INNER = 5;
+const DECK = 1.5; // thickness of the slide floor
+const DIP = 0.14; // fraction of the run spent curving out at the bottom
+
+/** z where the slide meets the water: just inside the south end of the lake. */
+const zFoot = () => Math.min(CHUTES.z0, LAGOON.z + LAGOON.d / 2) - 6;
+
+/** Height of the slide floor at z. Straight incline, easing to level at the foot. */
+export function chuteY(z: number) {
+  const zb = zFoot();
+  const u = THREE.MathUtils.clamp((z - zb) / (CHUTES.z1 - zb), 0, 1);
+  const f = u < DIP ? (u * u) / (2 * DIP) : u - DIP / 2;
+  return 1 + (CHUTES.top - 1) * (f / (1 - DIP / 2));
+}
+
+/** Timber members gathered into one instanced mesh. */
+class Beams {
+  private mats: THREE.Matrix4[] = [];
+  private q = new THREE.Quaternion();
+  private up = new THREE.Vector3(0, 1, 0);
+  add(a: THREE.Vector3, b: THREE.Vector3, t = 1.2) {
+    const d = b.clone().sub(a);
+    const len = d.length();
+    if (len < 0.01) return;
+    this.q.setFromUnitVectors(this.up, d.normalize());
+    const m = new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), this.q.clone(), new THREE.Vector3(t, len, t));
+    this.mats.push(m);
+  }
+  build(material: THREE.Material) {
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, this.mats.length);
+    this.mats.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+}
+
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/**
+ * A strip following the slide profile, `width` wide starting at x0, from the
+ * foot to the top. `y0`/`y1` are offsets below/above the floor line.
+ */
+function profileStrip(x0: number, width: number, y0: number, y1: number, m: THREE.Material, zStart = zFoot() - 2) {
+  const pts: [number, number][] = [];
+  const n = 60;
+  for (let i = 0; i <= n; i++) {
+    const z = zStart + ((CHUTES.z1 - zStart) * i) / n;
+    pts.push([z, chuteY(z)]);
+  }
+  const s = new THREE.Shape();
+  // Shape x is -z so that, turned by +90 degrees about y, it runs along world z.
+  pts.forEach(([z, y], i) => (i ? s.lineTo(-z, y + y1) : s.moveTo(-z, y + y1)));
+  for (let i = pts.length - 1; i >= 0; i--) s.lineTo(-pts[i][0], pts[i][1] + y0);
+  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: false }), m);
+  mesh.rotation.y = Math.PI / 2;
+  mesh.position.x = x0;
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+export interface Chutes {
+  label: THREE.Sprite;
+  update(dt: number): void;
+}
+
+export function buildChutes(ctx: BuildCtx): Chutes {
+  const { root, bulbs, balusters, solid } = ctx;
+  const { z1, top, laneX, laneW } = CHUTES;
+  const zb = zFoot();
+  const white = mat(STAFF_WHITE);
+  const trim = mat('#e6dfcf');
+  const gold = mat(GOLD, { metalness: 0.7, roughness: 0.35 });
+  const timber = mat('#b7a888', { roughness: 0.95 });
+  const slideWood = mat('#9a8466', { roughness: 0.8 });
+  const iron = mat('#3b3a37', { metalness: 0.6, roughness: 0.4 });
+  const dark = mat('#2c2a27', { roughness: 0.7 });
+
+  // --- The two slides ---------------------------------------------------------
+  for (const lx of laneX) {
+    const x0 = lx - laneW / 2;
+    root.add(profileStrip(x0, laneW, -DECK, 0, slideWood));
+    // Sideboards, painted white, and two iron runners for the boats' keels
+    for (const s of [-1, 1]) {
+      const ex = lx + (s * laneW) / 2;
+      root.add(profileStrip(ex - 0.5, 1, -DECK, 3.2, white));
+      bulbs.line({ x: ex, y: chuteY(zb + 30) + 3.6, z: zb + 30 }, { x: ex, y: top + 3.6, z: z1 }, 3);
+    }
+    for (const rx of [-3, 3]) root.add(profileStrip(lx + rx - 0.25, 0.5, 0, 0.35, iron));
+  }
+
+  // --- Boat-return incline between the slides --------------------------------
+  // A narrow ramp with a center cable; the hauled boats ride it at a steady pitch.
+  const haulZ0 = zb + 14;
+  const haulY = (z: number) => 3 + ((z - haulZ0) / (z1 - haulZ0)) * (top - 3);
+  {
+    const len = Math.hypot(z1 - haulZ0, top - 3);
+    const pitch = Math.atan2(top - 3, z1 - haulZ0);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(7, 1, len), timber);
+    ramp.position.set(0, (haulY(haulZ0) + haulY(z1)) / 2 - 0.5, (haulZ0 + z1) / 2);
+    ramp.rotation.x = -pitch;
+    ramp.castShadow = ramp.receiveShadow = true;
+    root.add(ramp);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, len, 4), iron);
+    cable.rotation.x = Math.PI / 2 - pitch;
+    cable.position.set(0, (haulY(haulZ0) + haulY(z1)) / 2 + 0.4, (haulZ0 + z1) / 2);
+    root.add(cable);
+    // Foot of the incline: a small landing stage in the water
+    root.add(box(12, 2.5, 16, timber, 0, 0, haulZ0 - 4));
+  }
+
+  // --- Timber trestle -------------------------------------------------------
+  const beams = new Beams();
+  const xs = [-LANE_OUTER, -LANE_INNER, LANE_INNER, LANE_OUTER];
+  const BENT = 16;
+  let prev: { z: number; levels: number[] } | null = null;
+  for (let z = zb + 24; z <= z1 + 0.1; z += BENT) {
+    const yTop = chuteY(z) - DECK;
+    const splay = (yTop + 2) * 0.1; // outer posts lean out, wider at the foot
+    const base = -2;
+    const foot = (x: number) => (Math.abs(x) === LANE_OUTER ? Math.sign(x) * (LANE_OUTER + splay) : x);
+    for (const x of xs) beams.add(v(foot(x), base, z), v(x, yTop, z), 1.4);
+    // Cap beam under the slides
+    beams.add(v(-LANE_OUTER - 1, yTop - 0.6, z), v(LANE_OUTER + 1, yTop - 0.6, z), 1.2);
+    // Horizontal ties and X bracing every 18 ft
+    const levels: number[] = [];
+    for (let y = base + 2; y < yTop - 6; y += 18) levels.push(y);
+    levels.push(yTop - 0.6);
+    const xAt = (x: number, y: number) => {
+      const fx = foot(x);
+      return fx + (x - fx) * ((y - base) / (yTop - base));
+    };
+    for (let i = 0; i < levels.length; i++) {
+      const y = levels[i];
+      beams.add(v(xAt(-LANE_OUTER, y), y, z), v(xAt(LANE_OUTER, y), y, z), 0.9);
+      if (i + 1 < levels.length) {
+        const y2 = levels[i + 1];
+        for (const [a, b] of [[-LANE_OUTER, -LANE_INNER], [LANE_INNER, LANE_OUTER]]) {
+          beams.add(v(xAt(a, y), y, z), v(xAt(b, y2), y2, z), 0.7);
+          beams.add(v(xAt(b, y), y, z), v(xAt(a, y2), y2, z), 0.7);
+        }
+      }
+    }
+    // Longitudinal girts and diagonals tying this bent to the last one
+    if (prev) {
+      const p = prev;
+      for (const x of [-LANE_OUTER, LANE_OUTER]) {
+        for (let i = 0; i < Math.min(levels.length, p.levels.length) - 1; i++) {
+          const y = levels[i];
+          beams.add(v(x + Math.sign(x) * 0.5, y, p.z), v(x + Math.sign(x) * 0.5, y, z), 0.8);
+          if (i % 2 === 0) beams.add(v(x + Math.sign(x) * 0.6, y, p.z), v(x + Math.sign(x) * 0.6, levels[i + 1], z), 0.6);
+        }
+      }
+    }
+    for (const x of xs) solid(foot(x), z, 1.6, 1.6, 0, yTop);
+    prev = { z, levels };
+  }
+
+  // --- Station at the top ---------------------------------------------------
+  // Footprint matches the walkable top floor in world.ts: |x| <= 40, z1-5 .. z1+35.
+  const sz0 = z1 - 5, sz1 = z1 + 35, sw = 80, sh = 30;
+  const szc = (sz0 + sz1) / 2;
+  // Platform deck and the trestle under it
+  root.add(box(sw, 2, sz1 - sz0, timber, 0, top - 2, szc));
+  for (const x of [-38, -20, -LANE_INNER, LANE_INNER, 20, 38]) {
+    for (const z of [sz0 + 2, szc, sz1 - 2]) {
+      beams.add(v(x * 1.08, -2, z), v(x, top - 2, z), 1.6);
+    }
+  }
+  for (const z of [sz0 + 2, szc, sz1 - 2]) {
+    for (let y = 16; y < top - 4; y += 20) beams.add(v(-41, y, z), v(41, y, z), 1);
+  }
+  for (let y = 16; y < top - 4; y += 20) {
+    for (const x of [-41, 41]) beams.add(v(x, y, sz0 + 2), v(x, y, sz1 - 2), 1);
+  }
+
+  // Front wall facing the lake, with an arched mouth over each slide
+  const front = new THREE.Shape();
+  front.moveTo(-sw / 2, 0);
+  front.lineTo(sw / 2, 0);
+  front.lineTo(sw / 2, sh);
+  front.lineTo(-sw / 2, sh);
+  front.lineTo(-sw / 2, 0);
+  for (const lx of laneX) {
+    const arch = roundArchShape(laneW + 2, 22, 16);
+    front.holes.push(new THREE.Path(arch.getPoints().map((p) => new THREE.Vector2(p.x + lx, p.y)).reverse()));
+  }
+  const frontWall = new THREE.Mesh(new THREE.ExtrudeGeometry(front, { depth: 3, bevelEnabled: false }), white);
+  frontWall.position.set(0, top, sz0 - 1.5);
+  frontWall.castShadow = frontWall.receiveShadow = true;
+  root.add(frontWall);
+  // Arch mouldings and keystones
+  for (const lx of laneX) {
+    const r = (laneW + 2) / 2;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.8, 0.8, 6, 24, Math.PI), trim);
+    ring.position.set(lx, top + 22 - r, sz0 - 1.8);
+    root.add(ring);
+    const key = box(2.4, 3.5, 1.2, gold, lx, top + 21, sz0 - 2.2);
+    root.add(key);
+    for (let i = 0; i <= 14; i++) {
+      const a = (i / 14) * Math.PI;
+      bulbs.add(lx + Math.cos(a) * (r + 2), top + 22 - r + Math.sin(a) * (r + 2), sz0 - 2.4);
+    }
+    for (const s of [-1, 1]) bulbs.line({ x: lx + s * (r + 2), y: top + 1, z: sz0 - 2.4 }, { x: lx + s * (r + 2), y: top + 22 - r, z: sz0 - 2.4 }, 1.8);
+  }
+  // Pilasters between and beside the arches
+  for (const px of [-sw / 2 + 1.5, 0, sw / 2 - 1.5]) {
+    root.add(box(3.2, sh, 1.2, trim, px, top, sz0 - 2.2));
+  }
+  // Side and back walls, the roof, cornice and balustrade
+  for (const s of [-1, 1]) {
+    root.add(box(2, sh, sz1 - sz0, white, s * (sw / 2 - 1), top, szc));
+    solid(s * (sw / 2 - 1), szc, 2, sz1 - sz0, top - 2, top + sh);
+    // Side doorways onto the stair landings
+    root.add(box(0.4, 9, 6, dark, s * (sw / 2 + 0.05), top, szc + 6));
+  }
+  root.add(box(sw, sh, 2, white, 0, top, sz1 - 1));
+  solid(0, sz1 - 1, sw, 2, top - 2, top + sh);
+  for (const lx of laneX) {
+    const pier = lx < 0 ? -sw / 2 + (lx - laneW / 2 - 1 + sw / 2) / 2 : sw / 2 - (sw / 2 - (lx + laneW / 2 + 1)) / 2;
+    solid(pier, sz0, Math.abs(sw / 2 - Math.abs(lx) - laneW / 2 - 1), 3, top - 2, top + sh);
+  }
+  solid(0, sz0, 2 * (Math.abs(laneX[0]) - laneW / 2 - 1), 3, top - 2, top + sh);
+  root.add(box(sw, 1.2, sz1 - sz0, trim, 0, top + sh, szc));
+  root.add(cornice(sw, sz1 - sz0, trim, 0, top + sh - 2, szc, 2.4));
+  balusters.square(root, trim, 0, szc, sw - 2, top + sh + 1.2);
+  bulbs.outlineBox(0, szc, sw + 2.5, sz1 - sz0 + 2.5, top, top + sh);
+
+  // Name panel over the arches
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(56, 6), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 }));
+  sign.position.set(0, top + sh - 4.6, sz0 - 1.6);
+  sign.rotation.y = Math.PI;
+  root.add(sign);
+
+  // Central tower and cupola, with corner turrets
+  const ty = top + sh + 1.2;
+  root.add(box(18, 18, 18, white, 0, ty, szc));
+  root.add(cornice(18, 18, trim, 0, ty + 16, szc, 1.6));
+  for (const [dx, dz, ry] of [[0, -9.2, 0], [0, 9.2, 0], [-9.2, 0, Math.PI / 2], [9.2, 0, Math.PI / 2]] as const) {
+    const w = new THREE.Mesh(new THREE.ExtrudeGeometry(roundArchShape(6, 11, 10), { depth: 0.6, bevelEnabled: false }), dark);
+    w.position.set(dx, ty + 3, szc + dz - (dz ? Math.sign(dz) * 0.2 : 0));
+    w.rotation.y = ry;
+    root.add(w);
+  }
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7, 6, 16), trim);
+  drum.position.set(0, ty + 21, szc);
+  root.add(drum);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), gold);
+  dome.position.set(0, ty + 24, szc);
+  dome.scale.y = 1.3;
+  dome.castShadow = true;
+  root.add(dome);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 22, 6), iron);
+  pole.position.set(0, ty + 42, szc);
+  root.add(pole);
+  root.add(flag(0, ty + 49, szc));
+  bulbs.outlineBox(0, szc, 18.6, 18.6, ty, ty + 18);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    bulbs.line({ x: Math.cos(a) * 7.3, y: ty + 24.2, z: szc + Math.sin(a) * 7.3 }, { x: Math.cos(a) * 2.5, y: ty + 32, z: szc + Math.sin(a) * 2.5 }, 2.2);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const t = turret(6, 10, white, gold);
+    t.position.set(sx * (sw / 2 - 3), ty, szc + sz * ((sz1 - sz0) / 2 - 3));
+    root.add(t);
+    root.add(flag(sx * (sw / 2 - 3), ty + 22, szc + sz * ((sz1 - sz0) / 2 - 3), 0.7));
+  }
+
+  // Switchback stairs up the west side of the station (for show; the walk uses the viewpoint)
+  {
+    const sx = -sw / 2 - 7;
+    const flights = 8;
+    const rise = top / flights;
+    for (let i = 0; i < flights; i++) {
+      const y0 = i * rise;
+      const dir = i % 2 ? 1 : -1;
+      const len = Math.hypot(rise, 26);
+      const flight = new THREE.Mesh(new THREE.BoxGeometry(6, 1, len), timber);
+      flight.position.set(sx, y0 + rise / 2, szc);
+      flight.rotation.x = dir * Math.atan2(rise, 26);
+      root.add(flight);
+      root.add(box(8, 1, 6, timber, sx, y0 + rise - 1, szc + dir * 15));
+      bulbs.line({ x: sx - 3.4, y: y0 + 3.5, z: szc - dir * 13 }, { x: sx - 3.4, y: y0 + rise + 3.5, z: szc + dir * 13 }, 3);
+    }
+    for (const z of [szc - 15, szc + 15]) for (const dx of [-4, 4]) beams.add(v(sx + dx, -2, z), v(sx + dx, top, z), 1.2);
+    solid(sx, szc, 9, 36, 0, top);
+  }
+
+  root.add(beams.build(timber));
+
+  // --- Boats ----------------------------------------------------------------
+  const boats = [makeBoat(0), makeBoat(1)];
+  for (const b of boats) root.add(b.group);
+  const splashes = boats.map(() => makeSplash());
+  for (const s of splashes) root.add(s);
+
+  const zLoad = z1 + 10;
+  const zLip = z1 - 1;
+  const zEnd = LAGOON.z - LAGOON.d / 2 + 70;
+  const deckTop = (z: number) => chuteY(z) + 0.35;
+  // Seconds in each stage of the cycle
+  const S = { load: 6, roll: 2, slide: 6, skim: 8, rest: 3, tow: 14, haul: 12, shift: 2 };
+  const cycle = Object.values(S).reduce((a, b) => a + b, 0);
+  let t = 0;
+
+  function place(i: number, time: number) {
+    const boat = boats[i];
+    const g = boat.group;
+    const lx = laneX[i % laneX.length];
+    let p = ((time % cycle) + cycle) % cycle;
+    let x = lx, y = top, z = zLoad, pitch = 0, splash = -1, loaded = true;
+    const stage = (d: number) => {
+      if (p < d) return p / d;
+      p -= d;
+      return -1;
+    };
+    let u: number;
+    if ((u = stage(S.load)) >= 0) {
+      z = zLoad;
+      y = top;
+    } else if ((u = stage(S.roll)) >= 0) {
+      z = zLoad + (zLip - zLoad) * u * u;
+      y = top;
+    } else if ((u = stage(S.slide)) >= 0) {
+      // Accelerating down the slide
+      const k = u * u * 0.85 + u * 0.15;
+      z = zLip + (zb - zLip) * k;
+      y = deckTop(z);
+      const dz = 2;
+      pitch = -Math.atan((chuteY(z + dz) - chuteY(z - dz)) / (2 * dz));
+    } else if ((u = stage(S.skim)) >= 0) {
+      // Skipping across the lake, losing speed
+      const k = 1 - (1 - u) * (1 - u);
+      z = zb + (zEnd - zb) * k;
+      const hop = Math.abs(Math.sin(u * Math.PI * 4)) * 3.5 * (1 - u) ** 2;
+      y = 0.4 + hop;
+      pitch = Math.cos(u * Math.PI * 4) * 0.12 * (1 - u) ** 2;
+      splash = u;
+    } else if ((u = stage(S.rest)) >= 0) {
+      z = zEnd;
+      y = 0.4 + Math.sin(u * Math.PI * 2) * 0.15;
+    } else if ((u = stage(S.tow)) >= 0) {
+      // Towed back to the foot of the incline
+      const k = u * u * (3 - 2 * u);
+      loaded = false;
+      x = lx + (0 - lx) * k;
+      z = zEnd + (haulZ0 - zEnd) * k;
+      y = 0.4;
+    } else if ((u = stage(S.haul)) >= 0) {
+      loaded = false;
+      x = 0;
+      z = haulZ0 + (z1 + 2 - haulZ0) * u;
+      y = Math.min(top, haulY(z) + 0.5);
+      pitch = -Math.atan2(top - 3, z1 - haulZ0);
+    } else {
+      u = Math.min(1, p / S.shift);
+      loaded = false;
+      x = lx * u;
+      z = z1 + 2 + (zLoad - z1 - 2) * u;
+      y = top;
+    }
+    g.position.set(x, y, z);
+    g.rotation.x = pitch;
+    boat.riders.visible = loaded;
+    // Splash at the foot of the slide
+    const s = splashes[i];
+    s.visible = splash >= 0 && splash < 0.35;
+    if (s.visible) {
+      const k = splash / 0.35;
+      s.position.set(x, 0, zb - 6 - k * 20);
+      s.scale.set(1 + k * 1.5, (1 - k) * 1.2 + 0.2, 1 + k * 1.5);
+      (s.material as THREE.MeshStandardMaterial).opacity = 0.75 * (1 - k);
+    }
+  }
+
+  const label = labelSprite('Shoot-the-Chutes', '2 slides, 96 ft');
+  label.position.set(0, top + 85, szc);
+  root.add(label);
+
+  place(0, 0);
+  place(1, cycle / 2);
+  return {
+    label,
+    update(dt: number) {
+      t += dt;
+      place(0, t);
+      place(1, t + cycle / 2);
+    },
+  };
+}
+
+function signTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 110;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#efe8d6';
+  g.fillRect(0, 0, 1024, 110);
+  g.strokeStyle = '#c9a23a';
+  g.lineWidth = 8;
+  g.strokeRect(6, 6, 1012, 98);
+  g.fillStyle = '#3a2c1c';
+  g.font = 'bold 72px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('SHOOT  THE  CHUTES', 512, 60, 960);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function flag(x: number, y: number, z: number, s = 1) {
+  const f = new THREE.Mesh(
+    new THREE.PlaneGeometry(8 * s, 5 * s, 4, 1),
+    mat('#b8322c', { side: THREE.DoubleSide }),
+  );
+  const pos = f.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 0.8) * 0.5 * s);
+  f.geometry.computeVertexNormals();
+  f.position.set(x + 4 * s, y, z);
+  return f;
+}
+
+/**
+ * A 20-passenger chute boat, about 24 ft long and 7 ft wide, bow toward -z.
+ * The group origin is at the middle of the keel.
+ */
+function makeBoat(seed: number) {
+  const group = new THREE.Group();
+  const hullMat = mat('#6d4a2c', { roughness: 0.6 });
+  const stripe = mat('#efe6d2');
+  const seatMat = mat('#8a6a44');
+  const L = 24, W = 7, H = 2.6;
+  // Side profile: flat bottom, bow sweeping up, square stern
+  const s = new THREE.Shape();
+  s.moveTo(L / 2, 0);
+  s.lineTo(-L / 2 + 4, 0);
+  s.quadraticCurveTo(-L / 2, 0.2, -L / 2 - 0.8, H + 1.6);
+  s.lineTo(-L / 2 + 0.6, H + 1.6);
+  s.lineTo(-L / 2 + 2, H);
+  s.lineTo(L / 2, H);
+  s.lineTo(L / 2, 0);
+  for (const side of [-1, 1]) {
+    const plank = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.35, bevelEnabled: false }), hullMat);
+    plank.rotation.y = Math.PI / 2; // shape x runs along -z
+    plank.position.x = side * (W / 2) - (side > 0 ? 0.35 : 0);
+    plank.castShadow = true;
+    group.add(plank);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, L - 2), stripe);
+    band.position.set(side * (W / 2 + 0.05), H - 0.3, 1);
+    group.add(band);
+  }
+  group.add(box(W, 0.5, L - 3, hullMat, 0, 0, 1.5));
+  group.add(box(W, H, 0.4, hullMat, 0, 0, L / 2 - 0.2));
+  const bowPlate = new THREE.Mesh(new THREE.BoxGeometry(W, 0.4, 4.6), hullMat);
+  bowPlate.position.set(0, 1.9, -L / 2 + 1.4);
+  bowPlate.rotation.x = 0.75;
+  group.add(bowPlate);
+  // Benches
+  for (let i = 0; i < 5; i++) group.add(box(W - 0.8, 0.4, 1.4, seatMat, 0, 1.3, -6 + i * 3.6));
+
+  // Riders: four abreast on five benches, a boatman standing at the stern
+  const riders = new THREE.Group();
+  const clothes = ['#2b2a2e', '#f1ede4', '#3c4a63', '#e8e1d2', '#5a4632', '#ffffff', '#202024', '#7d5b5b'];
+  const hats = ['#d9c58f', '#2a2622', '#e6d7a8', '#f4f0e6'];
+  const skin = mat('#d8b08c');
+  let r = seed * 7 + 3;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 4; j++) {
+      if (rnd() < 0.12) continue;
+      const x = -2.4 + j * 1.6;
+      const z = -6 + i * 3.6;
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 2.2, 6), mat(clothes[Math.floor(rnd() * clothes.length)]));
+      torso.position.set(x, 2.6, z);
+      riders.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), skin);
+      head.position.set(x, 4.05, z);
+      riders.add(head);
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(rnd() < 0.5 ? 0.75 : 0.95, 0.75, 0.35, 8), mat(hats[Math.floor(rnd() * hats.length)]));
+      hat.position.set(x, 4.45, z);
+      riders.add(hat);
+    }
+  }
+  group.add(riders);
+  const man = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 4.4, 6), mat('#1f2430'));
+  body.position.y = 2.2;
+  man.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), skin);
+  head.position.y = 4.9;
+  man.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 8), mat('#1f2430'));
+  cap.position.y = 5.35;
+  man.add(cap);
+  const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 5), mat('#8a6a44'));
+  oar.position.set(0.6, 1.8, 2.6);
+  oar.rotation.x = 1.1;
+  man.add(oar);
+  man.position.set(0, 0.5, L / 2 - 2);
+  group.add(man);
+  return { group, riders };
+}
+
+function makeSplash() {
+  const m = new THREE.MeshStandardMaterial({ color: '#f4f8f8', transparent: true, opacity: 0.7, roughness: 0.3, depthWrite: false });
+  const geo = new THREE.ConeGeometry(10, 8, 18, 1, true);
+  geo.translate(0, 4, 0);
+  const s = new THREE.Mesh(geo, m);
+  s.visible = false;
+  return s;
+}

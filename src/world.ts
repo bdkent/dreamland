@@ -3,6 +3,7 @@ import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, m
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
+import { buildChutes } from './models/chutes';
 import {
   AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, FOOTBRIDGE, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
   TOWER, lagoonLamps, surfZ,
@@ -39,6 +40,8 @@ export function buildWorld(): World {
     colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2, minY: y0, maxY: y1 });
   };
   const ctx: BuildCtx = { root, bulbs, balusters, solid };
+  /** Per-frame updates from animated models (chute boats, the Hell Gate whirlpool). */
+  const animated: ((dt: number) => void)[] = [];
 
   const white = mat(STAFF_WHITE);
   const gold = mat(GOLD, { metalness: 0.4, roughness: 0.5 });
@@ -161,7 +164,10 @@ export function buildWorld(): World {
     const y1 = y0 + b.h;
     const m = mat(b.color);
     const detailed = BUILDERS[b.id];
-    if (detailed) detailed(ctx, b);
+    if (detailed) {
+      const model = detailed(ctx, b);
+      if (model) animated.push(model.update);
+    }
     else switch (b.shape) {
       case 'box': {
         root.add(box(b.w, b.h, b.d, m, b.x, y0, b.z));
@@ -319,54 +325,9 @@ export function buildWorld(): World {
   }
 
   // --- Shoot-the-Chutes -----------------------------------------------------
-  {
-    const { z0, z1, top, laneX, laneW } = CHUTES;
-    const len = Math.hypot(z1 - z0, top);
-    const pitch = Math.atan2(top, z1 - z0);
-    const trestle = mat('#cfc6b2');
-    for (const lx of laneX) {
-      const ramp = new THREE.Mesh(new THREE.BoxGeometry(laneW, 2, len), white);
-      ramp.position.set(lx, top / 2, (z0 + z1) / 2);
-      ramp.rotation.x = -pitch;
-      ramp.castShadow = true;
-      root.add(ramp);
-      for (const s of [-1, 1]) {
-        const edge = new THREE.Mesh(new THREE.BoxGeometry(1, 3, len), white);
-        edge.position.set(lx + (s * laneW) / 2, top / 2 + 2, (z0 + z1) / 2);
-        edge.rotation.x = -pitch;
-        root.add(edge);
-        bulbs.line({ x: lx + (s * laneW) / 2, y: 3.5, z: z0 }, { x: lx + (s * laneW) / 2, y: top + 3.5, z: z1 }, 3);
-      }
-    }
-    for (let z = z0 + 25; z < z1; z += 25) {
-      const h = ((z - z0) / (z1 - z0)) * top;
-      for (const sx of [-24, 24]) {
-        root.add(box(1.5, h, 1.5, trestle, sx, -1, z));
-        solid(sx, z, 1.5, 1.5, 0, h);
-      }
-      root.add(box(50, 1.2, 1.2, trestle, 0, h * 0.5, z));
-    }
-    // Launch platform and station house at the top, out over the water
-    root.add(box(80, 2, 40, white, 0, top - 2, z1 + 15));
-    for (const sx of [-38, 38]) for (const sz of [z1 - 3, z1 + 33]) root.add(box(2, top, 2, trestle, sx, -1, sz));
-    root.add(box(44, 20, 14, white, 0, top, z1 + 28));
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(30, 12, 4), mat('#b9a77f'));
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(0, top + 26, z1 + 28);
-    roof.scale.z = 0.5;
-    root.add(roof);
-    for (const [dx, dz, w, d] of [[0, z1 - 5, 80, 1], [-40, z1 + 15, 1, 40], [40, z1 + 15, 1, 40]]) {
-      root.add(box(w, 3.5, d, white, dx, top, dz));
-      colliders.push({ minX: dx - w / 2, maxX: dx + w / 2, minZ: dz - d / 2, maxZ: dz + d / 2, minY: top - 2, maxY: top + 5 });
-    }
-    solid(0, z1 + 28, 44, 14, top, top + 30);
-    bulbs.rect(0, z1 + 15, 80.5, 40.5, top + 3.6);
-    bulbs.outlineBox(0, z1 + 28, 44, 14, top, top + 20);
-    const lab = labelSprite('Shoot-the-Chutes', '2 slides, 96 ft');
-    lab.position.set(0, top + 55, z1 + 10);
-    root.add(lab);
-    labels.push({ sprite: lab, block: null });
-  }
+  const chutes = buildChutes(ctx);
+  labels.push({ sprite: chutes.label, block: null });
+  animated.push(chutes.update);
 
   // --- Iron pier ------------------------------------------------------------
   {
@@ -537,6 +498,7 @@ export function buildWorld(): World {
     t += dt;
     beamPivot.rotation.y = t * 0.35;
     airships.rotation.y = t * 0.25;
+    for (const fn of animated) fn(dt);
   }
 
   return { root, colliders, labels, floorsAt, setNight, update, sun };

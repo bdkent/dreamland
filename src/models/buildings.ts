@@ -7,10 +7,15 @@ import {
 import { buildElectricity, buildEndOfWorld, buildLilliputia, buildOffice, buildScenic } from './westside';
 import { buildBostock, buildBoysInBlue, buildIncubators } from './northrow';
 import { buildBallroom, buildRestaurant } from './pier';
+import { buildHellGate } from './hellgate';
+import { buildCreation } from './creation';
 
 // Detailed models for the promenade, Surf Avenue and pier buildings, by block id.
 // Each builder reads its footprint from BLOCKS, so moving a block moves its model.
-export const BUILDERS: Record<string, (ctx: BuildCtx, b: Block) => void> = {
+// A builder may return an update function for models that move.
+export const BUILDERS: Record<string, (ctx: BuildCtx, b: Block) => void | { update(dt: number): void }> = {
+  hellgate: buildHellGate,
+  creation: buildCreation,
   venice: buildVenice,
   switzerland: buildSwitzerland,
   flames: buildFlames,
