@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { band, facingFor, flag, trim, white } from './common';
 import { sign } from './eastside';
-import { hipRoof, pierced, roundArch, spire, tiled } from './ornament';
+import { hipRoof, pierced, roundArch, spire, tiled, turned } from './ornament';
 
 // The ballroom pier: the Ocean Breeze restaurant and the great ballroom.
 
@@ -107,7 +107,10 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
 
   // --- inside ---------------------------------------------------------------------
   const inW = W - 2 * t;
-  f.box(inW, 0.2, D - 2 * t, mat('#c9a978', { roughness: 0.5 }), 0, 0, 0); // maple floor
+  const maple = new THREE.MeshStandardMaterial({ color: '#c9a978', roughness: 0.5 });
+  maple.userData.surface = 'planks';
+  maple.userData.surfaceAngle = Math.PI / 2;
+  f.box(inW, 0.2, D - 2 * t, maple, 0, 0, 0); // maple floor
   // arcades carrying the balcony, 9 ft in from each long wall
   const aIn = W / 2 - t - 9;
   const nBays = Math.round((D - 30) / 12.5);
@@ -130,6 +133,22 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
     // balcony deck over the side aisle, balustrade on its edge
     f.box(9, 1.2, arcLen, cream, s * (aIn + 4.5), 16, -6);
     f.balustrade(trim(), s * (aIn - 0.4), -6 - arcLen / 2, s * (aIn - 0.4), -6 + arcLen / 2, 17.2, 1.4);
+    // upper arcade over the balcony (4a12423, souvenir book p.67): tall round arches on
+    // columns with big Corinthian capitals, every archivolt beaded with bulbs
+    const upY = 17.2, upH = H - 4 - 2.4 - upY;
+    const bay = arcLen / nBays;
+    const upGeo = pierced(arcLen, upH, Array.from({ length: nBays }, (_, i) => roundArch(bay - 2.4, upH - 4, -arcLen / 2 + bay * (i + 0.5), 0)), 1);
+    f.mesh(upGeo, cream, s * (aIn + 0.6), upY, -6, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+    for (let i = 0; i <= nBays; i++) {
+      const zz = -6 - arcLen / 2 + bay * i;
+      f.mesh(turned([[1.1, 0], [1.1, 0.6], [0.8, 1], [0.75, upH - 12], [0.95, upH - 11.2], [1.6, upH - 9.6], [1.9, upH - 9], [0, upH - 9]], 10), mat('#e8e0cc'), s * (aIn - 0.6), upY, zz);
+      if (i === nBays) continue;
+      const zc = zz + bay / 2, rr = (bay - 2.4) / 2 + 0.5;
+      for (let k = 0; k <= 12; k++) {
+        const a = Math.PI - (k / 12) * Math.PI;
+        f.bulb(s * (aIn - 0.6), upY + upH - 4 - (bay - 2.4) / 2 + Math.sin(a) * rr, zc + Math.cos(a) * rr);
+      }
+    }
   }
   // end balcony over the door
   f.box(inW, 1.2, 12, cream, 0, 16, z - t - 6);
