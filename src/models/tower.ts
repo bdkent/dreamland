@@ -358,8 +358,8 @@ export function buildTower(ctx: BuildCtx) {
   ball.position.y = at(0.975) + 1.8;
   group.add(ball);
   const top = new THREE.Mesh(eagleGeo, gold);
-  top.scale.setScalar(5.5);
-  top.position.set(0, at(0.975) + 3.8 + 3, 0);
+  top.scale.setScalar(9);
+  top.position.set(0, at(0.975) + 3.8 + 4, 0);
   top.rotation.y = Math.PI / 2;
   group.add(top);
 
