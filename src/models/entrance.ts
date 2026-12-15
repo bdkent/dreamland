@@ -140,10 +140,10 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   // --- The winged figure ------------------------------------------------------
   // Viewed from Surf Avenue (looking south) the figure stands on the left, which is east (+x).
   const angel = buildAngel(white);
-  angel.position.set(cx + 11, 0, z0 - 3);
+  angel.position.set(cx + 11, 0, z0 - 5);
   angel.rotation.y = Math.PI + 0.25;
   root.add(angel);
-  solid(cx + 11, z0 - 3, 12, 10, 0, 45);
+  solid(cx + 11, z0 - 5, 14, 10, 0, 45);
 
   // Low carved wings of wall tying the arch to the neighbouring buildings
   for (const s of [-1, 1]) {

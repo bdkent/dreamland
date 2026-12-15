@@ -33,9 +33,15 @@ function cone(px: number, py: number, pz: number, a: V3, b: V3, ra: number, rb: 
   return Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t);
 }
 
-/** Ellipsoid (approximate distance), optionally pitched forward about x by `tilt`. */
-function ell(px: number, py: number, pz: number, c: V3, r: V3, tilt = 0) {
+/** Ellipsoid (approximate distance), optionally pitched forward about x by `tilt` and rolled about z by `roll`. */
+function ell(px: number, py: number, pz: number, c: V3, r: V3, tilt = 0, roll = 0) {
   let x = px - c[0], y = py - c[1], z = pz - c[2];
+  if (roll) {
+    const cs = Math.cos(roll), sn = Math.sin(roll);
+    const x2 = x * cs + y * sn;
+    y = -x * sn + y * cs;
+    x = x2;
+  }
   if (tilt) {
     const cs = Math.cos(tilt), sn = Math.sin(tilt);
     const y2 = y * cs - z * sn;
@@ -50,68 +56,87 @@ function ell(px: number, py: number, pz: number, c: V3, r: V3, tilt = 0) {
 const sph = (px: number, py: number, pz: number, c: V3, r: number) =>
   Math.hypot(px - c[0], py - c[1], pz - c[2]) - r;
 
-// Joints of the pose
-const R_SH: V3 = [-3.5, 30.6, -0.1], L_SH: V3 = [3.5, 30.4, -0.1];
-const R_EL: V3 = [-4.9, 35.6, 2.8], L_EL: V3 = [3.0, 31.6, 4.3];
-const R_HA: V3 = [1.3, 37.0, 2.7], L_HA: V3 = [-0.2, 34.9, 3.7];
-const R_HIP: V3 = [-1.9, 19.4, 0], L_HIP: V3 = [1.9, 18.8, 0];
-const R_KN: V3 = [-1.6, 10.2, 0.3], L_KN: V3 = [1.0, 10.6, 1.9];
-const R_AN: V3 = [-1.3, 1.9, -0.3], L_AN: V3 = [2.3, 2.0, -0.9];
+// Joints of the pose, read off the 1908 photograph (about 16.6 px to the foot).
+// She stands on her left leg with the left hip swung out; the upper body leans
+// back the other way, so the whole figure makes a long S. Her right arm is
+// raised with the elbow thrown far out and the forearm across her face; the
+// left elbow drops to chest height and that hand also comes up to the face.
+const R_SH: V3 = [-3.9, 30.8, -0.1], L_SH: V3 = [2.8, 31.1, -0.1];
+const R_EL: V3 = [-8.6, 33.7, 1.3], L_EL: V3 = [4.9, 26.9, 2.3];
+const R_HA: V3 = [-1.4, 35.1, 3.4], L_HA: V3 = [-0.5, 33.1, 3.7];
+const R_HIP: V3 = [-2.0, 18.7, 0.2], L_HIP: V3 = [2.7, 18.5, 0];
+const R_KN: V3 = [-3.7, 9.9, 2.0], L_KN: V3 = [3.3, 9.1, 0.4];
+const R_AN: V3 = [-3.2, 1.5, -0.4], L_AN: V3 = [2.5, 1.5, -0.2];
+const HEAD: V3 = [-3.1, 34.7, 1.5];
 
 function body(x: number, y: number, z: number) {
-  // Torso: ribcage, belly and pelvis, tilted for the contrapposto
-  let d = ell(x, y, z, [0, 27.8, -0.1], [3.3, 3.7, 2.3]);
-  d = smin(d, ell(x, y, z, [0, 24.4, 0.15], [2.75, 2.9, 2.05]), 1.6);
-  d = smin(d, ell(x, y, z, [-0.1, 20.6, -0.05], [3.8, 2.7, 2.5]), 1.6);
-  // Breasts lifted by the raised arms
-  for (const s of [-1, 1]) d = smin(d, sph(x, y, z, [s * 1.45, 28.3, 1.75], 1.25), 0.9);
-  // Shoulders, deltoids and a bowed neck
-  d = smin(d, cone(x, y, z, R_SH, L_SH, 1.3, 1.3), 1.2);
-  for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.35), 0.8);
-  d = smin(d, cone(x, y, z, [0, 30.8, -0.3], [0.1, 33.2, 0.9], 1.05, 0.95), 0.8);
-  // Head, bowed forward into the arms
-  d = smin(d, ell(x, y, z, [0.4, 34.2, 1.7], [1.75, 2.25, 2.0], 0.75), 0.5);
-  d = smin(d, ell(x, y, z, [0.3, 35.0, 0.7], [2.0, 2.0, 2.1]), 0.9); // hair mass
-  d = smin(d, ell(x, y, z, [0.2, 33.4, -0.6], [1.6, 1.8, 1.2]), 0.8); // hair falling at the nape
-  // Arms raised, hands on the head and over the face
-  d = smin(d, cone(x, y, z, R_SH, R_EL, 1.05, 0.8), 0.6);
-  d = smin(d, cone(x, y, z, R_EL, R_HA, 0.8, 0.55), 0.4);
-  d = smin(d, cone(x, y, z, L_SH, L_EL, 1.05, 0.8), 0.6);
-  d = smin(d, cone(x, y, z, L_EL, L_HA, 0.8, 0.55), 0.4);
-  d = smin(d, ell(x, y, z, R_HA, [0.9, 0.45, 0.8]), 0.3);
-  d = smin(d, ell(x, y, z, L_HA, [0.8, 0.9, 0.45]), 0.3);
+  // Torso: ribcage leaning toward her right, waist, and the swung-out pelvis
+  let d = ell(x, y, z, [-0.5, 27.9, -0.1], [3.45, 3.7, 2.45]);
+  d = smin(d, ell(x, y, z, [0.5, 23.6, 0.1], [2.9, 2.9, 2.2]), 1.6);
+  d = smin(d, ell(x, y, z, [1.1, 19.6, 0], [4.1, 2.8, 2.7], 0, -0.16), 1.7);
+  // Breasts, the torso turned a little toward her left
+  d = smin(d, sph(x, y, z, [-2.2, 27.9, 1.45], 1.2), 0.9);
+  d = smin(d, sph(x, y, z, [0.7, 28.0, 1.8], 1.25), 0.9);
+  // Shoulders and a neck bent hard toward her right
+  d = smin(d, cone(x, y, z, R_SH, L_SH, 1.25, 1.25), 1.2);
+  for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.3), 0.8);
+  d = smin(d, cone(x, y, z, [-0.8, 30.9, -0.3], [-2.4, 33.3, 0.9], 1.05, 0.95), 0.8);
+  // Head bowed forward and sideways, buried in the crook of the arms
+  d = smin(d, ell(x, y, z, HEAD, [1.7, 2.2, 1.9], 0.8, 0.5), 0.5);
+  // Hair (or a veil) heaped over the head and falling over her left shoulder
+  // and down her back in a long thick swathe
+  const hair: [V3, number][] = [
+    [[-3.2, 35.6, 0.6], 2.0], [[-0.8, 35.4, -0.4], 1.9], [[2.2, 34.2, -0.8], 1.7],
+    [[4.7, 32.4, -1.0], 1.6], [[5.9, 28.5, -1.3], 1.4], [[6.2, 24.5, -1.5], 1.2], [[5.8, 21.0, -1.6], 0.8],
+  ];
+  for (let i = 0; i < hair.length - 1; i++) {
+    const [a, ra] = hair[i], [b, rb] = hair[i + 1];
+    d = smin(d, cone(x, y, z, a, b, ra, rb), 0.7);
+  }
+  // Arms
+  d = smin(d, cone(x, y, z, R_SH, R_EL, 1.2, 0.9), 0.6);
+  d = smin(d, cone(x, y, z, R_EL, R_HA, 0.9, 0.62), 0.4);
+  d = smin(d, cone(x, y, z, L_SH, L_EL, 1.2, 0.9), 0.6);
+  d = smin(d, cone(x, y, z, L_EL, L_HA, 0.9, 0.62), 0.4);
+  d = smin(d, ell(x, y, z, R_HA, [0.95, 0.5, 0.8]), 0.3);
+  d = smin(d, ell(x, y, z, L_HA, [0.8, 0.95, 0.5]), 0.3);
   return d;
 }
 
 function legs(x: number, y: number, z: number, fat: number) {
   let d = cone(x, y, z, R_HIP, R_KN, 1.9 + fat, 1.2 + fat);
   d = smin(d, cone(x, y, z, R_KN, R_AN, 1.2 + fat, 0.75 + fat), 0.6);
-  d = smin(d, cone(x, y, z, L_HIP, L_KN, 1.9 + fat, 1.2 + fat), 0.8);
-  d = smin(d, cone(x, y, z, L_KN, L_AN, 1.2 + fat, 0.75 + fat), 0.6);
+  d = smin(d, cone(x, y, z, L_HIP, L_KN, 2.0 + fat, 1.25 + fat), 0.8);
+  d = smin(d, cone(x, y, z, L_KN, L_AN, 1.25 + fat, 0.75 + fat), 0.6);
   return d;
 }
 
+// The drapery's upper edge: knotted high at her right hip, it falls across
+// the front so that her left thigh is bare down to the knee.
+const edgeY = (x: number, z: number) => Math.max(8, 19.2 - Math.max(0, x + 0.6) * 3.1) + 0.5 * z;
+
 function drapery(x: number, y: number, z: number) {
-  // Cloth clinging to the legs and the bent knee...
-  let d = legs(x, y, z, 0.7);
-  // ...gathered into a skirt that widens and pools at the base
-  const t = Math.min(1, Math.max(0, (19 - y) / 19));
-  const rx = 3.4 + 2.6 * t * t, rz = 2.35 + 2.2 * t * t;
-  const skirt = Math.hypot(x / rx, (z + 0.3 * t) / rz) * Math.min(rx, rz) - Math.min(rx, rz);
-  d = smin(d, skirt, 2.2);
-  d = smin(d, ell(x, y, z, [0.2, 0.9, -0.2], [6.6, 1.6, 5.2]), 1.8); // pooled hem
-  // Folds: deep vertical flutes that swing toward the gathered left hip
-  const th = Math.atan2(z, x);
-  const amp = 0.18 + 0.42 * t;
-  d += amp * Math.sin(9 * th + 0.06 * y + 0.5 * Math.sin(0.2 * y + th * 2)) * 0.6;
-  d += 0.12 * Math.sin(17 * th - 0.5 * y) * t;
-  // Diagonal swags across the front, falling from the knot at her left hip
-  const sw = y - (16.5 - 0.55 * x);
-  d += 0.22 * Math.sin(sw * 1.4) * Math.exp(-((sw * sw) / 40)) * (z > 0 ? 1 : 0.3);
-  // Upper edge: a rolled band running low and diagonally across the hips
-  const edge = 19.6 + 0.35 * x - y;
-  d = smax(d, -edge, 0.6);
-  d -= 0.2 * Math.exp(-((edge - 0.4) * (edge - 0.4)) / 0.25);
+  // Cloth over both legs, clinging to the bent right knee...
+  let d = legs(x, y, z, 0.9);
+  // ...hanging in a heavy sheet between the knees and spreading to her right
+  const t = Math.min(1, Math.max(0, (16 - y) / 16));
+  const cx = -1.0 - 2.2 * t * t, rx = 3.0 + 3.9 * t * t, rz = 2.3 + 2.5 * t * t;
+  const skirt = Math.hypot((x - cx) / rx, (z + 0.2 * t) / rz) * Math.min(rx, rz) - Math.min(rx, rz);
+  d = smin(d, skirt, 2.0);
+  d = smin(d, ell(x, y, z, [-1.9, 0.9, -0.1], [8.6, 1.7, 5.4]), 1.8); // pooled hem
+  // The knot at her right hip and the fall of cloth below it
+  d = smin(d, ell(x, y, z, [-1.6, 18.6, 1.9], [1.8, 1.1, 1.1]), 0.6);
+  d = smin(d, cone(x, y, z, [-1.6, 18.0, 2.2], [-2.6, 6.0, 3.2], 0.9, 1.6), 1.2);
+  // Folds: deep flutes, mostly vertical, swinging in from the knot
+  const th = Math.atan2(z, x + 1.5);
+  const amp = 0.35 + 0.6 * t;
+  d += amp * Math.sin(8 * th + 0.08 * y + 0.6 * Math.sin(0.25 * y + th * 2)) * 0.6;
+  d += 0.12 * Math.sin(15 * th - 0.4 * y) * t;
+  const sw = y - (13 + 0.7 * x);
+  d += 0.25 * Math.sin(sw * 1.3) * Math.exp(-((sw * sw) / 30)) * (z > 0 ? 1 : 0.3);
+  // Upper edge, softened so the cloth meets the skin without a slit
+  const edge = edgeY(x, z) - y;
+  d = smax(d, -edge, 1.4);
   return d;
 }
 
@@ -127,8 +152,9 @@ function plinth(x: number, y: number, z: number) {
 }
 
 function figureSDF(x: number, y: number, z: number) {
-  let d = y > 15 ? body(x, y, z) : 1e9;
-  if (y < 22) d = smin(d, drapery(x, y, z), 0.5);
+  let d = y > 16 ? body(x, y, z) : 1e9;
+  if (y < 21) d = smin(d, legs(x, y, z, 0), 0.8); // bare left thigh above the drapery
+  if (y < 21) d = smin(d, drapery(x, y, z), 1.1);
   if (y < 3) d = smin(d, plinth(x, y, z), 0.8);
   return Math.max(d, -y - 0.01 + 0.0); // flat underside at y = 0
 }
@@ -149,7 +175,7 @@ function figureGeometry(res: number) {
       if (y < -0.6 || y > 39.5) continue;
       for (let i = 1; i < n - 1; i++) {
         const x = ((i - hs) / hs) * half;
-        if (x < -9.5 || x > 9.5) continue;
+        if (x < -11.5 || x > 9.5) continue;
         f[i + j * n + k * n * n] = -figureSDF(x, y, z);
       }
     }
@@ -208,74 +234,102 @@ function bezier(a: V3, b: V3, c: V3, t: number): THREE.Vector3 {
   );
 }
 
-/**
- * One wing. `s` is -1 for her right (the left as you face her), +1 for her
- * left. The bone runs from the shoulder blade up over her head to the wrist;
- * feathers hang from it, turning from straight down near the body to down and
- * out at the wrist, following the line of the arch.
- */
-function wingGeometry(s: number, wristY: number, reach: number) {
+type Put = (geo: THREE.BufferGeometry, at: THREE.Vector3, ang: number, len: number, wid: number, dz: number) => void;
+
+/** Collects transformed feather copies. `ang` is the feather's direction, in radians clockwise from straight up. */
+function featherSet(): { put: Put; geometry: () => THREE.BufferGeometry } {
   const parts: THREE.BufferGeometry[] = [];
-  const root: V3 = [s * 2.0, 33, -2.4];
-  const elbow: V3 = [s * reach * 0.4, wristY + 4, -3.0];
-  const wrist: V3 = [s * reach, wristY, -2.2];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
-  const put = (geo: THREE.BufferGeometry, at: THREE.Vector3, ang: number, len: number, wid: number, dz: number, twist: number) => {
-    // ang: angle from straight down toward the outside of the wing
-    const cup = 0.12 * Math.abs(at.x - root[0]); // outer feathers curl forward
-    e.set(-0.12 - 0.02 * cup, twist + s * 0.08 * cup, Math.PI + s * ang, 'ZXY');
+  const put: Put = (geo, at, ang, len, wid, dz) => {
+    // Feathers lie nearly flat to the wall, tips curling a touch toward the street
+    e.set(0.05, 0, -ang, 'ZXY');
     q.setFromEuler(e);
     sc.set(wid, len, 1.5);
-    m.compose(new THREE.Vector3(at.x, at.y, at.z + dz + cup * 0.6), q, sc);
+    m.compose(new THREE.Vector3(at.x, at.y, at.z + dz), q, sc);
     parts.push(geo.clone().applyMatrix4(m));
   };
-  // Flight feathers along the bone: secondaries, then primaries fanning from the wrist
-  const nSec = 16;
-  for (let i = 0; i < nSec; i++) {
-    const t = i / (nSec - 1);
-    const at = bezier(root, elbow, wrist, 0.08 + t * 0.92);
-    const ang = 0.02 + t * 0.3;
-    const len = 20 + t * 10;
-    put(FLIGHT, at, ang, len, 10, -0.35 * (i % 2), s * 0.05);
+  const geometry = () => {
+    const g = mergeGeometries(parts, false)!;
+    parts.forEach((p) => p.dispose());
+    return g;
+  };
+  return { put, geometry };
+}
+
+/**
+ * One wing. `s` is -1 for her right wing (on the left as you face her), +1 for
+ * her left. As in the photograph the wings are raised: from the shoulder blade
+ * the bone climbs straight up behind her head, so the inner flight feathers
+ * stand upright, then turns out over the top. Her right wing then drops its
+ * long feathers almost straight down the arch to knee height; her left wing,
+ * which meets the arch opening sooner, spreads wider in a broad shield of
+ * rounded, scale-like coverts over shorter feathers.
+ */
+function wingGeometry(s: number) {
+  const { put, geometry } = featherSet();
+  const long = s < 0;
+  const root: V3 = [s * 1.6, 31.5, -2.8];
+  const apex: V3 = [s * 3.2, long ? 46 : 47, -3.0];
+  const wrist: V3 = long ? [s * 10.5, 40.5, -2.6] : [s * 13.5, 39, -2.6];
+  const at = (t: number) => bezier(root, apex, wrist, t);
+  const dirAt = (t: number) => {
+    // tangent of the bone, rotated to point outward-down from it
+    const a = at(Math.max(0, t - 0.01)), b = at(Math.min(1, t + 0.01));
+    return Math.atan2(b.x - a.x, b.y - a.y);
+  };
+  // Upright inner feathers behind the head, fanning out from the shoulder blade
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const p = new THREE.Vector3(s * (0.6 + t * 1.6), 30 + t, -3.6 - 0.15 * i);
+    put(FLIGHT, p, s * (0.04 + t * 0.32), 15.5 - t * 1.5, 10, 0);
   }
-  const wv = new THREE.Vector3(...wrist);
-  for (let i = 0; i < 8; i++) {
-    const t = i / 7;
-    const ang = 0.32 + t * 0.5;
-    const len = 31 - t * 9;
-    const at = wv.clone().add(new THREE.Vector3(s * t * 1.6, t * 1.2, -0.2 - t * 0.3));
-    put(FLIGHT, at, ang, len, 10 - t * 2, -0.25 * (i % 2), s * 0.1);
+  // Flight feathers hanging from the bone beyond the top of the curve
+  const n = long ? 18 : 15;
+  for (let i = 0; i < n; i++) {
+    const t = 0.42 + (i / (n - 1)) * 0.58;
+    const p = at(t);
+    const u = i / (n - 1);
+    const ang = long ? s * (Math.PI - 0.1 - 0.18 * u) : s * (Math.PI - 0.25 - 0.45 * u);
+    const len = long ? 12 + 20 * u : 9 + 5 * u;
+    put(FLIGHT, p, ang, len, long ? 11 : 10, -0.4 - 0.25 * (i % 2));
+  }
+  // Primaries from the wrist
+  const w = new THREE.Vector3(...wrist);
+  for (let i = 0; i < 6; i++) {
+    const u = i / 5;
+    const ang = long ? s * (Math.PI - 0.22 - 0.2 * u) : s * (Math.PI - 0.6 - 0.25 * u);
+    const len = long ? 30 - 6 * u : 10.5 - 2.5 * u;
+    put(FLIGHT, w.clone().add(new THREE.Vector3(s * u * 1.4, u * 0.8, 0)), ang, len, 10, -0.7);
   }
   // Greater coverts over the bases of the flight feathers
-  for (let i = 0; i < 18; i++) {
-    const t = i / 17;
-    const at = bezier(root, elbow, wrist, 0.05 + t * 0.97);
-    put(COVERT, at, 0.04 + t * 0.4, 9 + t * 3, 6.5, 0.55, 0);
+  for (let i = 0; i < 16; i++) {
+    const t = 0.15 + (i / 15) * 0.85;
+    const p = at(t);
+    const ang = t < 0.4 ? dirAt(t) + s * Math.PI * 0.5 : s * (Math.PI - (long ? 0.15 : 0.5));
+    put(COVERT, p, ang, long ? 9 : 7.5, 6.5, 0.3);
   }
-  // Rows of rounded lesser coverts, like scales, along the top of the wing
-  for (let row = 0; row < 4; row++) {
-    const n = 15 - row * 2;
-    for (let i = 0; i < n; i++) {
-      const t = (i + (row % 2) * 0.5) / n;
-      const at = bezier(root, elbow, wrist, 0.03 + t * 0.95);
-      at.y += 1.2 - row * 0.2;
-      const ang = 0.06 + t * 0.4;
-      // step each row a little down the feather direction, and in front
-      at.x += s * Math.sin(ang) * row * 1.6;
-      at.y -= Math.cos(ang) * row * 1.6;
-      put(SCALE, at, ang, 3.4 + row * 0.6, 4.2 - row * 0.3, 0.9 + (3 - row) * 0.22, 0);
+  // Rows of rounded lesser coverts, like scales, filling the shoulder of the
+  // wing; many more rows on her left wing, whose scaled shield is so marked
+  const rows = long ? 4 : 7;
+  for (let row = 0; row < rows; row++) {
+    const cnt = 14 - row;
+    for (let i = 0; i < cnt; i++) {
+      const t = 0.12 + ((i + (row % 2) * 0.5) / cnt) * 0.85;
+      const p = at(t);
+      const down = s * (Math.PI - (long ? 0.12 : 0.45));
+      p.x += Math.sin(down) * row * 1.5;
+      p.y += Math.cos(down) * row * 1.5 + 1.2;
+      put(SCALE, p, down, 3.3 + row * 0.25, 4.0, 0.9 + (rows - row) * 0.16);
     }
   }
   // Marginal coverts rolling over the leading edge
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const at = bezier(root, elbow, wrist, t);
-    at.y += 2.4;
-    put(SCALE, at, 0.2 + t * 0.4, 2.8, 3.2, 1.9, 0);
+  for (let i = 0; i < 16; i++) {
+    const t = 0.1 + (i / 15) * 0.9;
+    const p = at(t);
+    p.y += 1.6;
+    put(SCALE, p, dirAt(t) + s * Math.PI * 0.62, 2.6, 3.0, 2.0);
   }
-  const g = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  return g;
+  return geometry();
 }
 
 export function buildAngel(m: THREE.Material, res = 112) {
@@ -285,10 +339,8 @@ export function buildAngel(m: THREE.Material, res = 112) {
   console.info(`[dreamland] angel sculpted in ${Math.round(performance.now() - t0)} ms`);
   fig.castShadow = fig.receiveShadow = true;
   g.add(fig);
-  // Her right wing (left as you face her) hangs lower along the arch; her
-  // left wing rises higher, its tip curling over the crown.
-  for (const [s, wristY, reach] of [[-1, 45, 11], [1, 49, 12]] as const) {
-    const w = new THREE.Mesh(wingGeometry(s, wristY, reach), m);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(wingGeometry(s), m);
     w.castShadow = w.receiveShadow = true;
     g.add(w);
   }
