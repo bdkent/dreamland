@@ -175,3 +175,7 @@ The building outlines in `src/siteplan.ts` are now traced from E. Belcher Hyde, 
 - **Hell Gate** (`src/models/hellgate.ts`): from written accounts only (no photograph reachable yet). Open cave-mouth front under a horned Satan whose bat wings span the facade; behind it a 50 ft whirlpool, raised and raked so the queue looks down on boats circling into the drain, with the iron trough spiralling down. Shapes and colors are interpretation.
 - **Creation** (`src/models/creation.ts`): the Surf Avenue end follows the 1908 "Entrance to Dreamland" photograph (plain tall wall, HUNTER RYE billboard, Zeller's pharmacy, Mutual Cigar Stores, Reid's ice cream at street level). The 90 ft ribbed dome and the CREATION lettering facing the park are interpretation of the published height.
 - **Footbridge vs. chute boats:** the footbridge (z 730) crosses where the chute boats land (foot at z 744). The model raises the arch to 14 ft so boats skim under it; photos from the chutes could still settle whether the span was higher or sat elsewhere.
+
+## 12. Interiors
+
+What is known about the inside of each attraction (ride systems, routes, scene lists, sizes), two period patents that likely match Hell Gate and Creation, the enthusiast and period sources, and an image register with credits and rights for the in-world photo feature: see [`interiors.md`](interiors.md).

@@ -1,0 +1,140 @@
+# Dreamland interiors: what is known (research, Dec 2026)
+
+**Bottom line:** No interior of a Dreamland ride has turned up as a readable photograph yet, but the written record is better than expected. For most of the big attractions we now know the **ride system, the route shape, the scene list and a few dimensions**, which is enough to model them as careful interpretations. Two patents filed in 1903–04 by people tied to Coney Island describe machines that match what visitors described (a whirlpool and a revolving auditorium), and a 1907 eyewitness account (Maxim Gorky) gives the Hell Gate scene list in order.
+
+The one real image lead is the Waite & Staley souvenir book *Coney Island: The People's Playground*, scanned by the Coney Island History Project, which has plates of the Venice balconies, Bostock's stage, the ballroom, the pier dining room, End of the World and more (see "Images" at the end). That site is blocked by this workspace's network settings.
+
+How to read the confidence column: **Good** = stated by a period source or several independent ones. **Fair** = a modern secondary source, consistent with others. **Interp.** = our interpretation for modeling.
+
+---
+
+## Hell Gate (1905, west side)
+
+The best documented ride interior.
+
+| Part | What we know | Confidence |
+|---|---|---|
+| Queue | Open-front building; people in line look straight at the whirlpool. Ticket sellers in red robes and horned hats; 10 cents. | Good |
+| Whirlpool | ~50 ft across. "Merely a spiral trough made of wood and iron, through which the water carries the boats to the centre" (Theodore Waters, *Harper's Weekly*, 8 Jul 1905). Boats circle in narrowing rings and vanish at the centre. Faster and with new boats from 1906. | Good |
+| Under the rim | Boats slip under the rim into a subterranean channel that winds under the building. "Plaster of Paris caverns replete with stalactites and stalagmites"; scenes "intended to corroborate the popular conception of the Earth's interior" (Waters). Papier-mâché, mostly dark red; tar used for "a miniature Hades" (*Times Union*). | Good |
+| Scene sequence (Gorky, *The Independent*, 1907) | 1. Satan on a rock, rubbing his hands. 2. Demons drag sinners into a trough: a girl admiring herself in a new hat, a man drinking whiskey, a girl stealing money from a purse. 3. Grey steam and "fluttering tongues of red paper fire." 4. A man lectures on good behaviour, "monotonously, wearily." 5. An angel appears (one modern account says it slides across the cavern on a wire); Satan dives "like a fish into the pit after the sinners"; paper stones are thrown down; curtain. | Good (single eyewitness) |
+| Exit | "A dash down an incline into a fountain of spray" (*The Sun*, 28 May 1905); Waters says boats are shot up through one side of the pool back to the surface. | Good |
+| Likely mechanism | **US Patent 779,464, "Whirlpool for public amusement"**, J. A. Bruce of Brooklyn, filed May 1904, granted Jan 1905: a circular building ~100 ft across and 50 ft high; inside, an inverted cone with a railed spiral road-bed whose pitch steepens toward the bottom; a 20 ft pool ~1 ft deep at the bottom; boats on small wheels cross the pool and leave by a channel; an inclined outside track hauls them back up; pumped water sprays down the track over painted canvas. Timing and place fit Hell Gate, but no source links the two. The drawing (`docs/sources/patents/us779464-whirlpool-1.jpg`) shows the boat leaving the bottom pool through an **arched tunnel in the wall**, which matches "slip under the rim". | Interp. |
+
+**Modeling:** keep the existing raked whirlpool; add a tunnel mouth under the rim at the low point, a winding red cavern channel (stalactites, red cloth "flames" lit from below, steam), the Satan rock and sinner trough as tableaux, an angel on a wire, and a short climb back into daylight. The Bruce patent gives a plausible cone geometry (top ~50 ft, bottom pool ~20 ft).
+
+## Canals of Venice (1904, east promenade)
+
+| Part | What we know | Confidence |
+|---|---|---|
+| Building | Largest in the park, ~250 × 80 ft, facade a reduced Doge's Palace. | Good |
+| Ride | Real gondolas on a simulated Grand Canal, carried by the current of the stream ("it was the stream's motive power that propelled the gondolas"), i.e. an Old Mill style flume, not poled. | Fair (Stanton) |
+| Scenery | 54,000 sq ft of painted canvas "mounted in receding planes" on both sides. Sights: St Mark's Square, the Doge's Palace, the Rialto, the Bridge of Sighs, Santa Maria della Salute. Lit as **night-time Venice**. | Fair |
+| Extras | A canal-side trattoria with live entertainment; the souvenir book has a plate called "The Balconies, Canals of Venice", so there were balconies overlooking the water (probably for the café or for spectators). | Fair |
+
+**Modeling:** a 250 × 80 ft hall, a single canal (8–10 ft wide) winding as an S or loop, 3–4 flat painted layers per side (near facades with real windows and balconies, painted palaces behind, a painted sky with moon and stars), lit lanterns and bridges the boats pass under, a trattoria balcony midway. 54,000 sq ft of canvas means roughly 1,000 ft of 25 ft high flats, so the canal route was long, likely doubling back on itself.
+
+## Coasting Through Switzerland (1904–1910, east side)
+
+| Part | What we know | Confidence |
+|---|---|---|
+| Builder | Thomas J. Ryan, who designed and owned it. | Fair (Stanton; Brigandi) |
+| Ride | Riders boarded **red sleighs** running on a scenic railway ("sled-type roller coaster"). | Fair |
+| Route | Past roped climbers on a dangerous ascent; a Swiss valley with **Mont Blanc** behind; a long climbing **tunnel**; then a slow descent circling a mountain and running down a valley; ice-covered Alps and villages. | Fair |
+| Effect | Pipes hidden in the snowbanks blew refrigerated air, so it turned suddenly cold. | Fair |
+| Front | Art Nouveau with a 60 × 30 ft golden proscenium arch (already in the main notes). | Good |
+
+**Modeling:** a gentle gravity coaster (not a thrill coaster) in a long shed: lift up a tunnel, an elevated loop around a central papier-mâché peak, painted Alpine backdrop with Mont Blanc, chalets, white snowbanks, climber figures on ropes. A cold-blue light zone in the tunnel would suggest the refrigeration.
+
+## Creation (1905, Surf Avenue)
+
+Moved from the 1904 St. Louis World's Fair (the Pike), where Henry Roltair designed it. Accounts disagree on the exact sequence and none is a period description of the Coney Island version, so treat this as an outline.
+
+| Part | What we know | Confidence |
+|---|---|---|
+| Building | 150 × 200 ft, 90 ft tall, domed; winged angel over the Surf Ave gate. | Good |
+| Boat ride | Visitors sat in boats that "glided backward through sixty centuries" along a **~1,000 ft canal encircling the dome** (Stanton); St. Louis accounts call it a half-mile boat trip through a cavern with disembodied spirits and scenes of first-century Rome and Venice. | Fair |
+| Dome show | In "a great dome", the six days of Genesis: darkness, "Let there be light!", thunder and lightning, an erupting volcano, forests and animals (dinosaurs), then Adam and Eve; angels on a flowery stairway to Heaven close the show. Some accounts put a 400-seat amphitheatre here. A lecturer narrated ("the solemn voice of the lecturer", *Harper's Weekly*, 8 Jul 1905). About an hour per show at Coney (two hours at St. Louis). | Fair |
+| Possible mechanism | **US Patent 754,532, "Scenographic apparatus"** (Austen of St. Louis and **H. A. Bradwell of Coney Island**, granted Mar 1904): a round building where a slowly turning platform carries four enclosed auditoriums past a continuous painted landscape lit from above. Two modern accounts mention a "circular, rotating platform" in Creation. Suggestive, not proven. Drawings in `docs/sources/patents/us754532-scenographic-*.jpg` (four wedge-shaped auditoriums on a turntable inside a ring of scenery). | Interp. |
+
+**Modeling:** a ring canal hugging the inside of the drum wall (about 300 ft diameter gives ~1,000 ft), painted dioramas in niches along it, then a central domed theatre facing a deep stage with a painted sky dome, lighting cues for each "day", and a grand stair with angels at the end.
+
+## End of the World (1906, west side)
+
+| Part | What we know | Confidence |
+|---|---|---|
+| Building | **Two auditoriums of 1,200 seats each.** | Fair (several sources) |
+| Show | Four parts. A chorus of 100 on rocky terrain; Gabriel blows the Trumpet of Doom; thunder, lightning, darkness; fire and brimstone; skeletons rise from graves; the good fly up to heaven and the wicked fall down chutes into a lake of red fire. The audience then moves to the second auditorium, **Purgatory**. Finale: Jacob's Ladder with angels playing golden harps. "More than a hundred people, a large choir and an organ take part." | Fair |
+| Climax effect | The earth collides with the sun and moon in a "pyrotechnic vortex." | Fair |
+
+**Modeling:** two raked halls, each with a deep proscenium stage; first stage a rocky landscape with graves and a red-lit pit at the front, second stage a cloud set with a lit stair (Jacob's Ladder).
+
+## Destruction (Fall) of Pompeii (1904, west side)
+
+Spectators sat inside the Greek-temple building. A fresco by Charles S. Shean behind the columns showed a dormant Vesuvius over the Bay of Naples. Inside, E. C. Boyce's cyclorama of Vesuvius erupting, with lava, smoke, rocks and ash falling on the city, scenic and mechanical effects, and an electrical display as the finale. Cost $200,000. (Stanton; Bowery Boys.) **Modeling:** a seated hall facing a wide, curved painted panorama of Pompeii and the volcano, with glowing lava strips and smoke.
+
+## Fighting the Flames and the San Francisco Earthquake (south end of east promenade)
+
+An open-air arena, not an interior: bleachers for ~1,500 just inside the ornate facade (with firemen statues), facing a square with firehouses on either side and a six-story iron hotel set alight; four engines, hose wagons, a ladder truck; people jump into nets and 15 are rescued from the roof. Rebuilt in 1905 for $40,000. In summer **1906** it was replaced by the **San Francisco Earthquake**: 350 performers, scenery, fire, smoke and a quaking machine, in three parts (the gold-rush city, the city at its height, the destruction). Since we target 1906, this site should show the earthquake set.
+
+## Under and Over the Sea (1904) and the Submarine Boat
+
+A simulated submarine ride under the Atlantic in the man-of-war building. Through portholes riders saw a giant squid, sharks and other sea creatures. While waiting, visitors followed the submarine's route on a miniature island with a little flag. (Stanton; Shorpy readers.) E. C. Boyce is credited. Replaced by Hell Gate in 1905, so it is gone by 1906.
+
+## Smaller interiors
+
+- **Lilliputia (Midget City):** a half-scale 15th–16th-century Nuremberg, ~80 × 175 ft, with ~300 residents. Everything to their scale: parliament, theatre, circus ring, livery stable, laundry, tavern, dark alleys, a beach with tiny lifeguard towers, a fire department with a pony-drawn miniature steam engine that answered a false alarm every hour; bantam chickens. In **1906** it shrank to make room for a walled-off **Moqui (Hopi) village** with snake dancers.
+- **Infant Incubators:** a nurse-staffed hospital ward; babies in small glass-and-metal incubators, blue ribbons for boys and pink for girls; filtered air blown over hot-water pipes; a viewing gallery for visitors (10 cents).
+- **Electricity building:** the park's real power plant, decorated like a palace: white-and-gold enamelled dynamos, oil paintings of the Franklin and Morse era in jewel-studded frames, tables of tools and oil cups, an engineer in white gloves and a brass-buttoned duck jacket.
+- **Haunted Swing (1904, east promenade):** about a dozen people on a big swing in a furnished room; the room revolves around them while the swing barely moves.
+- **Bostock's Arena:** a three-ring arena with a stage and cages (lions of Captain Bonavita, Madame Morelli's leopards/jaguars, polar bears). The souvenir book has an interior plate, "The Stage and Lions, Bostock's".
+- **Japanese tea house:** two-story temple-style building, Japanese staff serving tea; behind it a hangar with Santos-Dumont's Airship No. 9 (60 ft envelope, 35 ft gondola).
+- **Ballroom (pier):** already modeled. 25,000 sq ft (100 × 250), 50 ft ceiling, cream-white walls, mahogany rails, French Renaissance panelled ceiling, seashell canopy over the orchestra at the south end, windows on three sides, 10,000 lights.
+- **Temple of Mirth (1905–06):** a funhouse with dissolving mirrors, crystal mazes, shaking walls, revolving platforms and air blasts.
+
+## Which interiors to build first
+
+1. **Hell Gate cavern**: strongest evidence, and the whirlpool is already modeled, so the channel and tableaux finish an existing ride.
+2. **Canals of Venice**: a clear, beautiful scene (night Venice on painted flats, gondolas on a current) with a known building size.
+3. **Coasting Through Switzerland**: a clear route (tunnel, mountain loop, valley) and a fun cold-air effect to suggest with light.
+4. **Creation**: high value but the sequence is the least certain; build the ring canal and dome theatre as a simplified version.
+
+## Sources
+
+**Enthusiast and history sites** (the "old fan sites")
+- Jeffrey Stanton, *Coney Island History* (westland.net, 1997–98): [Dreamland](https://www.westland.net/coneyisland/articles/dreamland.htm), [Rides & shows list](https://www.westland.net/coneyisland/articles/ridelist.htm), [Disasters, spectacles & cycloramas](https://www.westland.net/coneyisland/articles/shows.htm). The richest single source for interiors; it summarises period newspapers without footnotes.
+- [Heart of Coney Island: Dreamland](https://www.heartofconeyisland.com/dreamland-coney-island.html) (quotes *Harper's Weekly*, 8 Jul 1905).
+- Coney Island History Project scans of *Coney Island: The People's Playground* (Waite & Staley): [book index](https://www.coneyislandhistory.org/collection/coney-island-peoples-playground-souvenir-picture-book).
+- Shorpy (Detroit Publishing 8x10s with reader comments): [Submarine Boat 1904](https://www.shorpy.com/node/8358), [In Dreamland c.1905](https://www.shorpy.com/node/14765), [Dreamland 1905](https://www.shorpy.com/node/12562).
+- Brigandi, "The Ultimate 'Dreamland' Park on Coney Island" (*Carousel News & Trader*, Aug 2008) on [CarouselHistory.com](https://carouselhistory.com/15664/).
+- [Mental Floss: Hell Gate](https://www.mentalfloss.com/article/626271/hell-gate-coney-island-dreamland-water-ride) (cites *The Sun*, *Tribune*, *Standard Union*, Gorky); [Themed Attraction: Coney Island sends guests to hell](https://www.themedattraction.com/coney-island-sends-guests-to-hell/); [Dark Ride Database: Dawn of the dark ride](https://darkridedatabase.com/dawn-of-the-dark-ride-worlds-first-dark-rides/).
+- [Rivershore Press / America's Disneylands: Creation](https://rivershorepress.com/blog/2020/11/20/coney-island-attractions-creation); [Lafayette Square Archives: Down the Pike](https://lafayettesquarearchives.com/?p=1921) (St. Louis Creation).
+- [Bowery Boys: Coney Island's death and destruction amusements](https://www.boweryboyshistory.com/2014/05/coney-islands-many-death-and.html).
+
+**Patents**
+- [US 779,464](https://patents.google.com/patent/US779464), J. A. Bruce, Brooklyn, "Whirlpool for public amusement" (1905).
+- [US 754,532](https://patents.google.com/patent/US754532), Austen and Bradwell, "Scenographic apparatus" (1904).
+- [US 764,675](https://patents.google.com/patent/US764675), H. Pfeiffer, submarine boat ride on a rack track (1904); a general reference for how submarine rides of the period worked, not linked to Dreamland.
+
+**Period sources cited by the above, worth reading in full if we can reach them:** Theodore Waters, "New Coney Island" coverage, *Harper's Weekly*, 8 Jul 1905; *New-York Tribune*, "Dreamland-by-the-sea", 15 May 1904; *NYT*, "New Coney Dazzles Its Record Multitude", 15 May 1904, and "Great New Dreamland at Coney This Year", 23 Apr 1905; *The Sun*, 28 May 1905; Maxim Gorky, "Boredom", *The Independent*, 8 Aug 1907; *The Show World* (1907–09 trade paper, digitised by UW–Madison).
+
+## Image register (for the in-world photo feature)
+
+Every image found during interior research, with what is needed to credit it. "Rights" is our reading, not legal advice: works published in the US before 1931 are public domain there, but the holding institution may still ask for a credit line or set terms for its scan.
+
+| Image | Shows | Date | Creator / publisher | Collection and link | Rights | Fetched? |
+|---|---|---|---|---|---|---|
+| *Coney Island: The People's Playground*, p.51 "The Stage and Lions, Bostock's" | Bostock's arena interior | c.1905–07 | Waite & Staley (publisher) | Coney Island History Project, [book index](https://www.coneyislandhistory.org/collection/coney-island-peoples-playground-souvenir-picture-book) | Book public domain (pre-1931); credit "Coney Island History Project" for the scan | No, host blocked |
+| same book, p.61 "Canals of Venice" | Venice attraction | same | same | [CIHP p.61](https://www.coneyislandhistory.org/node/167) | same | No |
+| same book, p.62 "The Balconies, Canals of Venice" | probably Venice interior | same | same | [CIHP p.62](https://www.coneyislandhistory.org/collection/page-62-balconies-canals-venice-dreamland) | same | No |
+| same book, p.63 "Coasting Through Switzerland" | Switzerland ride | same | same | [CIHP p.63](https://www.coneyislandhistory.org/collection/page-63-coasting-through-switzerland-dreamland) | same | No |
+| same book, p.65 "The Dining Room on the Pier" | pier restaurant interior | same | same | [CIHP index](https://www.coneyislandhistory.org/collection/coney-island-peoples-playground-souvenir-picture-book) | same | No |
+| same book, p.66 "The Hippodrome"; p.67 "The Ballroom"; p.68 "San Francisco Earthquake"; p.69 "The End of the World"; p.70 "Hell Gate"; p.72 "Pharaoh's Daughter"; p.73 "Infant Incubators" | various, some likely interiors | same | same | [CIHP index](https://www.coneyislandhistory.org/collection/coney-island-peoples-playground-souvenir-picture-book) | same | No |
+| "The Submarine Boat, Coney Island" | submarine ride front | c.1904 | Detroit Publishing Co., 8x10 glass negative | Library of Congress (via [Shorpy](https://www.shorpy.com/node/8358)) | Public domain, no known restrictions (LoC DPC) | No (loc.gov blocks bots) |
+| "In Dreamland" | east promenade crowd at Canals of Venice | c.1905 | Detroit Publishing Co. | LoC (via [Shorpy](https://www.shorpy.com/node/14765)) | Public domain | No |
+| "Dreamland Park, Coney Island" | park from the Chutes: Fighting the Flames, Pompeii, Venice, Air Ship | c.1905 | Detroit Publishing Co. | LoC (via [Shorpy](https://www.shorpy.com/node/12562)) | Public domain | No |
+| "The Tower at Dreamland (Night Scene)" | tower at night, lit CANALS OF VENICE sign | 6 Sep 1904 | Samuel H. Gottscho | Museum of the City of New York, 54.77.1, [record](https://collections.mcny.org/asset-management/2F3XC58352AM) | Photo public domain by age; MCNY licenses its scans, so ask or credit MCNY | No |
+| Hell Gate, Eugene L. Armbruster photographs | Hell Gate | c.1905–11 | Eugene L. Armbruster | Brooklyn Historical Society (Center for Brooklyn History), [record](https://brooklynhistory.pastperfectonline.com/photo/C39A29F7-B135-41F9-8A9A-545363913219) | Check terms; BHS usually requires permission for reuse | No |
+| Patent drawings, US 779,464 and US 754,532 | whirlpool cone; revolving auditorium | 1904–05 | US Patent Office | [Google Patents](https://patents.google.com/patent/US779464), [US754532](https://patents.google.com/patent/US754532) | Public domain (US government) | **Yes**: `docs/sources/patents/` (5 sheets, 150 dpi) |
+
+No interior photograph has been viewed yet; the book plates above are the best chance of one.
