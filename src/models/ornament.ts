@@ -527,3 +527,136 @@ export function veniceBackdrop() {
     g.fillRect(668, 396, 3, 38);
   }));
 }
+
+/**
+ * A staff statue about `h` tall, modeled well enough to hold up close: legs,
+ * a coat to the knee, shoulders, bent arms, neck and head. `hat` picks the
+ * headgear: a fireman's helmet with its long back brim, a soldier's cap, or none.
+ */
+export function statue(h: number, hat: 'fireman' | 'cap' | 'none' = 'none', pose: 'rest' | 'axe' | 'raised' = 'rest') {
+  const s = h / 6;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry) => { parts.push(g); return g; };
+  // legs and boots
+  for (const side of [-1, 1]) {
+    const leg = new THREE.CylinderGeometry(0.2 * s, 0.26 * s, 2.0 * s, 8);
+    leg.translate(side * 0.3 * s, 1.1 * s, 0);
+    add(leg);
+    const boot = new THREE.BoxGeometry(0.36 * s, 0.24 * s, 0.6 * s);
+    boot.translate(side * 0.3 * s, 0.12 * s, 0.1 * s);
+    add(boot);
+  }
+  // coat skirt and torso
+  add(turned([[0.62, 1.4], [0.7, 1.6], [0.62, 2.6], [0.58, 3.2], [0.66, 3.8], [0.72, 4.25], [0.5, 4.45], [0.2, 4.55], [0, 4.56]].map(([r, y]) => [r * s, y * s] as [number, number]), 14));
+  // belt
+  const belt = new THREE.CylinderGeometry(0.61 * s, 0.61 * s, 0.14 * s, 14);
+  belt.translate(0, 3.05 * s, 0);
+  add(belt);
+  // shoulders
+  for (const side of [-1, 1]) {
+    const sh = new THREE.SphereGeometry(0.26 * s, 8, 6);
+    sh.translate(side * 0.68 * s, 4.25 * s, 0);
+    add(sh);
+  }
+  // arms: upper arm down, forearm forward or raised
+  for (const side of [-1, 1]) {
+    const up = new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 1.25 * s, 8);
+    up.translate(0, -0.62 * s, 0);
+    up.rotateZ(side * 0.12);
+    up.translate(side * 0.72 * s, 4.25 * s, 0);
+    add(up);
+    const raised = pose === 'raised' && side > 0;
+    const fore = new THREE.CylinderGeometry(0.14 * s, 0.17 * s, 1.15 * s, 8);
+    fore.translate(0, -0.58 * s, 0);
+    if (raised) fore.rotateX(Math.PI - 0.3);
+    else fore.rotateX(pose === 'axe' ? -1.1 : -0.5);
+    fore.translate(side * 0.8 * s, 3.05 * s, 0.05 * s);
+    add(fore);
+    const hand = new THREE.SphereGeometry(0.15 * s, 6, 5);
+    if (raised) hand.translate(side * 0.8 * s, 4.1 * s, -0.3 * s);
+    else hand.translate(side * 0.8 * s, pose === 'axe' ? 2.7 * s : 2.55 * s, pose === 'axe' ? 1.0 * s : 0.55 * s);
+    add(hand);
+  }
+  if (pose === 'axe') {
+    const haft = new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 3.2 * s, 6);
+    haft.rotateZ(0.2);
+    haft.translate(0, 3.2 * s, 1.05 * s);
+    add(haft);
+    const head = new THREE.BoxGeometry(0.9 * s, 0.35 * s, 0.1 * s);
+    head.translate(-0.3 * s, 4.7 * s, 1.05 * s);
+    add(head);
+  }
+  // neck, head, face plane
+  const neck = new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 0.35 * s, 8);
+  neck.translate(0, 4.7 * s, 0);
+  add(neck);
+  const head = new THREE.SphereGeometry(0.36 * s, 12, 10);
+  head.scale(0.92, 1.12, 1);
+  head.translate(0, 5.15 * s, 0.02 * s);
+  add(head);
+  const nose = new THREE.ConeGeometry(0.06 * s, 0.18 * s, 4);
+  nose.rotateX(Math.PI / 2);
+  nose.translate(0, 5.1 * s, 0.38 * s);
+  add(nose);
+  if (hat === 'fireman') {
+    const dome = new THREE.SphereGeometry(0.42 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    dome.scale(1, 1.05, 1.08);
+    dome.translate(0, 5.32 * s, 0);
+    add(dome);
+    const brim = new THREE.CylinderGeometry(0.55 * s, 0.6 * s, 0.06 * s, 14);
+    brim.scale(1, 1, 1.35);
+    brim.translate(0, 5.3 * s, -0.22 * s);
+    add(brim);
+    const comb = new THREE.BoxGeometry(0.08 * s, 0.22 * s, 0.8 * s);
+    comb.translate(0, 5.72 * s, -0.02 * s);
+    add(comb);
+    const shield = new THREE.BoxGeometry(0.34 * s, 0.4 * s, 0.05 * s);
+    shield.translate(0, 5.55 * s, 0.44 * s);
+    add(shield);
+  } else if (hat === 'cap') {
+    const cap = new THREE.CylinderGeometry(0.4 * s, 0.38 * s, 0.32 * s, 12);
+    cap.translate(0, 5.5 * s, 0);
+    add(cap);
+    const peak = new THREE.BoxGeometry(0.5 * s, 0.04 * s, 0.25 * s);
+    peak.translate(0, 5.36 * s, 0.38 * s);
+    add(peak);
+  }
+  return mergeAll(parts);
+}
+
+/**
+ * A scrolled cartouche for crestings: a shield framed by two C-scrolls, with a
+ * shell on top. About `w` wide and `h` tall, base center at the origin, facing +z.
+ */
+export function cartouche(w: number, h: number, depth = 0.8) {
+  const parts: THREE.BufferGeometry[] = [];
+  // the shield
+  const sh = new THREE.Shape();
+  const sw = w * 0.36, sh0 = h * 0.12, sh1 = h * 0.72;
+  sh.moveTo(-sw / 2, sh1); sh.lineTo(sw / 2, sh1);
+  sh.lineTo(sw / 2, sh0 + h * 0.2);
+  sh.quadraticCurveTo(sw / 2, sh0, 0, sh0 - h * 0.04);
+  sh.quadraticCurveTo(-sw / 2, sh0, -sw / 2, sh0 + h * 0.2);
+  sh.closePath();
+  const shield = new THREE.ExtrudeGeometry(sh, { depth: depth * 1.2, bevelEnabled: true, bevelThickness: depth * 0.2, bevelSize: w * 0.03, bevelSegments: 1, curveSegments: 6 });
+  parts.push(shield);
+  // C-scrolls either side: a half torus with a curled foot
+  for (const side of [-1, 1]) {
+    const tor = new THREE.TorusGeometry(h * 0.26, w * 0.055, 6, 12, Math.PI * 1.25);
+    tor.rotateZ(side > 0 ? -Math.PI * 0.6 : Math.PI * 0.35 + Math.PI);
+    tor.translate(side * w * 0.3, h * 0.42, depth * 0.5);
+    parts.push(tor);
+    const curl = new THREE.TorusGeometry(h * 0.09, w * 0.05, 6, 10);
+    curl.translate(side * w * 0.4, h * 0.12, depth * 0.5);
+    parts.push(curl);
+  }
+  // shell on top: a fan of ribs
+  for (let k = -3; k <= 3; k++) {
+    const rib = new THREE.CylinderGeometry(w * 0.025, w * 0.05, h * 0.3, 5);
+    rib.translate(0, h * 0.15, 0);
+    rib.rotateZ(k * 0.24);
+    rib.translate(0, h * 0.72, depth * 0.5);
+    parts.push(rib);
+  }
+  return mergeAll(parts);
+}

@@ -178,9 +178,9 @@ export const BLOCKS: Block[] = [
     note: 'Art Nouveau front with a golden proscenium arch 60 ft wide and 30 ft high. A scenic railway through painted Alpine scenery. Named on the atlas; its front is brought forward to the walk, where the souvenir-book plates (pp.58, 63, 68) show it.',
   },
   {
-    id: 'flames', name: 'Fighting the Flames', x: 164, z: 596, w: 162, d: 132, h: 40,
+    id: 'flames', name: 'Fighting the Flames', x: 177, z: 596, w: 137, d: 132, h: 40,
     shape: 'box', color: '#d9cdb5', confidence: 'guess',
-    note: 'A street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed.',
+    note: 'A street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed. Its front is set back to the line of Venice and Switzerland, which leaves the broad walk seen in 4a12422.',
   },
   {
     id: 'pompeii', name: 'Destruction of Pompeii', x: 307, z: 652, w: 84, d: 216, h: 45,

@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
-  bulbText, figure, frustum, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
+  bulbText, cartouche, figure, frustum, reliefText, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
 } from './ornament';
 
 // The east side of the park: the Shows row, Coasting Through Switzerland,
@@ -59,31 +59,40 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   arcade(f, { width: W, y: 0, height: 14, n: nShops, archW: W / nShops - 3, archH: 10, z: z + 0.5, depth: 1.2, recess: 2, kind: 'square', wall: cream, back: mat('#4a3f35') });
   for (let i = 0; i < nShops; i++) {
     const x = -W / 2 + (W / nShops) * (i + 0.5);
-    if (Math.abs(x) > 10) awning(f, x, 12.5, z + 0.6, W / nShops - 2.4, 6, 3);
+    if (Math.abs(x) <= 10) continue;
+    awning(f, x, 12.5, z + 0.6, W / nShops - 2.4, 6, 3);
+    // shop window and door, and a painted board over it
+    const sw = W / nShops - 3;
+    f.box(sw, 10, 0.3, mat('#2e2924', { roughness: 0.3, metalness: 0.2 }), x, 0, z + 0.05);
+    f.box(sw * 0.3, 8, 0.4, mat('#5b3f2c'), x + sw * 0.3, 0, z + 0.15);
+    for (const k of [-0.33, 0]) f.box(0.3, 9, 0.5, cream, x + sw * k, 0.5, z + 0.2);
+    sign(f, SHOP_BOARDS[i % SHOP_BOARDS.length], sw - 0.6, 1.4, x, 9.9, z - 0.1 + 0.6, { bg: '#2b2620', fg: '#efe0b0', font: 'bold 60px Georgia, serif' });
   }
   band(f, W + 1, 14, z, trim(), 1.2, 2);
   f.bulbLine(-W / 2, 15.4, z + 1.8, W / 2, 15.4, z + 1.8, 1.6);
-  // Lettering and firemen
+  // Lettering in raised staff capitals (4a12422), with bulbs tracing it at night
   const half = W / 2 - 10;
-  bulbWord(f, 'FIGHTING', 7, -10 - half / 2, 27, z + 0.4, half - 8);
-  bulbWord(f, 'FLAMES', 8, 10 + half / 2, 27, z + 0.4, half - 8);
-  sign(f, 'FIGHTING', half - 10, 7, -10 - half / 2, 27, z + 0.2, { fg: '#8c6a2a', font: 'bold 150px Georgia, serif', h: 140 });
-  sign(f, 'FLAMES', half - 10, 8, 10 + half / 2, 27, z + 0.2, { fg: '#8c6a2a', font: 'bold 150px Georgia, serif', h: 140 });
-  const fireman = figure(5.4);
+  bulbWord(f, 'FIGHTING', 7, -10 - half / 2, 27, z + 1.1, half - 8);
+  bulbWord(f, 'FLAMES', 8, 10 + (half - 8) / 2, 27, z + 1.1, half - 18);
+  f.mesh(reliefText('FIGHTING', 7.5, 0.7, { maxWidth: half - 8 }), cream, -10 - half / 2, 26.6, z);
+  f.mesh(reliefText('FLAMES', 8.5, 0.7, { maxWidth: half - 18 }), cream, 10 + (half - 8) / 2, 26.6, z);
+  // helmeted firemen on scrolled brackets between the pilasters
+  const fireman = statue(6.4, 'fireman', 'axe');
+  const bracket = turned([[0.4, 0], [1.2, 0.5], [1.6, 1.3], [1.7, 1.7], [0, 1.7]], 8);
   for (let x = -W / 2 + 6; x < W / 2 - 4; x += 9) {
     if (Math.abs(x) < 12) continue;
-    f.box(2.6, 0.6, 2, cream, x, 18.2, z + 1);
-    f.mesh(fireman, cream, x, 18.8, z + 1);
+    f.mesh(bracket, cream, x, 16.6, z + 1.2);
+    f.mesh(fireman, cream, x, 18.3, z + 1.2);
+    f.box(1.8, 9, 0.6, trim(), x + 4.5, 15.5, z + 0.3); // pilaster strip
   }
-  // Cresting: scrolled cartouches with small figures
+  // Cresting: big scrolled cartouches along the cornice, a small figure between each pair
   band(f, W + 1, H - 1.4, z, trim(), 1.4, 2);
-  const scroll = new THREE.TorusGeometry(1.6, 0.45, 6, 12, Math.PI);
-  for (let x = -W / 2 + 3; x < W / 2 - 2; x += 6) {
+  const cart = cartouche(6, 6.5, 0.8);
+  const seated = statue(3.2);
+  for (let x = -W / 2 + 4; x < W / 2 - 3; x += 8) {
     if (Math.abs(x) < 12) continue;
-    f.mesh(scroll, cream, x - 1.3, H + 0.2, z - 0.2);
-    f.mesh(scroll, cream, x + 1.3, H + 0.2, z - 0.2);
-    f.box(1.6, 2.6, 1, cream, x, H, z - 0.2);
-    f.mesh(figure(2.8), cream, x, H + 2.4, z - 0.2);
+    f.mesh(cart, cream, x, H - 0.2, z - 0.6);
+    f.mesh(seated, cream, x + 4, H, z - 0.4);
   }
   f.bulbLine(-W / 2, H + 0.3, z + 0.9, W / 2, H + 0.3, z + 0.9, 1.6);
   // Towers: centre (tall, twin globes) and the two ends
@@ -136,6 +145,9 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   for (const [x, w, h] of [[-40, 22, 46], [-25, 12, 52], [27, 16, 50], [44, 18, 40]]) f.box(w, h, 16, windowsMat(Math.round(w / 6), Math.round(h / 10), '#9b8c7a'), x, 0, hz + 2);
   f.finish();
 }
+
+/** Boards over the shops under the Flames front; MOWGLI is legible in 4a12422, the rest are typical of the walk. */
+const SHOP_BOARDS = ['MOWGLI THE MISSING LINK', 'SOUVENIRS', 'CIGARS', 'POST CARDS', 'ICE CREAM SODA', 'PHOTOGRAPHS', 'CANDY', 'SHOOTING GALLERY'];
 
 // --- The Shows row -------------------------------------------------------------
 // The east walk's small shows, from 4a17574, 4a12422 and 4a17576 (1905) and
