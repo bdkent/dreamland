@@ -291,6 +291,8 @@ export function buildGlowMap(positions: ArrayLike<number>, size = 512) {
     }
   }
   const t = new THREE.CanvasTexture(c);
+  // Canvas row 0 is the north edge (z0); without this the map was mirrored north-south.
+  t.flipY = false;
   t.colorSpace = THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
