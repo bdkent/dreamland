@@ -8,7 +8,6 @@ import { PARK } from '../siteplan';
 import type { World } from '../world';
 import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
-import { buildBoats } from './boats';
 import { buildCrowd } from './crowd';
 import { buildFlags } from './flags';
 import { detectQuality, type Quality } from './quality';
@@ -80,9 +79,9 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   // --- Life -------------------------------------------------------------------------
   const crowd = buildCrowd(world, q);
-  const boats = buildBoats(q.tier === 'high');
+  // The Chutes boats are animated by models/chutes.ts, which follows the slide profile and the haul incline.
   const flags = buildFlags(world.root, q.tier === 'high');
-  scene.add(crowd.group, boats.group, flags.group);
+  scene.add(crowd.group, flags.group);
   // Last, once nothing else needs to find individual meshes: cut draw calls.
   if (!new URLSearchParams(location.search).has('nobatch')) batchStatic(world.root);
 
@@ -132,7 +131,6 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       atm.update(dt, viewer);
       water.update(dt);
       crowd.update(dt, viewer);
-      boats.update(dt);
       flags.update(dt);
     },
     render() {

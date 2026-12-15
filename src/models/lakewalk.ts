@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BuildCtx, mat } from '../kit';
+import { CHUTES, LAGOON, LAKE_WALK, STAFF_WHITE } from '../siteplan';
+
+// The raised walkway round the lake.
+//
+// From the souvenir-book plates "Chutes and Bridge" (p.64) and "The Tower from
+// the Chutes" (p.59): what the 1907 atlas shows as a footbridge is a white
+// walkway on a run of low arches that loops right round the lake at the edge
+// of the water, with pipe railings and globe lamps on columns. At the south end
+// it crosses the foot of the Chutes in two spans with a pier between the
+// slides, and the boats run under it. Stairs lead up from the hippodrome track.
+
+/** Signed distance from (x, z) to the walkway's centerline loop (negative inside). */
+function loopDist(x: number, z: number) {
+  const { hx, hz, r } = loopSize();
+  const qx = Math.abs(x - LAGOON.x) - hx + r;
+  const qz = Math.abs(z - LAGOON.z) - hz + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r;
+}
+
+function loopSize() {
+  return { hx: LAGOON.w / 2 + LAKE_WALK.offset, hz: LAGOON.d / 2 + LAKE_WALK.offset, r: LAKE_WALK.corner };
+}
+
+/** Point and outward normal on the loop at arc length s (from the middle of the south leg, going east). */
+function loopPoint(s: number, offset = 0) {
+  const { hx, hz, r } = loopSize();
+  const lx = hx - r, lz = hz - r;
+  const quarter = Math.PI * r / 2;
+  const legs = [lx, quarter, 2 * lz, quarter, 2 * lx, quarter, 2 * lz, quarter, lx];
+  const total = legs.reduce((a, b) => a + b, 0);
+  let t = ((s % total) + total) % total;
+  let i = 0;
+  while (t > legs[i]) { t -= legs[i]; i++; }
+  let x = 0, z = 0, nx = 0, nz = 0;
+  switch (i) {
+    case 0: x = t; z = hz; nz = 1; break; // south leg, heading east
+    case 2: x = hx; z = lz - t; nx = 1; break; // east leg, heading north
+    case 4: x = lx - t; z = -hz; nz = -1; break; // north leg, heading west
+    case 6: x = -hx; z = -lz + t; nx = -1; break; // west leg, heading south
+    case 8: x = -lx + t; z = hz; nz = 1; break;
+  }
+  // Corners: sweep the quarter circles in the walking direction (south -> east -> north -> west)
+  if (i === 1) { const a = Math.PI / 2 - t / r; nx = Math.cos(a); nz = Math.sin(a); x = lx + nx * r; z = lz + nz * r; }
+  if (i === 3) { const a = -t / r; nx = Math.cos(a); nz = Math.sin(a); x = lx + nx * r; z = -lz + nz * r; }
+  if (i === 5) { const a = -Math.PI / 2 - t / r; nx = Math.cos(a); nz = Math.sin(a); x = -lx + nx * r; z = -lz + nz * r; }
+  if (i === 7) { const a = Math.PI - t / r; nx = Math.cos(a); nz = Math.sin(a); x = -lx + nx * r; z = lz + nz * r; }
+  return {
+    x: LAGOON.x + x + nx * offset,
+    z: LAGOON.z + z + nz * offset,
+    nx, nz,
+    total,
+    south: i === 0 || i === 8,
+  };
+}
+
+/** Stairs from the track up to the deck: where they land on the loop, and which way they run. */
+function stairs() {
+  const { hx, hz } = loopSize();
+  const half = LAKE_WALK.width / 2;
+  const run = LAKE_WALK.deckY / 0.6;
+  // [x, z at the outer edge, direction x, direction z]
+  return [
+    [LAGOON.x + hx + half, LAGOON.z - 40, 1, 0],
+    [LAGOON.x - hx - half, LAGOON.z - 40, -1, 0],
+    [LAGOON.x + hx + half, LAGOON.z + 60, 1, 0],
+    [LAGOON.x - hx - half, LAGOON.z + 60, -1, 0],
+    [LAGOON.x - 30, LAGOON.z - hz - half, 0, -1],
+    [LAGOON.x + 30, LAGOON.z - hz - half, 0, -1],
+  ].map(([x, z, dx, dz]) => ({ x, z, dx, dz, run, w: 10 }));
+}
+
+export interface LakeWalk {
+  /** Walkable heights of the walkway and its stairs at (x, z). */
+  floorsAt(x: number, z: number): number[];
+}
+
+export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
+  const { root, bulbs, solid } = ctx;
+  const { width, deckY } = LAKE_WALK;
+  const half = width / 2;
+  const white = mat(STAFF_WHITE);
+  const trim = mat('#e4dccb');
+  const iron = mat('#e9e4d8', { metalness: 0.2, roughness: 0.5 });
+  const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const put = (m: THREE.Material, g: THREE.BufferGeometry, mx: THREE.Matrix4) => {
+    g = g.index ? g.toNonIndexed() : g;
+    g.applyMatrix4(mx);
+    (parts.get(m) ?? parts.set(m, []).get(m)!).push(g);
+  };
+  const boxAt = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, ry: number) => {
+    put(m, new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1)));
+  };
+
+  // Chute lanes the piers must keep clear of on the south leg
+  const laneEdge = Math.max(...CHUTES.laneX.map(Math.abs)) + CHUTES.laneW / 2 + 1;
+  const total = loopPoint(0).total;
+  const step = 3;
+  const BAY = 13;
+  const archGeo = spandrelGeo(BAY, deckY - 1.2);
+  for (let s = 0; s < total; s += step) {
+    const a = loopPoint(s), b = loopPoint(s + step);
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const ry = -Math.atan2(b.z - a.z, b.x - a.x);
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    const nx = (a.nx + b.nx) / 2, nz = (a.nz + b.nz) / 2;
+    // Deck slab and the fascia bands at both edges
+    boxAt(white, len + 0.15, 1.2, width, mx, deckY - 0.6, mz, ry);
+    for (const side of [-1, 1]) {
+      const ox = mx + nx * side * (half - 0.2), oz = mz + nz * side * (half - 0.2);
+      boxAt(trim, len + 0.15, 1.6, 0.6, ox, deckY - 1.8, oz, ry);
+      // Pipe railing: top and middle rails
+      boxAt(iron, len + 0.15, 0.25, 0.25, ox, deckY + 3.4, oz, ry);
+      boxAt(iron, len + 0.15, 0.2, 0.2, ox, deckY + 1.8, oz, ry);
+    }
+  }
+  // Piers and arches, every BAY feet
+  for (let s = BAY / 2; s < total; s += BAY) {
+    const p = loopPoint(s);
+    const overChutes = p.south && Math.abs(p.x - LAGOON.x) < laneEdge;
+    const centerPier = p.south && Math.abs(p.x - LAGOON.x) < BAY / 2;
+    const ry = Math.atan2(p.nx, p.nz);
+    if (!overChutes || centerPier) {
+      boxAt(white, centerPier ? 4 : 2, deckY - 1.2, width - 0.6, centerPier ? LAGOON.x : p.x, (deckY - 1.2) / 2, p.z, ry);
+      if (!overChutes || centerPier) solid(centerPier ? LAGOON.x : p.x, p.z, 2.5, 2.5, 0, deckY - 1.2);
+    }
+    if (overChutes) continue;
+    // Arched spandrels on both faces of the next bay
+    const q = loopPoint(s + BAY / 2);
+    if (q.south && Math.abs(q.x - LAGOON.x) < laneEdge) continue;
+    const qry = -Math.atan2(loopPoint(s + BAY).z - p.z, loopPoint(s + BAY).x - p.x);
+    for (const side of [-1, 1]) {
+      const m4 = new THREE.Matrix4().compose(
+        new THREE.Vector3(q.x + q.nx * side * (half - 0.4), 0, q.z + q.nz * side * (half - 0.4)),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), qry),
+        new THREE.Vector3(1, 1, 1),
+      );
+      put(white, archGeo.clone(), m4);
+    }
+  }
+  // The two long spans over the Chutes: a deeper girder with a shallow arch
+  for (const sx of [-1, 1]) {
+    const x0 = LAGOON.x + sx * 2, x1 = LAGOON.x + sx * laneEdge;
+    const zc = loopPoint(0).z;
+    for (const side of [-1, 1]) {
+      const g = spanGeo(Math.abs(x1 - x0), 3.2);
+      put(white, g, new THREE.Matrix4().makeTranslation((x0 + x1) / 2, deckY - 1.2, zc + side * (half - 0.4)));
+    }
+  }
+  // Posts and globe lamps
+  const globe = mat('#f3f0e6', { roughness: 0.2 });
+  for (let s = 0; s < total; s += 8) {
+    const p = loopPoint(s);
+    for (const side of [-1, 1]) {
+      const x = p.x + p.nx * side * (half - 0.2), z = p.z + p.nz * side * (half - 0.2);
+      put(iron, new THREE.CylinderGeometry(0.15, 0.15, 3.5, 5), new THREE.Matrix4().makeTranslation(x, deckY + 1.75, z));
+    }
+  }
+  for (let s = 16; s < total; s += 32) {
+    const p = loopPoint(s);
+    if (p.south && Math.abs(p.x - LAGOON.x) < laneEdge) continue;
+    const x = p.x - p.nx * (half - 0.2), z = p.z - p.nz * (half - 0.2);
+    put(white, new THREE.CylinderGeometry(0.45, 0.6, 9, 8), new THREE.Matrix4().makeTranslation(x, deckY + 4.5, z));
+    put(trim, new THREE.CylinderGeometry(0.8, 0.8, 0.6, 8), new THREE.Matrix4().makeTranslation(x, deckY + 9.2, z));
+    put(globe, new THREE.SphereGeometry(1.3, 14, 10), new THREE.Matrix4().makeTranslation(x, deckY + 10.7, z));
+    bulbs.add(x, deckY + 10.7, z);
+  }
+  // Bulbs along both railings
+  for (let s = 0; s < total; s += 3) {
+    const p = loopPoint(s);
+    for (const side of [-1, 1]) bulbs.add(p.x + p.nx * side * half, deckY + 3.7, p.z + p.nz * side * half);
+  }
+
+  // Stairs up from the track
+  for (const st of stairs()) {
+    const n = Math.round(deckY / 0.6);
+    const tread = st.run / n;
+    const ry = st.dx !== 0 ? Math.PI / 2 : 0;
+    for (let k = 0; k < n; k++) {
+      const h = deckY - (k + 1) * 0.6 + 0.6;
+      const d = st.dx * (k + 0.5) * tread, e = st.dz * (k + 0.5) * tread;
+      boxAt(white, st.w, h, tread + 0.05, st.x + d, h / 2, st.z + e, ry);
+    }
+    for (const side of [-1, 1]) {
+      const ox = st.dz !== 0 ? side * st.w / 2 : 0, oz = st.dx !== 0 ? side * st.w / 2 : 0;
+      const a = new THREE.Vector3(st.x + ox, deckY + 3.4, st.z + oz);
+      const b = new THREE.Vector3(st.x + ox + st.dx * st.run, 3.4, st.z + oz + st.dz * st.run);
+      const len = a.distanceTo(b);
+      const g = new THREE.BoxGeometry(0.3, 0.3, len);
+      const m4 = new THREE.Matrix4().lookAt(a, b, new THREE.Vector3(0, 1, 0)).setPosition(a.clone().add(b).multiplyScalar(0.5));
+      put(iron, g, m4);
+      bulbs.line(a, b, 3);
+    }
+  }
+
+  for (const [m, geos] of parts) {
+    const clean = geos.map((g) => {
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      return g;
+    });
+    const merged = mergeGeometries(clean, false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, m);
+    mesh.castShadow = mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+
+  const st = stairs();
+  return {
+    floorsAt(x: number, z: number) {
+      const out: number[] = [];
+      if (Math.abs(loopDist(x, z)) <= half - 0.6) out.push(deckY);
+      for (const s of st) {
+        // Distance along the stair from its top, and across it
+        const along = (x - s.x) * s.dx + (z - s.z) * s.dz;
+        const across = Math.abs((x - s.x) * s.dz - (z - s.z) * s.dx);
+        if (along >= -0.5 && along <= s.run && across <= s.w / 2 - 0.4) out.push(deckY * (1 - Math.max(0, along) / s.run));
+      }
+      return out;
+    },
+  };
+}
+
+/** A wall panel BAY long under the deck with a segmental arch cut out, centered on x = 0. */
+function spandrelGeo(bay: number, h: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-bay / 2, 0);
+  s.lineTo(-bay / 2 + 1, 0);
+  // Arch opening: springs at 55% of the height, rises to 85%
+  const spring = h * 0.55, crown = h * 0.85, half = bay / 2 - 1;
+  s.lineTo(-half, spring);
+  const n = 10;
+  const r = (half * half + (crown - spring) ** 2) / (2 * (crown - spring));
+  const cy = crown - r;
+  const a0 = Math.atan2(spring - cy, -half), a1 = Math.atan2(spring - cy, half);
+  for (let i = 1; i < n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n;
+    s.lineTo(Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  s.lineTo(half, spring);
+  s.lineTo(half, 0);
+  s.lineTo(bay / 2, 0);
+  s.lineTo(bay / 2, h);
+  s.lineTo(-bay / 2, h);
+  s.lineTo(-bay / 2, 0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false });
+  g.translate(0, 0, -0.4);
+  return g;
+}
+
+/** A shallow-arched girder face `len` long and `depth` deep, hanging below y = 0. */
+function spanGeo(len: number, depth: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-len / 2, 0);
+  s.lineTo(len / 2, 0);
+  s.lineTo(len / 2, -depth);
+  const n = 12;
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    s.lineTo(len / 2 - len * t, -depth + Math.sin(t * Math.PI) * (depth - 1));
+  }
+  s.lineTo(-len / 2, -depth);
+  s.lineTo(-len / 2, 0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false });
+  g.translate(0, 0, -0.4);
+  return g;
+}

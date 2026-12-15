@@ -62,7 +62,13 @@ export const LAGOON = { x: 0, z: 625, w: 115, d: 250 };
 export const CIRCUS_RING = { x: 0, z: 534, r: 24 };
 /** The oval track around the lake (the 1905 hippodrome). */
 export const COURT = { x: -10, z: 625, w: 200, d: 285 };
-export const FOOTBRIDGE = { z: 730, d: 24, h: 14 }; // high arch: chute boats skim under it
+/**
+ * The raised walkway on low arches that loops round the lake (souvenir book pp.59, 64).
+ * Its centerline runs `offset` ft outside the water's edge; the Chutes boats pass under the south leg.
+ */
+export const LAKE_WALK = { offset: 0.5, width: 12, deckY: 12, corner: 18 };
+/** The south leg of the walkway, where it bridges the foot of the Chutes. */
+export const FOOTBRIDGE = { z: LAGOON.z + LAGOON.d / 2 + LAKE_WALK.offset, d: LAKE_WALK.width, h: LAKE_WALK.deckY };
 
 export const TOWER = {
   x: 0,
@@ -132,7 +138,7 @@ export const BLOCKS: Block[] = [
   {
     id: 'hellgate', name: 'Hell Gate', x: -162, z: 328, w: 101, d: 100, h: 50,
     shape: 'box', color: '#9a3b2e', confidence: 'measured',
-    note: '1905. An open front under a huge Satan with bat wings spanning the facade, and a 50 ft whirlpool that pulled boats underground. The 1911 fire began here.',
+    note: '1905. On the walk, a tall arch with a bat-winged figure on top; beside it a round rubble tower with a dome and spire, holding a 50 ft whirlpool that drew boats down into red caverns. The 1911 fire began here.',
   },
   {
     id: 'electricity', name: 'Electricity Building', x: -161, z: 404, w: 107, d: 42, h: 45,
