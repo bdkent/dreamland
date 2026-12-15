@@ -1,85 +1,38 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildWorld } from './world';
 import { Player } from './player';
 import { BLOCKS, PARK, TOWER, VIEWPOINTS, LAGOON, PIER, CHUTES } from './siteplan';
+import { createLook, type TimeOfDay } from './look';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
 
 // --- Renderer, scene, camera ------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: params.has('static') });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
 document.getElementById('app')!.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 8000);
 
-// Soft image-based light so gilding and water have something to reflect.
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
 const world = buildWorld();
 scene.add(world.root);
 
-const hemi = new THREE.HemisphereLight('#dfe9f5', '#b8a888', 1.1);
-scene.add(hemi);
+// Materials, sky, water, night lighting, crowds, boats and flags: see src/look/.
+const look = createLook(renderer, scene, camera, world);
 
-const sky = new Sky();
-sky.scale.setScalar(7000);
-const su = sky.material.uniforms;
-su.turbidity.value = 4;
-su.rayleigh.value = 1.4;
-su.mieCoefficient.value = 0.005;
-su.mieDirectionalG.value = 0.8;
-su.sunPosition.value.copy(world.sun.position).normalize();
-scene.add(sky);
-
-// Night sky: stars
-const stars = (() => {
-  const pts: number[] = [];
-  for (let i = 0; i < 2500; i++) {
-    const u = Math.random() * Math.PI * 2, v = Math.random() * 0.48 * Math.PI;
-    const r = 5000;
-    pts.push(Math.cos(u) * Math.cos(v) * r, Math.sin(v) * r + 50, Math.sin(u) * Math.cos(v) * r);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  return new THREE.Points(g, new THREE.PointsMaterial({ color: '#cfd8ff', size: 1.6, sizeAttenuation: false }));
-})();
-scene.add(stars);
-
-// --- Post-processing (bloom for the bulbs at night) -------------------------
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.55, 0.7);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
-
-// --- Day / night --------------------------------------------------------------
-let night = params.get('time') === 'night';
+// --- Time of day: day, dusk (bulbs coming on at sunset), night ----------------------
+const TIMES: TimeOfDay[] = ['day', 'dusk', 'night'];
+const TIME_LABEL: Record<TimeOfDay, string> = { day: 'Dusk', dusk: 'Night', night: 'Day' };
+const startTime = params.get('time');
+let time: TimeOfDay = TIMES.includes(startTime as TimeOfDay) ? (startTime as TimeOfDay) : 'day';
 function applyTime() {
-  world.setNight(night);
-  sky.visible = !night;
-  stars.visible = night;
-  bloom.enabled = night;
-  hemi.intensity = night ? 0.18 : 0.8;
-  scene.environmentIntensity = night ? 0.08 : 0.55;
-  hemi.color.set(night ? '#5b6a9a' : '#dfe9f5');
-  scene.background = night ? new THREE.Color('#070a18') : null;
-  scene.fog = night ? new THREE.FogExp2('#070a18', 0.0004) : new THREE.FogExp2('#d7e0e8', 0.00022);
-  renderer.toneMappingExposure = night ? 1.0 : 0.9;
-  document.getElementById('time-btn')!.textContent = night ? 'Day' : 'Night';
+  look.setTime(time);
+  document.getElementById('time-btn')!.textContent = TIME_LABEL[time];
+}
+function nextTime() {
+  time = TIMES[(TIMES.indexOf(time) + 1) % TIMES.length];
+  applyTime();
 }
 
 // --- Player -------------------------------------------------------------------
@@ -158,7 +111,7 @@ function goViewpoint(i: number) {
 
 document.addEventListener('keydown', (e) => {
   player.keys.add(e.code);
-  if (e.code === 'KeyN') { night = !night; applyTime(); }
+  if (e.code === 'KeyN') nextTime();
   if (e.code === 'KeyL') setLabels(!labelsOn);
   if (e.code === 'KeyM') mapCanvas.classList.toggle('hidden');
   if (e.code === 'KeyE') useElevator();
@@ -167,7 +120,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('keyup', (e) => player.keys.delete(e.code));
 window.addEventListener('blur', () => player.keys.clear());
 
-document.getElementById('time-btn')!.addEventListener('click', () => { night = !night; applyTime(); });
+document.getElementById('time-btn')!.addEventListener('click', nextTime);
 document.getElementById('label-btn')!.addEventListener('click', () => setLabels(!labelsOn));
 document.getElementById('lift-btn')!.addEventListener('click', useElevator);
 const vpSelect = document.getElementById('viewpoints') as HTMLSelectElement;
@@ -369,8 +322,7 @@ function updateInfo() {
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
+  look.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
 
@@ -379,13 +331,14 @@ function frame(dt: number) {
   if (player.enabled) player.update(dt);
   else player.update(0);
   world.update(dt);
+  look.update(dt, camera.position);
   if (marker.visible) {
     const m = marker.material as THREE.MeshBasicMaterial;
     if (!player.target) m.opacity -= dt * 2;
     marker.scale.setScalar(1 + 0.15 * Math.sin(performance.now() / 150));
     if (m.opacity <= 0) marker.visible = false;
   }
-  composer.render();
+  look.render();
   drawMap();
   updateInfo();
 }
@@ -398,13 +351,17 @@ if (params.has('static')) {
   (window as unknown as Record<string, unknown>).dreamland = {
     world,
     player,
-    view(x: number, y: number, z: number, yaw: number, pitch = 0, isNight = false) {
-      night = isNight;
-      applyTime();
+    view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {
+      const t: TimeOfDay = when === true ? 'night' : when === false ? 'day' : when;
+      if (t !== time) { time = t; applyTime(); }
       player.teleport(x, y, z, yaw);
       player.pitch = pitch;
       intro.classList.add('hidden');
       frame(0.016);
+    },
+    /** Let the park run for a while (crowds, boats, flags) without drawing. */
+    advance(seconds: number) {
+      for (let t = 0; t < seconds; t += 1 / 30) { world.update(1 / 30); look.update(1 / 30, camera.position); }
     },
     tapWalk(sx: number, sy: number, seconds: number) {
       player.enabled = true;

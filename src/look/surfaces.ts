@@ -1,0 +1,241 @@
+import * as THREE from 'three';
+import type { Quality } from './quality';
+import {
+  gravelTexture, pavingTexture, planksTexture, plasterDetail, sandTexture, settsTexture,
+} from './textures';
+
+// Scene-wide surface treatment, applied after the world is built so building
+// modules keep using plain `mat(color)` calls:
+//
+// - Staff plaster: a world-space detail map breaks up flat paint with panel
+//   joints, mottling and varying sheen, plus a little grime where walls meet
+//   the ground. It is projected in world space, so a 300 ft wall and a 3 ft
+//   baluster get the same grain without any UVs.
+// - Gilding: gold trim becomes metallic leaf that catches the sky.
+// - Ground: materials tagged with `userData.surface` get a top-down texture
+//   (gravel, concrete paving, sand, granite setts, deck planks).
+// - Night: every surface picks up warm light from nearby bulbs, read from a
+//   top-down "bulb light map" built from the actual bulb positions.
+
+export type SurfaceKind = 'gravel' | 'track' | 'paving' | 'sand' | 'setts' | 'planks' | 'boardwalk';
+
+/** Uniforms shared by every upgraded material. */
+export const lookUniforms = {
+  uGlow: { value: 0 },
+  uGlowColor: { value: new THREE.Color(1.0, 0.62, 0.3) },
+  uGlowMap: { value: null as THREE.Texture | null },
+  /** x0, z0, width, depth of the area the glow map covers. */
+  uGlowBox: { value: new THREE.Vector4(-720, -200, 1440, 1660) },
+  uDetail: { value: null as THREE.Texture | null },
+};
+
+const SCALE: Record<SurfaceKind, number> = { gravel: 30, track: 26, paving: 24, sand: 20, setts: 8, planks: 12, boardwalk: 16 };
+/** Color the texture is multiplied by, so kinds that share a texture still differ. */
+const TINT: Partial<Record<SurfaceKind, string>> = { track: '#f2e2c2', boardwalk: '#efe6da' };
+/** Texture each kind draws from. */
+const SOURCE: Record<SurfaceKind, SurfaceKind> = {
+  gravel: 'gravel', track: 'gravel', paving: 'paving', sand: 'sand', setts: 'setts', planks: 'planks', boardwalk: 'planks',
+};
+
+function isGold(m: THREE.MeshStandardMaterial) {
+  const hsl = { h: 0, s: 0, l: 0 };
+  m.color.getHSL(hsl);
+  return m.metalness >= 0.3 && hsl.h > 0.08 && hsl.h < 0.17 && hsl.s > 0.35;
+}
+
+const VERT_PARS = /* glsl */`
+varying vec3 vLookW;
+varying vec3 vLookN;
+`;
+const VERT_MAIN = /* glsl */`
+{
+  vec4 lw = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    lw = instanceMatrix * lw;
+  #endif
+  lw = modelMatrix * lw;
+  vLookW = lw.xyz;
+  vLookN = normalize( mat3( modelMatrix ) * objectNormal );
+}
+`;
+
+const FRAG_PARS = /* glsl */`
+varying vec3 vLookW;
+varying vec3 vLookN;
+uniform float uGlow;
+uniform vec3 uGlowColor;
+uniform sampler2D uGlowMap;
+uniform vec4 uGlowBox;
+uniform sampler2D uDetail;
+uniform float uDetailScale;
+uniform float uDetailStrength;
+#ifdef LOOK_GROUND
+uniform sampler2D uGround;
+uniform float uGroundScale;
+uniform vec2 uGroundRot;
+#endif
+vec2 lookPlanarUV( vec3 p, vec3 n ) {
+  vec3 a = abs( n );
+  if ( a.y > a.x && a.y > a.z ) return p.xz;
+  if ( a.x > a.z ) return vec2( p.z, p.y );
+  return vec2( p.x, p.y );
+}
+`;
+
+const FRAG_ALBEDO = /* glsl */`
+float lookRough = 1.0;
+{
+  vec3 n = normalize( vLookN );
+  vec4 det = texture2D( uDetail, lookPlanarUV( vLookW, n ) / uDetailScale );
+  #ifdef LOOK_GROUND
+    vec2 gp = vec2( vLookW.x * uGroundRot.x + vLookW.z * uGroundRot.y, -vLookW.x * uGroundRot.y + vLookW.z * uGroundRot.x );
+    vec3 g = texture2D( uGround, gp / uGroundScale ).rgb;
+    // A second, larger-scale lookup hides the tiling.
+    float big = texture2D( uDetail, vLookW.xz / ( uGroundScale * 7.3 ) ).r * 2.0;
+    diffuseColor.rgb *= g * mix( 1.0, big, 0.35 );
+  #else
+    diffuseColor.rgb *= mix( 1.0, det.r * 2.0, uDetailStrength );
+    lookRough = mix( 1.0, det.g * 2.0, uDetailStrength );
+    // Grime and contact shadow where walls meet the ground.
+    if ( abs( n.y ) < 0.6 ) diffuseColor.rgb *= mix( 0.74, 1.0, smoothstep( 0.0, 5.0, vLookW.y ) );
+  #endif
+}
+`;
+
+const FRAG_ROUGH = /* glsl */`
+roughnessFactor = clamp( roughnessFactor * lookRough, 0.04, 1.0 );
+`;
+
+const FRAG_GLOW = /* glsl */`
+if ( uGlow > 0.0 ) {
+  vec2 guv = ( vLookW.xz - uGlowBox.xy ) / uGlowBox.zw;
+  vec4 gm = texture2D( uGlowMap, guv );
+  vec3 n = normalize( vLookN );
+  // Ground and decks take the pooled light of nearby low bulbs; walls take all of it.
+  float up = smoothstep( 0.6, 0.9, n.y );
+  float lit = mix( gm.r, gm.g, up );
+  totalEmissiveRadiance += uGlowColor * uGlow * lit * diffuseColor.rgb;
+}
+`;
+
+function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTex: THREE.Texture | null, detailStrength: number, angle = 0) {
+  m.userData.look = true;
+  const key = `look:${kind ?? 'staff'}`;
+  m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, lookUniforms);
+    shader.uniforms.uDetailScale = { value: 12 };
+    shader.uniforms.uDetailStrength = { value: detailStrength };
+    if (kind) {
+      shader.defines = { ...(shader.defines ?? {}), LOOK_GROUND: '' };
+      shader.uniforms.uGround = { value: groundTex };
+      shader.uniforms.uGroundScale = { value: SCALE[kind] };
+      shader.uniforms.uGroundRot = { value: new THREE.Vector2(Math.cos(angle), Math.sin(angle)) };
+    }
+    shader.vertexShader = VERT_PARS + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_MAIN}`);
+    shader.fragmentShader = FRAG_PARS + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${FRAG_ALBEDO}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${FRAG_ROUGH}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAG_GLOW}`);
+  };
+  m.needsUpdate = true;
+}
+
+/** Upgrade every MeshStandardMaterial under `root`. Returns the lamp-globe materials. */
+export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
+  lookUniforms.uDetail.value = plasterDetail(q.textureSize >= 1024 ? 512 : 256, q.anisotropy);
+  const size = q.textureSize;
+  const grounds: Partial<Record<SurfaceKind, () => THREE.Texture>> = {
+    gravel: () => gravelTexture(size, q.anisotropy),
+    paving: () => pavingTexture(size, q.anisotropy),
+    sand: () => sandTexture(size, q.anisotropy),
+    setts: () => settsTexture(size / 2, q.anisotropy),
+    planks: () => planksTexture(size / 2, q.anisotropy),
+  };
+  const texCache = new Map<SurfaceKind, THREE.Texture>();
+  const globes: THREE.MeshStandardMaterial[] = [];
+  const seen = new Set<THREE.Material>();
+
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mm of ms) {
+      if (seen.has(mm)) continue;
+      seen.add(mm);
+      const m = mm as THREE.MeshStandardMaterial;
+      if (!m.isMeshStandardMaterial || m.userData.look || m.userData.noLook || m.transparent) continue;
+      const kind = m.userData.surface as SurfaceKind | undefined;
+      if (kind && SOURCE[kind]) {
+        const src = SOURCE[kind];
+        if (!texCache.has(src)) texCache.set(src, grounds[src]!());
+        m.color.set(TINT[kind] ?? '#ffffff');
+        m.roughness = src === 'planks' ? 0.85 : 0.95;
+        patch(m, kind, texCache.get(src)!, 0, m.userData.surfaceAngle ?? 0);
+        continue;
+      }
+      if (isGold(m)) {
+        // Gold leaf over staff: bright, warm, fairly glossy metal.
+        m.color.set('#d29a32');
+        m.metalness = 0.9;
+        m.roughness = 0.36;
+        patch(m, null, null, 0.35);
+        continue;
+      }
+      const hsl = { h: 0, s: 0, l: 0 };
+      m.color.getHSL(hsl);
+      if (m.color.getHexString() === 'f3f0e6' && m.roughness <= 0.25) globes.push(m);
+      // Painted staff: slightly warm, matte with a faint sheen.
+      if (hsl.l > 0.7 && hsl.s < 0.4) m.roughness = Math.min(m.roughness, 0.78);
+      patch(m, null, null, hsl.l > 0.55 ? 0.9 : 0.55);
+    }
+  });
+  return { globes };
+}
+
+/**
+ * Draw a top-down light map from bulb positions: red = all bulbs (light on
+ * walls), green = low bulbs only (light pooled on the ground).
+ */
+export function buildGlowMap(positions: ArrayLike<number>, size = 512) {
+  const box = lookUniforms.uGlowBox.value;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, size, size);
+  g.globalCompositeOperation = 'lighter';
+  const sprite = (r: number, gg: number) => {
+    const s = document.createElement('canvas');
+    s.width = s.height = 32;
+    const sg = s.getContext('2d')!;
+    const grad = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, `rgba(${r},${gg},0,1)`);
+    grad.addColorStop(1, `rgba(${r},${gg},0,0)`);
+    sg.fillStyle = grad;
+    sg.fillRect(0, 0, 32, 32);
+    return s;
+  };
+  const wallSprite = sprite(255, 0), groundSprite = sprite(0, 255);
+  const n = positions.length / 3;
+  const stride = Math.max(1, Math.floor(n / 60000));
+  const sx = size / box.z, sz = size / box.w;
+  const rw = 14 * sx; // ~14 ft radius on walls
+  for (let i = 0; i < n; i += stride) {
+    const x = (positions[i * 3] - box.x) * sx;
+    const y = positions[i * 3 + 1];
+    const z = (positions[i * 3 + 2] - box.y) * sz;
+    g.globalAlpha = Math.min(1, 0.045 * stride);
+    g.drawImage(wallSprite, x - rw, z - rw, rw * 2, rw * 2);
+    if (y < 45) {
+      // Low bulbs throw a wider, softer pool onto the pavement.
+      const rg = (12 + y * 0.6) * sx;
+      g.globalAlpha = Math.min(1, (0.07 / (1 + y / 12)) * stride);
+      g.drawImage(groundSprite, x - rg, z - rg, rg * 2, rg * 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
