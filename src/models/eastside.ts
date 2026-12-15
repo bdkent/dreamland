@@ -359,59 +359,158 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
   f.finish();
 }
 
-// --- The Japanese building (Air Ship) --------------------------------------------
-// From 4a17576 "Air Ship Building" (1905): a two-storey front of red-brown posts
-// with patterned panels, a balcony along the upper floor, tiled hip roofs with a
-// central gabled bay, and a five-tiered pagoda with a spiral finial. Santos-
-// Dumont's airship was shown inside.
+// --- The Japanese Tea Garden (Air Ship) ------------------------------------------
+// At the lake's southeast corner, on the walk by the footbridge: the opening-day
+// view from the Chutes (3a01257, 1904), the 1907 panorama (pan.6a12012) and
+// "Japanese Tea Garden and Great Divide" (3a41442, 1908) all show it there. A
+// two-storey tea house of dark posts with a balcony and railing all round the
+// upper floor, lanterns under deep bell-cast eaves and a gable to the front; a
+// striped awning on its north side; behind it a five-tiered pagoda with a
+// spiral finial, and to the south-east a plain white hall where Santos-Dumont's
+// airship was shown (the AIR SHIP front of 4a17576, 1905).
 export function buildJapanese(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const z = D / 2;
-  const post = mat('#6e3524');
-  const panel = mat('#c9a35b');
+  const post = mat('#5e2f20');
+  const wood = mat('#7a4a32');
+  const panel = mat('#d8c9a4');
   const plaster = mat('#efe6d0');
   const tiles = tiled('tiles', [6, 3]);
-  const H1 = 13, H2 = 24;
-  f.box(W - 4, H2, D - 6, plaster, 0, 0, -3);
-  f.solid(0, 0, W, D, 0, H2 + 10);
-  // posts and panels across the front
-  for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 12) {
-    f.box(2.2, H2, 2.2, post, x, 0, z - 1);
-    f.box(1.6, H2 - 4, 0.3, panel, x, 2, z + 0.15);
+  const H1 = 12, H2 = 25;
+  const TW = 56, TD = 36, core = 8; // tea house width, depth, front setback of its walls
+  const zc = z - core - (TD - core) / 2;
+  f.box(W - 2, 0.15, D - 2, mat('#b3a68e', { roughness: 1 }), 0, 0, 0); // gravel
+  // ground floor: lattice panels behind the posts, the open doorway in the middle
+  f.box(TW - 12, H1, TD - core, panel, 0, 0, zc);
+  for (let x = -TW / 2 + 8; x <= TW / 2 - 8; x += 4) f.box(0.3, H1 - 1, 0.3, post, x, 0.5, z - core + 0.1);
+  for (const y of [3, 7, 10.5]) f.box(TW - 12, 0.3, 0.3, post, 0, y, z - core + 0.1);
+  f.box(13, 8, 0.3, dark(), 0, 0, z - core + 0.3);
+  // balcony slab, posts at its edge and the railing round the upper floor
+  f.box(TW, 1, TD, wood, 0, H1, z - TD / 2);
+  for (let x = -TW / 2 + 0.6; x <= TW / 2 - 0.5; x += (TW - 1.2) / 8) {
+    f.box(1.2, H2, 1.2, post, x, 0, z - 0.6);
+    f.box(1.2, H2, 1.2, post, x, 0, z - TD + 0.6);
   }
-  f.box(W, 1.2, 4, post, 0, H1, z - 1);
-  f.balustrade(post, -W / 2 + 2, z + 0.5, W / 2 - 2, z + 0.5, H1 + 1.2, 1.4);
-  f.box(W - 4, H1 - 1, 0.5, mat('#3d332b'), 0, 0, z - 3);
-  f.box(W - 4, H2 - H1 - 2, 0.5, mat('#8c7a62'), 0, H1 + 1, z - 3);
-  // bell-cast hip roofs over the wings and a gabled centre bay
-  f.mesh(frustum(W + 6, D + 2, W - 2, D - 8, 2.5), tiles, 0, H2, -2);
-  f.mesh(hipRoof(W - 2, D - 8, 9), tiles, 0, H2 + 2.5, -2);
-  f.box(30, 8, 10, plaster, 0, H2 - 2, z - 3);
-  f.mesh(frustum(36, 16, 30, 10, 2), tiles, 0, H2 + 6, z - 3);
-  f.mesh(gableRoof(30, 10, 5), tiles, 0, H2 + 8, z - 3, Math.PI / 2);
-  sign(f, 'AIR SHIP', 18, 2.6, 0, 9.5, z + 0.5, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 90px Georgia, serif' });
-  // five-tiered pagoda
-  let y = H2 + 12, s = 24;
-  f.box(s - 8, 12.5, s - 8, mat('#e2d6bd'), 0, H2 - 0.5, -6); // the pagoda's base rises out of the roof
+  for (const s of [-1, 1]) for (let zz = z - TD + 0.6 + (TD - 1.2) / 4; zz < z - 1; zz += (TD - 1.2) / 4) f.box(1.2, H2, 1.2, post, s * (TW / 2 - 0.6), 0, zz);
+  f.balustrade(post, -TW / 2 + 0.6, z - 0.6, TW / 2 - 0.6, z - 0.6, H1 + 1, 3);
+  for (const s of [-1, 1]) f.balustrade(post, s * (TW / 2 - 0.6), z - 0.6, s * (TW / 2 - 0.6), z - TD + 0.6, H1 + 1, 3);
+  sign(f, 'JAPANESE TEA GARDEN', 30, 1.5, 0, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 76px Georgia, serif' });
+  // upper floor: paper screens between posts
+  f.box(TW - 12, H2 - H1 - 1, TD - core, panel, 0, H1 + 1, zc);
+  for (let x = -TW / 2 + 8; x <= TW / 2 - 8; x += 3) f.box(0.25, H2 - H1 - 2, 0.25, post, x, H1 + 1.5, z - core + 0.1);
+  f.box(TW - 12, 0.3, 0.3, post, 0, H1 + 7, z - core + 0.1);
+  // bell-cast hip roof with deep eaves and a front gable
+  f.mesh(frustum(TW + 10, TD + 10, TW - 6, TD - 6, 3), tiles, 0, H2, z - TD / 2);
+  f.mesh(hipRoof(TW - 6, TD - 6, 8), tiles, 0, H2 + 3, z - TD / 2);
+  f.mesh(gableRoof(20, 28, 9), tiles, 0, H2 + 3, z - 14, Math.PI / 2);
+  const tri = new THREE.Shape([new THREE.Vector2(-13, 0), new THREE.Vector2(13, 0), new THREE.Vector2(0, 8.4)]);
+  f.mesh(new THREE.ShapeGeometry(tri), wood, 0, H2 + 3, z - 4.05);
+  f.box(28, 0.6, 0.6, post, 0, H2 + 3, z - 4);
+  // lanterns hung under the eaves, bulbs along the eave and balcony
+  for (let x = -TW / 2 + 3; x < TW / 2 - 2; x += 5) {
+    f.cyl(0.05, 0.05, 1.2, post, x, H2 - 1.2, z + 1.5, 4);
+    f.sphere(0.65, mat('#d9573a', { emissive: '#ff8a4a', emissiveIntensity: 0.25 }), x, H2 - 1.8, z + 1.5, 8);
+  }
+  f.bulbLine(-TW / 2 - 5, H2 + 0.2, z + 5, TW / 2 + 5, H2 + 0.2, z + 5, 1.6);
+  f.bulbLine(-TW / 2, H1 + 4, z - 0.2, TW / 2, H1 + 4, z - 0.2, 1.6);
+  f.solid(0, z - TD / 2, TW, TD, 0, H2 + 12);
+  // the refreshment stand on the north side under a striped awning
+  f.box(12, 10, 16, plaster, -TW / 2 - 7, 0, z - 9);
+  f.box(12.4, 1, 16.4, post, -TW / 2 - 7, 10, z - 9);
+  awning(f, -TW / 2 - 7, 9, z - 1, 12, 6, 2.5);
+  f.box(9, 4, 0.3, dark(), -TW / 2 - 7, 3, z - 0.95);
+  f.solid(-TW / 2 - 7, z - 9, 12, 16, 0, 11);
+  // the five-tiered pagoda behind the tea house
+  const px = -12, pz = z - TD - 12;
+  let y = 30, s = 24;
+  f.box(s - 6, y, s - 6, plaster, px, 0, pz);
+  f.box(4, 7, 0.3, dark(), px, 0, pz + (s - 6) / 2 + 0.05);
+  f.solid(px, pz, s - 6, s - 6, 0, 80);
   for (let tier = 0; tier < 5; tier++) {
     const h = tier === 0 ? 8 : 6.5;
-    f.box(s - 6, h, s - 6, tier % 2 ? plaster : mat('#e2d6bd'), 0, y, -6);
-    f.balustrade(post, -(s - 7.2) / 2, -6 + (s - 7.2) / 2, (s - 7.2) / 2, -6 + (s - 7.2) / 2, y + 0.2, 1.3);
-    f.mesh(frustum(s + 4, s + 4, s - 4, s - 4, 1.8), tiles, 0, y + h, -6);
-    f.mesh(hipRoof(s - 4, s - 4, 3.2), tiles, 0, y + h + 1.8, -6);
-    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.bulb(cx * (s / 2 + 2), y + h + 0.3, -6 + cz * (s / 2 + 2));
+    f.box(s - 6, h, s - 6, tier % 2 ? plaster : mat('#e2d6bd'), px, y, pz);
+    f.balustrade(post, px - (s - 7.2) / 2, pz + (s - 7.2) / 2, px + (s - 7.2) / 2, pz + (s - 7.2) / 2, y + 0.2, 1.3);
+    f.mesh(frustum(s + 4, s + 4, s - 4, s - 4, 1.8), tiles, px, y + h, pz);
+    f.mesh(hipRoof(s - 4, s - 4, 3.2), tiles, px, y + h + 1.8, pz);
+    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.bulb(px + cx * (s / 2 + 2), y + h + 0.3, pz + cz * (s / 2 + 2));
     y += h + 2.6;
     s -= 4;
   }
-  // spiral finial
-  f.cyl(0.35, 0.5, 16, gold(), 0, y + 2, -6, 6);
-  for (let k = 0; k < 9; k++) f.mesh(new THREE.TorusGeometry(1.4 - k * 0.1, 0.22, 5, 10), gold(), 0, y + 4 + k * 1.3, -6);
-  f.bulbLine(0, y + 2, -6 + 0.8, 0, y + 18, -6 + 0.8, 1.2);
-  f.bulbLine(-W / 2, H2 + 0.3, z + 2.6, W / 2, H2 + 0.3, z + 2.6, 1.6);
-  f.bulbLine(-W / 2, H1 + 0.3, z + 0.9, W / 2, H1 + 0.3, z + 0.9, 1.6);
-  // lanterns hung along the upper floor
-  for (let x = -W / 2 + 8; x < W / 2 - 4; x += 6) f.sphere(0.6, mat('#d9b05f'), x, H2 - 2.2, z + 0.8, 8);
+  f.cyl(0.35, 0.5, 16, gold(), px, y + 2, pz, 6);
+  for (let k = 0; k < 9; k++) f.mesh(new THREE.TorusGeometry(1.4 - k * 0.1, 0.22, 5, 10), gold(), px, y + 4 + k * 1.3, pz);
+  f.bulbLine(px, y + 2, pz + 0.8, px, y + 18, pz + 0.8, 1.2);
+  // the airship hall to the south-east
+  const hx = 24, hz0 = z - TD - 2, hz1 = -D / 2 + 2, hh = 36;
+  f.box(40, hh, hz0 - hz1, plaster, hx, 0, (hz0 + hz1) / 2);
+  f.box(41, 1.4, hz0 - hz1 + 1, trim(), hx, hh, (hz0 + hz1) / 2);
+  sign(f, 'AIR SHIP', 26, 4, hx, hh - 5.5, hz0 + 0.05, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
+  f.bulbLine(hx - 20, hh + 1.6, hz0 + 0.6, hx + 20, hh + 1.6, hz0 + 0.6, 1.6);
+  f.solid(hx, (hz0 + hz1) / 2, 40, hz0 - hz1, 0, hh + 2);
+  flag(f, hx, hh + 1.4, hz0 - 4, 14);
+  f.finish();
+}
+
+// --- The Great Divide -----------------------------------------------------------
+// The 1907 panorama from the Chutes (pan.6a12012) and the 1908 view of the tea
+// garden (3a41442) show a range of jagged papier-mache peaks rising behind the
+// Japanese pagoda, pale grey and white like snow-streaked rock, with a dark
+// stone viaduct of round arches running across its face and cave mouths where
+// the scenic railway went in. Its exact outline is a guess; the peaks are sized
+// against the pagoda and the airship tower in those two views.
+export function buildGreatDivide(ctx: BuildCtx, b: Block) {
+  const f = Frame.forBlock(ctx, b, facingFor(b));
+  const { W, D } = f;
+  const z = D / 2;
+  const rock = mat('#9d968b', { roughness: 1, flatShading: true });
+  const pale = mat('#c9c3b8', { roughness: 1, flatShading: true });
+  const darkRock = mat('#5d554c', { roughness: 1, flatShading: true });
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const peak = (r: number, h: number, x: number, zz: number, m: THREE.Material) => {
+    const geo = new THREE.ConeGeometry(r, h, 9, 5);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const yy = p.getY(i);
+      if (yy < h / 2 - 0.1) {
+        const k = 0.55 + rnd() * 0.75;
+        p.setX(i, p.getX(i) * k);
+        p.setZ(i, p.getZ(i) * k);
+        if (yy > -h / 2 + 0.1) p.setY(i, yy + (rnd() - 0.5) * h * 0.18);
+      }
+    }
+    geo.computeVertexNormals();
+    f.mesh(geo, m, x, h / 2, zz);
+  };
+  // the main range, highest toward the back, lower spurs toward the walk
+  const ridge: [number, number, number, number][] = [
+    [-82, -12, 38, 58], [-56, -22, 44, 80], [-28, -6, 36, 62], [0, -26, 48, 88], [28, -10, 40, 66],
+    [56, -24, 44, 82], [82, -8, 34, 56], [-70, 20, 30, 38], [-36, 24, 30, 42], [10, 22, 32, 46], [46, 24, 30, 40], [84, 20, 24, 32],
+  ];
+  ridge.forEach(([x, zz, r, h], i) => peak(r, h, x, zz, i % 3 === 1 ? pale : rock));
+  // pale streaks of "snow" on the high peaks, and loose crags on the slopes
+  for (const [x, zz, r, h] of ridge.filter((q) => q[3] > 60)) f.mesh(new THREE.ConeGeometry(r * 0.28, h * 0.22, 7), mat('#e6e2da', { flatShading: true }), x, h - h * 0.11 - 1, zz);
+  for (let i = 0; i < 26; i++) {
+    const cx = -90 + rnd() * 180, cz = -30 + rnd() * 60, sz = 5 + rnd() * 9;
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), i % 2 ? rock : pale);
+    m.position.set(cx, 10 + rnd() * 26, cz);
+    m.rotation.set(rnd() * 3, rnd() * 3, 0);
+    m.scale.set(1, 0.7 + rnd() * 0.6, 1);
+    f.add(m);
+  }
+  // a rock skirt so the peaks read as one mass
+  f.box(W - 8, 14, D - 16, rock, 0, 0, -4);
+  // the viaduct across the face
+  arcade(f, { width: W - 40, y: 0, height: 34, n: 11, archW: 10, archH: 18, z: z - 18, depth: 6, kind: 'round', wall: darkRock, back: dark() });
+  f.box(W - 40, 2, 7, darkRock, 0, 34, z - 21);
+  // cave mouths where the cars go in
+  for (const [x, r] of [[-62, 9], [30, 11]] as [number, number][]) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16, 0, Math.PI), dark());
+    m.position.set(x, 14, z - 14.9);
+    f.add(m);
+    f.box(r * 2, 14, 0.5, dark(), x, 0, z - 15);
+  }
+  f.solid(0, -4, W - 8, D - 16, 0, 60);
   f.finish();
 }
 

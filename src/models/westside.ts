@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
-import { figure, gableRoof, hipRoof, roundArch, spire, tiled, windowsMat } from './ornament';
+import { figure, gableRoof, hipRoof, roundArch, scenery, spire, tiled, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
 // building, the park office and the Scenic Railway shed.
@@ -52,8 +52,10 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
   let x = -W / 2;
   const widths = [16, 13, 18, 12, 15, 14];
   let k = 0;
-  while (x < W / 2 - 4) {
-    const w = Math.min(widths[k % widths.length], W / 2 - x);
+  const pavW = 46; // the domed pavilion takes the north end of the front
+  const frontEnd = W / 2 - pavW;
+  while (x < frontEnd - 4) {
+    const w = Math.min(widths[k % widths.length], frontEnd - x);
     if (x < gateW / 2 && x + w > -gateW / 2) {
       // leave the gate opening
       if (-gateW / 2 - x > 4) segs.push({ x, w: -gateW / 2 - x });
@@ -98,6 +100,89 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
   f.cyl(0.2, 0.2, 6, gold(), sx, 64, z - 7, 6);
   f.solid(sx, z - 7, 12, 12, 0, 64);
   flag(f, sx, 70, z - 7, 6, '#c9a23a');
+  // --- Domed pavilion at the north end of the front -----------------------------
+  // The 1907 panorama from the Chutes (pan.6a12012) and "The West Walk and
+  // Hippodrome" (3b47618, 1908) show, at the south end of the west walk next to
+  // End of the World, a square pavilion opening to the walk in one great round
+  // arch with a deeply ribbed archivolt and a painted scene inside, under a
+  // ribbed dome on a drum with a lantern and finial; a smaller dome stands
+  // behind it. What show it housed is not known; it is modeled as part of
+  // Lilliputia's walk front.
+  {
+    const cx = W / 2 - pavW / 2, pd = 30, ph = 40, R = 16, sy = 20;
+    const staff = white();
+    const back = z - pd;
+    f.box(pavW, ph, pd - 5, staff, cx, 0, back + (pd - 5) / 2); // body behind the arch recess
+    for (const s of [-1, 1]) {
+      f.box(pavW / 2 - R, ph, 5, staff, cx + s * (R + (pavW / 2 - R) / 2), 0, z - 2.5); // piers
+      f.box(1, sy, 5, staff, cx + s * (R - 0.5), 0, z - 2.5); // recess jambs
+    }
+    const span = new THREE.Shape();
+    span.moveTo(-R, 0);
+    span.absarc(0, 0, R, Math.PI, 0, true);
+    span.lineTo(R, ph - sy);
+    span.lineTo(-R, ph - sy);
+    span.closePath();
+    f.mesh(new THREE.ExtrudeGeometry(span, { depth: 5, bevelEnabled: false, curveSegments: 24 }), staff, cx, sy, z - 5);
+    // ribbed archivolt: stepped half-rings running down the jambs
+    for (let k = 0; k < 4; k++) {
+      const r = R + 0.5 + k * 1.1;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.5, 6, 36, Math.PI), trim());
+      ring.position.set(cx, sy, z + 0.2 + k * 0.15);
+      f.add(ring);
+      for (const s of [-1, 1]) f.box(1, sy, 1, trim(), cx + s * r, 0, z - 0.3 + k * 0.15);
+    }
+    // painted scene in the recess, the doorway below it
+    const sceneM = new THREE.MeshStandardMaterial({ map: scenery('street'), roughness: 0.9 });
+    const sc = new THREE.Mesh(new THREE.CircleGeometry(R - 0.6, 24, 0, Math.PI), sceneM);
+    sc.position.set(cx, sy, z - 4.9);
+    f.add(sc);
+    const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(2 * R - 1.2, sy - 9), sceneM);
+    sc2.position.set(cx, 9 + (sy - 9) / 2, z - 4.9);
+    f.add(sc2);
+    f.box(2 * R - 1, 9, 0.3, dark(), cx, 0, z - 4.85);
+    f.bulbPath(Array.from({ length: 25 }, (_, i) => ({ x: cx + Math.cos(Math.PI - (i / 24) * Math.PI) * (R + 4.4), y: sy + Math.sin(Math.PI - (i / 24) * Math.PI) * (R + 4.4) })), z + 0.9, 1.4);
+    // cornice, corner finials
+    f.box(pavW + 1.5, 1.6, pd + 1.5, trim(), cx, ph, back + pd / 2);
+    for (const sx2 of [-1, 1]) for (const sz of [z - 1, back + 1]) {
+      f.cyl(1, 1.3, 4, staff, cx + sx2 * (pavW / 2 - 1), ph + 1.6, sz, 10);
+      f.sphere(1.3, staff, cx + sx2 * (pavW / 2 - 1), ph + 6.6, sz, 10);
+    }
+    // drum, ribbed dome, lantern and finial
+    const dz = back + pd / 2, dr = 13;
+    f.cyl(dr + 0.6, dr + 0.6, 2, trim(), cx, ph + 1.6, dz, 32);
+    f.cyl(dr, dr, 6, staff, cx, ph + 3.6, dz, 32);
+    for (let a = 0; a < 16; a++) f.box(1.2, 3.6, 0.4, dark(), cx + Math.cos((a / 16) * Math.PI * 2) * dr, ph + 4.6, dz + Math.sin((a / 16) * Math.PI * 2) * dr, -(a / 16) * Math.PI * 2 + Math.PI / 2);
+    const domeY = ph + 9.6;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(dr, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e8e2d4'));
+    dome.scale.y = 1.2;
+    dome.position.set(cx, domeY, dz);
+    f.add(dome);
+    for (let a = 0; a < 12; a++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(dr + 0.15, 0.35, 4, 16, Math.PI / 2), trim());
+      rib.scale.y = 1.2;
+      rib.position.set(cx, domeY, dz);
+      rib.rotation.y = (a / 12) * Math.PI * 2;
+      f.add(rib);
+    }
+    const ly = domeY + dr * 1.2 - 0.5;
+    f.cyl(2.6, 2.6, 5, staff, cx, ly, dz, 12);
+    f.mesh(new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), trim(), cx, ly + 5, dz);
+    f.cyl(0.6, 1.2, 4, gold(), cx, ly + 7.5, dz, 8);
+    f.sphere(1.1, gold(), cx, ly + 12, dz, 8);
+    for (let a = 0; a < 28; a++) f.bulb(cx + Math.cos((a / 28) * Math.PI * 2) * (dr + 0.9), ph + 2.6, dz + Math.sin((a / 28) * Math.PI * 2) * (dr + 0.9));
+    f.solid(cx, back + pd / 2, pavW, pd, 0, ly + 13);
+    // the smaller dome behind
+    const sx3 = W / 2 - 12, sz3 = back - 14;
+    f.box(20, 24, 20, staff, sx3, 0, sz3);
+    f.box(21, 1.2, 21, trim(), sx3, 24, sz3);
+    const d2 = new THREE.Mesh(new THREE.SphereGeometry(8.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e8e2d4'));
+    d2.position.set(sx3, 25.2, sz3);
+    f.add(d2);
+    f.sphere(0.9, gold(), sx3, 34.4, sz3, 8);
+    f.solid(sx3, sz3, 20, 20, 0, 35);
+  }
+
   // --- The village inside: lanes, a square and a town hall ---------------------
   const backZ = -D / 2;
   const innerZ0 = z - fd - 6; // first row of houses behind the front range
@@ -106,6 +191,7 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     if (zc - 8 < backZ + 4) break;
     for (let hx = -W / 2 + 10; hx < W / 2 - 8; hx += 15) {
       if (Math.abs(hx) < 16 && row < 2) continue; // the square behind the gate
+      if (hx > frontEnd - 8 && row < 3) continue; // behind the domed pavilion
       const h = 9 + ((Math.abs(Math.round(hx)) + row * 3) % 4) * 1.5;
       house(hx, zc, 11, 11, h, (Math.round(hx) + row) % 4 === 0 ? 'hip' : 'gable', true);
       f.solid(hx, zc, 11, 11, 0, h + 8);

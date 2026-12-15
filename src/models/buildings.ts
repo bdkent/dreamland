@@ -2,7 +2,7 @@ import { BuildCtx } from '../kit';
 import { Block } from '../siteplan';
 import { buildVenice } from './venice';
 import {
-  buildBathing, buildFlames, buildJapanese, buildPikesPeak, buildPompeii, buildShows, buildSkating,
+  buildBathing, buildFlames, buildJapanese, buildGreatDivide, buildPikesPeak, buildPompeii, buildShows, buildSkating,
 } from './eastside';
 import { buildSwitzerland } from './switzerland';
 import { buildElectricity, buildLilliputia, buildOffice, buildScenic } from './westside';
@@ -26,6 +26,7 @@ export const BUILDERS: Record<string, (ctx: BuildCtx, b: Block) => void | { upda
   skating: buildSkating,
   bathing: buildBathing,
   japanese: buildJapanese,
+  'great-divide': buildGreatDivide,
   'pikes-peak': buildPikesPeak,
   lilliputia: buildLilliputia,
   'end-of-world': buildEndOfWorld,

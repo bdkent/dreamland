@@ -189,14 +189,14 @@ export const BLOCKS: Block[] = [
     note: 'A street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed. Its front is set back to the line of Venice and Switzerland, which leaves the broad walk seen in 4a12422.',
   },
   {
-    id: 'pompeii', name: 'Destruction of Pompeii', x: 307, z: 652, w: 84, d: 216, h: 45,
-    shape: 'box', color: '#ece4d2', confidence: 'guess',
-    note: 'A classical Greek temple front; inside, a staged show of Vesuvius erupting. 1905 photographs from the Chutes show its Ionic colonnade on the west side, where End of the World stands by 1907; the show may have moved or closed. Placed here in an unnamed atlas footprint as a guess.',
+    id: 'great-divide', name: 'The Great Divide', x: 305, z: 640, w: 120, d: 200, h: 96,
+    shape: 'box', color: '#cfc8bb', confidence: 'guess',
+    note: 'A scenic railway through a range of papier-mache peaks with a stone viaduct across its face. The 1907 panorama from the Chutes and the 1908 view of the tea garden show it rising behind the Japanese pagoda; its outline here is sized from those views. It stands in the unnamed atlas footprint where the model once guessed the Fall of Pompeii, a 1905 show that 1905 photographs place on the west side and that seems to have closed by 1907.',
   },
   {
-    id: 'skating', name: 'Roller Skating', x: 175, z: 721, w: 170, d: 80, h: 32,
-    shape: 'box', color: '#efe8d8', confidence: 'measured',
-    note: 'A roller skating hall, named on the atlas.',
+    id: 'skating', name: 'Roller Skating', x: 327, z: 822, w: 138, d: 100, h: 32,
+    shape: 'box', color: '#efe8d8', confidence: 'guess',
+    note: 'A roller skating hall. The 1907 atlas labels the footprint at the lake\'s southeast corner Roller Skating, but photographs from 1904, 1907 and 1908 all show the Japanese tea house and pagoda there, so the rink is placed in the unnamed footprint to the southeast as a guess.',
   },
   {
     id: 'bathing', name: 'Bathing Pavilion', x: 169, z: 827, w: 176, d: 106, h: 28,
@@ -204,9 +204,9 @@ export const BLOCKS: Block[] = [
     note: 'Bathhouses on the beach, named on the atlas.',
   },
   {
-    id: 'japanese', name: 'Japanese Tea Garden', x: 327, z: 822, w: 138, d: 100, h: 30,
-    shape: 'box', color: '#e8dcc0', confidence: 'guess',
-    note: 'A Japanese building with a pagoda tower; Santos-Dumont\'s Airship No. 9 was shown here for a time. 1905 photographs show it just south of Fighting the Flames by the beach steps, where the 1907 atlas has Roller Skating, so this placement in an unnamed southeast footprint is a guess.',
+    id: 'japanese', name: 'Japanese Tea Garden', x: 158, z: 720, w: 100, d: 96, h: 30,
+    shape: 'box', color: '#e8dcc0', confidence: 'described',
+    note: 'A Japanese tea house with a five-tier pagoda behind it; Santos-Dumont\'s Airship No. 9 was shown in the hall beside it. The 1904 view from the Chutes, the 1907 panorama and the 1908 tea garden view all put it on the walk at the lake\'s southeast corner, by the footbridge and just south of Fighting the Flames.',
   },
   // --- Pier -----------------------------------------------------------------
   {

@@ -96,7 +96,8 @@ export function buildEndOfWorld(ctx: BuildCtx, b: Block) {
   const angel = f.mesh(statue(11, 'none', 'raised'), staff, big.x - 3, ay, z + 2.2);
   angel.rotation.set(0, 0, 1.15);
   f.mesh(new THREE.ConeGeometry(0.55, 6, 8, 1, true), mat('#d9c48a', { metalness: 0.5, roughness: 0.4 }), big.x - 9.8, ay + 6.8, z + 2.6).rotation.z = 1.9;
-  for (const sd of [-1, 1]) wing(f, staff, big.x - 1 + sd * 0.8, ay + 4.5, z + 1.4, sd);
+  // the wings fan out far past the arch, as in "The West Walk and Hippodrome" (3b47618, 1908)
+  for (const sd of [-1, 1]) wing(f, staff, big.x - 1 + sd * 0.8, ay + 4.5, z + 1.4, sd, 1.9);
   f.bulbLine(big.x - 14, ay + 1, z + 3.4, big.x + 12, ay + 1, z + 3.4, 1.4);
 
   // --- The grotto arch with the night-sky panel over it -------------------------
@@ -157,7 +158,7 @@ function skyPanel(f: Frame, px: number, py: number, pw: number, ph: number, z: n
 }
 
 /** A spread wing of three ranks of feathers, side `sd` (+-1). */
-function wing(f: Frame, m: THREE.Material, x: number, y: number, z: number, sd: number) {
+function wing(f: Frame, m: THREE.Material, x: number, y: number, z: number, sd: number, sc = 1) {
   const feather = (len: number, w: number) => {
     const s = new THREE.Shape();
     s.moveTo(0, -w / 2); s.quadraticCurveTo(len * 0.7, -w * 0.6, len, 0); s.quadraticCurveTo(len * 0.7, w * 0.6, 0, w / 2); s.closePath();
@@ -165,13 +166,13 @@ function wing(f: Frame, m: THREE.Material, x: number, y: number, z: number, sd: 
   };
   const ranks: [number, number, number, number][] = [[12, 1.3, 10, 0], [8, 1.2, 9, 0.6], [4.5, 1.1, 8, 1.1]];
   for (const [len, w, n, dz] of ranks) {
-    const g = feather(len, w);
+    const g = feather(len * sc, w * Math.sqrt(sc));
     for (let k = 0; k < n; k++) {
-      const a = 0.15 + (k / (n - 1)) * 1.05; // fan from level to steeply raised
+      const a = 0.15 + (k / (n - 1)) * (sc > 1 ? 1.3 : 1.05); // fan from level to steeply raised
       const msh = f.mesh(g, m, x, y + k * 0.1, z + dz * 0.4);
       msh.rotation.set(0, sd < 0 ? Math.PI : 0, a);
-      msh.position.x += sd * Math.cos(a) * (dz * 2.5);
-      msh.position.y += Math.sin(a) * (dz * 2.5);
+      msh.position.x += sd * Math.cos(a) * (dz * 2.5 * sc);
+      msh.position.y += Math.sin(a) * (dz * 2.5 * sc);
     }
   }
 }
