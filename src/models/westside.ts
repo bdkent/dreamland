@@ -30,10 +30,10 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
 
   // A half-timbered house: stone ground floor, timbered upper floor, steep roof.
   // (x, zc) is its footprint centre, `front` its facing (+1 = toward +z).
-  const house = (x: number, zc: number, w: number, d: number, wallH: number, roof: 'gable' | 'hip' | 'pyramid', gableFront: boolean) => {
+  const house = (x: number, zc: number, w: number, d: number, wallH: number, roof: 'gable' | 'hip' | 'pyramid', gableFront: boolean, steep = 0.75) => {
     f.box(w, wallH * 0.45, d, stoneBase, x, 0, zc);
     f.box(w + 0.6, wallH * 0.55, d + 0.6, w > 14 ? timber2 : timber, x, wallH * 0.45, zc);
-    const rh = Math.max(w, d) * 0.75;
+    const rh = Math.max(w, d) * steep;
     if (roof === 'pyramid') f.mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, rh, 4), slateDark, x, wallH + rh / 2, zc, Math.PI / 4);
     else if (roof === 'hip') f.mesh(hipRoof(w + 2, d + 2, rh * 0.8), slate, x, wallH, zc);
     else f.mesh(gableRoof(gableFront ? d + 2 : w + 2, gableFront ? w + 2 : d + 2, rh), slate, x, wallH, zc, gableFront ? Math.PI / 2 : 0);
@@ -65,19 +65,28 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     k++;
   }
   segs.forEach((s, i) => {
-    const h = 14 + ((i * 5) % 4) * 2.5;
-    house(s.x + s.w / 2, z - fd / 2, s.w, fd, h, i % 3 === 1 ? 'pyramid' : 'gable', i % 3 !== 1);
-    f.solid(s.x + s.w / 2, z - fd / 2, s.w, fd, 0, h + 12);
+    // The walk fronts stand taller than the half-scale town behind them, with very
+    // steep roofs and jettied upper storeys (4a12419, 4a17572).
+    const h = 20 + ((i * 5) % 4) * 3;
+    const cx = s.x + s.w / 2;
+    house(cx, z - fd / 2, s.w, fd, h, i % 3 === 1 ? 'pyramid' : 'gable', i % 3 !== 1, i % 3 === 1 ? 1.25 : 1.0);
+    f.box(s.w + 1.6, 0.8, 1.2, mat('#3d2b20'), cx, h * 0.45, z + 0.6); // jetty beam
+    for (const dx of [-0.25, 0.25]) if (s.w > 12) { // small dormers on the steep slopes
+      f.box(2.6, 2.6, 2, timber, cx + dx * s.w, h + 4, z - 1.5);
+      f.mesh(new THREE.ConeGeometry(2.1, 2.4, 4), slateDark, cx + dx * s.w, h + 7.8, z - 1.5, Math.PI / 4);
+    }
+    f.solid(cx, z - fd / 2, s.w, fd, 0, h + 16);
   });
   // gate: two round towers with conical caps and a timbered bridge-house over the arch
   for (const s of [-1, 1]) {
     const tx = s * (gateW / 2 + 4);
-    f.cyl(5, 5.4, 26, stoneBase, tx, 0, z - 4, 16);
-    f.cyl(5.6, 5.2, 4, timber, tx, 26, z - 4, 16);
-    f.mesh(spire(6.4, 16, 16), slateDark, tx, 30, z - 4);
-    f.sphere(0.6, gold(), tx, 46.4, z - 4, 8);
-    f.solid(tx, z - 4, 10, 10, 0, 46);
-    f.bulbLine(tx, 30, z + 2.5, tx, 46, z - 4, 1.4);
+    f.cyl(5.4, 5.8, 32, stoneBase, tx, 0, z - 4, 18);
+    f.cyl(6.2, 5.6, 5, timber, tx, 32, z - 4, 18);
+    for (let a = 0; a < 6; a++) f.box(1.2, 2.2, 0.3, dark(), tx + Math.cos(a) * 5.9, 8 + (a % 3) * 7, z - 4 + Math.sin(a) * 5.9, -a + Math.PI / 2);
+    f.mesh(spire(7.2, 22, 18), slateDark, tx, 37, z - 4);
+    f.sphere(0.6, gold(), tx, 59.4, z - 4, 8);
+    f.solid(tx, z - 4, 11, 11, 0, 59);
+    f.bulbLine(tx, 37, z + 3, tx, 59, z - 4, 1.4);
   }
   f.box(gateW + 2, 8, 10, timber, 0, 15, z - 5);
   f.mesh(gableRoof(10, gateW + 4, 7), slate, 0, 23, z - 5, Math.PI / 2);
