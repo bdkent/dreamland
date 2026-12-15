@@ -2,8 +2,9 @@ import { BuildCtx } from '../kit';
 import { Block } from '../siteplan';
 import { buildVenice } from './venice';
 import {
-  buildBathing, buildFlames, buildJapanese, buildPikesPeak, buildPompeii, buildShows, buildSkating, buildSwitzerland,
+  buildBathing, buildFlames, buildJapanese, buildPikesPeak, buildPompeii, buildShows, buildSkating,
 } from './eastside';
+import { buildSwitzerland } from './switzerland';
 import { buildElectricity, buildEndOfWorld, buildLilliputia, buildOffice, buildScenic } from './westside';
 import { buildBostock, buildBoysInBlue, buildIncubators } from './northrow';
 import { buildBallroom, buildRestaurant } from './pier';

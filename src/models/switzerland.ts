@@ -1,0 +1,277 @@
+import * as THREE from 'three';
+import { BuildCtx, mat } from '../kit';
+import { Block } from '../siteplan';
+import { Frame } from './frame';
+import { band, body, dark, facingFor, gold, trim, white } from './common';
+import { figure, reliefText, solidShape, turned } from './ornament';
+
+// Coasting Through Switzerland, on the east walk between Venice and Fighting
+// the Flames.
+//
+// From the souvenir book plate "Coasting Through Switzerland" (p.63, c.1906),
+// with pp.58 and 68 for its place on the walk: the whole front is one great
+// square-cornered opening in a heavy gilded garland frame, with the name on a
+// framed panel above it. Through it you see an open stage: a painted Alpine
+// panorama with a chalet, snow banks along its foot, a rail fence, and the
+// little open cars loading at a platform. A tall round pylon at the north
+// corner is lettered TRY / COASTING THROUGH SWITZERLAND down its face, and a
+// ticket kiosk (10 cents) stands out on the walk. Behind, the long shed holds
+// the scenic railway, its roof built up with painted peaks.
+
+export function buildSwitzerland(ctx: BuildCtx, b: Block) {
+  const f = Frame.forBlock(ctx, b, facingFor(b));
+  const { W, D } = f;
+  const H = b.h, z = D / 2;
+  const stageD = 34;
+  body(f, H - 4, mat('#e7e0d0'), mat('#a59b88'), stageD + 4);
+
+  // --- Front wall with the great opening ----------------------------------------
+  const ow = W - 9, oh = 29, oy = 0.6;
+  const s = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(W / 2, H), new THREE.Vector2(-W / 2, H)]);
+  s.holes.push(new THREE.Path([new THREE.Vector2(-ow / 2, oy), new THREE.Vector2(-ow / 2, oy + oh), new THREE.Vector2(ow / 2, oy + oh), new THREE.Vector2(ow / 2, oy)]));
+  const wallG = new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false });
+  wallG.translate(0, 0, -3);
+  f.mesh(wallG, white(), 0, 0, z);
+  for (const sx of [-1, 1]) f.solid(sx * (W / 2 - (W - ow) / 4), z - 1.5, (W - ow) / 2, 3, 0, H + 2);
+
+  // Garland frame: a gilded moulding with a running wreath of leaves and berries
+  const gilt = gold();
+  const leaf = mat('#b8913a', { metalness: 0.55, roughness: 0.45 });
+  const fw = 2.4; // frame width
+  const edges: [number, number, number, number][] = [
+    [-ow / 2 - fw / 2, oy, -ow / 2 - fw / 2, oy + oh + fw / 2],
+    [-ow / 2 - fw, oy + oh + fw / 2, ow / 2 + fw, oy + oh + fw / 2],
+    [ow / 2 + fw / 2, oy + oh + fw / 2, ow / 2 + fw / 2, oy],
+  ];
+  for (const [x0, y0, x1, y1] of edges) {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const vert = x0 === x1;
+    f.box(vert ? fw : len, vert ? len : fw, 1.4, gilt, (x0 + x1) / 2, Math.min(y0, y1) - (vert ? 0 : fw / 2), z + 0.6);
+    const nLeaves = Math.round(len / 0.7);
+    for (let i = 0; i < nLeaves; i++) {
+      const t = (i + 0.5) / nLeaves;
+      const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      const wob = (i % 2 ? 1 : -1) * 0.35;
+      f.mesh(new THREE.SphereGeometry(0.55, 6, 4), leaf, x + (vert ? wob : 0), y + (vert ? 0 : wob), z + 1.4, 6).scale.set(vert ? 1 : 1.4, vert ? 1.4 : 1, 0.6);
+    }
+  }
+  // inner and outer beads
+  f.bulbPath([{ x: -ow / 2 - 0.2, y: oy }, { x: -ow / 2 - 0.2, y: oy + oh + 0.2 }, { x: ow / 2 + 0.2, y: oy + oh + 0.2 }, { x: ow / 2 + 0.2, y: oy }], z + 2.1, 1.4);
+  f.bulbPath([{ x: -ow / 2 - fw - 0.3, y: oy }, { x: -ow / 2 - fw - 0.3, y: oy + oh + fw + 0.3 }, { x: ow / 2 + fw + 0.3, y: oy + oh + fw + 0.3 }, { x: ow / 2 + fw + 0.3, y: oy }], z + 1.6, 1.6);
+  // reveals inside the opening
+  for (const sx of [-1, 1]) f.box(0.6, oh, 6, mat('#d9cfbb'), sx * (ow / 2 + 0.3), oy, z - 6);
+  f.box(ow, 0.6, 6, mat('#d9cfbb'), 0, oy + oh - 0.6, z - 6);
+
+  // Name panel over the opening, framed and lettered (p.63)
+  const py = oy + oh + fw + 1.4, ph = 5.2, pw = ow * 0.72;
+  f.box(pw + 1.6, ph + 1.6, 0.8, trim(), 0, py - 0.8, z + 0.3);
+  f.box(pw, ph, 0.4, mat('#f3eee2'), 0, py, z + 0.7);
+  f.mesh(reliefText('COASTING THROUGH SWITZERLAND', 2.8, 0.3, { maxWidth: pw - 2 }), mat('#3b3328'), 0, py + 1.2, z + 0.9);
+  f.bulbPath([{ x: -pw / 2 - 1, y: py - 1 }, { x: -pw / 2 - 1, y: py + ph + 1 }, { x: pw / 2 + 1, y: py + ph + 1 }, { x: pw / 2 + 1, y: py - 1 }, { x: -pw / 2 - 1, y: py - 1 }], z + 1.3, 1.5);
+  // cornice, rusticated blocks and the rococo cartouche at the south corner
+  band(f, W + 1, H - 1.6, z, trim(), 1.6, 2.2);
+  for (let y = 2; y < H - 3; y += 2.6) for (const sx of [-1, 1]) f.box(3.8, 1.9, 0.5, mat('#ede6d6'), sx * (W / 2 - 2.2), y, z + 0.2);
+  const cart = solidShape(cartouchePts(5.5, 8), 1);
+  f.mesh(cart, white(), W / 2 - 4, H - 2, z + 0.6);
+  f.mesh(new THREE.TorusGeometry(1.6, 0.4, 6, 14), gilt, W / 2 - 4, H + 2.4, z + 1.2);
+  f.mesh(new THREE.TorusGeometry(2.2, 0.5, 6, 12, Math.PI), white(), W / 2 - 4, H + 5.2, z + 0.8);
+  f.bulbLine(-W / 2, H - 0.2, z + 2, W / 2, H - 0.2, z + 2, 1.6);
+
+  // --- Pylon: TRY / COASTING THROUGH SWITZERLAND --------------------------------
+  const pxl = -W / 2 - 4, pz = z + 1;
+  const pr = 3.2, phgt = H + 6;
+  f.cyl(pr + 0.6, pr + 0.8, 2, trim(), pxl, 0, pz, 20);
+  f.cyl(pr, pr, phgt - 4, white(), pxl, 2, pz, 24);
+  const lettered = new THREE.Mesh(new THREE.CylinderGeometry(pr + 0.06, pr + 0.06, phgt - 12, 24, 1, true, -Math.PI * 0.32, Math.PI * 0.64), new THREE.MeshStandardMaterial({ map: pylonTexture(), roughness: 0.8 }));
+  lettered.position.set(pxl, 6 + (phgt - 12) / 2, pz);
+  lettered.rotation.y = 0;
+  f.add(lettered);
+  f.mesh(turned([[pr, 0], [pr + 0.9, 0.6], [pr + 0.9, 1.6], [pr + 0.2, 2.2], [pr * 0.6, 4], [0, 4.5]], 20), trim(), pxl, phgt - 2, pz);
+  f.sphere(1, gilt, pxl, phgt + 3.2, pz, 10);
+  f.bulbLine(pxl - pr - 0.2, 2, pz, pxl - pr - 0.2, phgt - 2, pz, 1.4);
+  f.bulbLine(pxl + pr + 0.2, 2, pz, pxl + pr + 0.2, phgt - 2, pz, 1.4);
+  f.solid(pxl, pz, pr * 2, pr * 2, 0, phgt);
+
+  // --- The stage seen through the opening ----------------------------------------
+  const sz0 = z - stageD; // back of stage
+  f.box(W, 1, stageD + 1, mat('#cfc6b4'), 0, H - 5, z - stageD / 2 - 1); // stage ceiling
+  for (const sx of [-1, 1]) f.box(1.5, H - 4, stageD, mat('#e7e0d0'), sx * (W / 2 - 0.75), 0, z - stageD / 2 - 1);
+  f.box(ow + 2, 0.6, stageD, mat('#8c7a62', { roughness: 0.95 }), 0, 0, z - stageD / 2);
+  // cyclorama: a curved painted Alpine panorama
+  const cyc = new THREE.CylinderGeometry(ow * 0.62, ow * 0.62, oh + 10, 32, 1, true, Math.PI - 1.15, 2.3);
+  const pano = new THREE.Mesh(cyc, new THREE.MeshStandardMaterial({ map: alpsPanorama(), side: THREE.BackSide, roughness: 1 }));
+  pano.position.set(0, (oh + 10) / 2, sz0 + ow * 0.62 * 0.55 + 0.5);
+  pano.scale.z = 0.55;
+  f.add(pano);
+  f.box(ow + 4, oh + 12, 1, dark(), 0, 0, sz0 - 1);
+  f.solid(0, sz0 + 6, ow, 12, 0, oh);
+  // snow banks and rocks along the foot of the panorama
+  const snow = mat('#f2f1ec', { roughness: 0.95 });
+  const rock = mat('#7d776e', { roughness: 1, flatShading: true });
+  for (let i = 0; i < 16; i++) {
+    const x = -ow / 2 + 2 + (i / 15) * (ow - 4);
+    const r = 2.6 + ((i * 37) % 7) / 3;
+    const m = f.sphere(r, i % 4 === 1 ? rock : snow, x, 0.4, sz0 + 9 + ((i * 13) % 5) * 0.8, 8);
+    m.scale.set(1.6, 0.75, 1.1);
+  }
+  // little pines on the banks
+  for (let i = 0; i < 7; i++) {
+    const x = -ow / 2 + 5 + i * (ow - 10) / 6;
+    f.mesh(new THREE.ConeGeometry(1.1, 5 + (i % 3), 6), mat('#2f4630'), x, 4.5 + (i % 3) / 2, sz0 + 7);
+  }
+  // the loading platform, track and a train of three open cars with riders
+  const tz = sz0 + 17;
+  f.box(ow, 0.3, 1.6, mat('#3b3a37'), 0, 0.6, tz);
+  for (let k = 0; k < 3; k++) {
+    const cx = -9 + k * 7.2;
+    f.box(6.4, 2.6, 4.4, mat(k === 1 ? '#2f4b6b' : '#7b2f25'), cx, 1.4, tz);
+    f.box(6.6, 0.4, 4.6, gold(), cx, 4, tz);
+    for (const dx of [-1.6, 1.6]) f.mesh(figure(3.6), mat(['#2c2a2a', '#d9d2c4', '#4a3a2c'][(k + (dx > 0 ? 1 : 0)) % 3]), cx + dx, 2.4, tz, Math.PI);
+  }
+  // rail fence across the stage (p.63)
+  for (let x = -ow / 2 + 1; x <= ow / 2 - 1; x += 2.4) f.box(0.25, 3.4, 0.25, mat('#3c2f24'), x, 0.6, tz + 4);
+  for (const y of [2.2, 3.8]) f.box(ow - 2, 0.25, 0.2, mat('#3c2f24'), 0, y, tz + 4);
+  f.solid(0, tz + 2, ow, 4, 0, 4);
+  // ticket kiosk out on the walk (round, with a 10 cents sign)
+  const kx = 8, kz = z + 9;
+  f.cyl(2.2, 2.4, 6.5, mat('#e9e2d2'), kx, 0, kz, 14);
+  f.mesh(turned([[2.8, 0], [2.6, 0.6], [1.2, 1.8], [0, 2.4]], 14), mat('#7b2f25'), kx, 6.5, kz);
+  f.box(2.2, 1.6, 0.2, mat('#f6f0de'), kx, 4, kz + 2.3);
+  f.mesh(reliefText('10¢', 1.1, 0.1), mat('#7b2f25'), kx, 4.3, kz + 2.4);
+  f.solid(kx, kz, 4.6, 4.6, 0, 7);
+  // a second kiosk inside the stage (p.63)
+  f.box(3, 4.6, 3, mat('#3a2b22'), ow / 2 - 8, 0.6, z - 6);
+  f.box(3.6, 0.5, 3.6, gold(), ow / 2 - 8, 5.2, z - 6);
+
+  // Alpine peaks built up over the long shed behind
+  const peaks: [number, number, number, number][] = [[-8, -D * 0.05, 22, 46], [10, -D * 0.22, 18, 38], [-4, -D * 0.38, 16, 30]];
+  for (const [mx, mz, r, h] of peaks) mountain(f, r, h, mx, H - 6, mz);
+  f.finish();
+}
+
+/** Painted rock mountain over the scenic railway shed. */
+function mountain(f: Frame, r: number, h: number, x: number, y: number, z: number) {
+  const rock = mat('#8b8377', { roughness: 1, flatShading: true });
+  const geo = new THREE.ConeGeometry(r, h, 9, 3);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const yy = p.getY(i);
+    if (yy < h / 2 - 0.1 && yy > -h / 2 + 0.1) { const k = 0.8 + ((i * 37) % 11) / 25; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * (0.8 + ((i * 53) % 11) / 25)); }
+  }
+  geo.computeVertexNormals();
+  f.mesh(geo, rock, x, y + h / 2, z);
+  f.mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 9), mat('#f4f2ec', { flatShading: true }), x, y + h - h * 0.17, z);
+}
+
+function cartouchePts(w: number, h: number) {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const r = 1 + 0.18 * Math.sin(a * 5) + 0.1 * Math.cos(a * 3);
+    pts.push(new THREE.Vector2(Math.cos(a) * (w / 2) * r, h / 2 + Math.sin(a) * (h / 2) * r));
+  }
+  return pts;
+}
+
+let pylonTex: THREE.Texture | null = null;
+/** The pylon's dark band: TRY across the top, then the name running down it. */
+function pylonTexture() {
+  if (pylonTex) return pylonTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 2048;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#2b2a2c'; g.fillRect(0, 0, 256, 2048);
+  g.strokeStyle = '#d9cfa8'; g.lineWidth = 6; g.strokeRect(10, 10, 236, 2028);
+  g.fillStyle = '#f2ecd8';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 110px Georgia, serif';
+  g.fillText('TRY', 128, 120);
+  g.save();
+  g.translate(128, 1150);
+  g.rotate(Math.PI / 2);
+  g.font = 'bold 120px Georgia, serif';
+  g.fillText('COASTING  THROUGH  SWITZERLAND', 0, 0, 1750);
+  g.restore();
+  pylonTex = new THREE.CanvasTexture(c);
+  pylonTex.colorSpace = THREE.SRGBColorSpace;
+  return pylonTex;
+}
+
+let panoTex: THREE.Texture | null = null;
+/**
+ * The painted Alps of p.63: a jagged snowy range under a pale sky, dark rock
+ * showing through the snowfields, a wooded valley and a chalet in the middle.
+ */
+function alpsPanorama() {
+  if (panoTex) return panoTex;
+  const Wd = 2048, Ht = 768;
+  const c = document.createElement('canvas');
+  c.width = Wd; c.height = Ht;
+  const g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, Ht * 0.7);
+  sky.addColorStop(0, '#9fb7cf'); sky.addColorStop(1, '#e9eef0');
+  g.fillStyle = sky; g.fillRect(0, 0, Wd, Ht);
+  // soft clouds
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 457) % Wd, 60 + ((i * 97) % 120), 120, 22, 0, 0, Math.PI * 2); g.fill(); }
+  // Two ranges shaded pixel by pixel from a noise terrain: lit west faces,
+  // shadowed east faces, snow lying on the gentler, higher ground, blue haze
+  // on the far range.
+  const hash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  const noise = (x: number, y: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi), b2 = hash(xi + 1, yi), c2 = hash(xi, yi + 1), d2 = hash(xi + 1, yi + 1);
+    return a + (b2 - a) * u + (c2 - a) * v + (a - b2 - c2 + d2) * u * v;
+  };
+  const fbm = (x: number, y: number, oct = 5) => { let t = 0, amp = 0.5, fr = 1; for (let o = 0; o < oct; o++) { t += amp * noise(x * fr, y * fr); amp *= 0.5; fr *= 2.03; } return t; };
+  const img = g.getImageData(0, 0, Wd, Ht);
+  const px = img.data;
+  const layers = [
+    { base: 380, amp: 300, fx: 0.0024, seed: 3, haze: 0.38, snow: 0.47 },
+    { base: 520, amp: 210, fx: 0.0032, seed: 11, haze: 0.12, snow: 0.6 },
+  ];
+  for (const L of layers) {
+    for (let x = 0; x < Wd; x++) {
+      const ridge = L.base - L.amp * Math.pow(fbm(x * L.fx, L.seed), 1.6) * 1.9;
+      for (let y = Math.max(0, Math.floor(ridge)); y < Ht; y++) {
+        const t = (y - ridge) / L.amp;
+        const nx = x * 0.012, ny = y * 0.02 + L.seed;
+        const hgt = fbm(nx, ny, 4);
+        const slope = fbm(nx + 0.04, ny, 4) - fbm(nx - 0.04, ny, 4);
+        const light = Math.max(0, Math.min(1, 0.62 + slope * 7 - t * 0.25));
+        const snowy = hgt * 0.7 + (1 - t) * 0.55 - Math.abs(slope) * 3 > L.snow;
+        let r: number, gg: number, bb: number;
+        if (snowy) { r = 200 + 55 * light; gg = 206 + 49 * light; bb = 220 + 35 * light; }
+        else { const k = 60 + 90 * light; r = k * 0.95; gg = k * 0.97; bb = k * 1.05; }
+        const hz = L.haze + t * 0.1;
+        const i = (y * Wd + x) * 4;
+        px[i] = r * (1 - hz) + 196 * hz; px[i + 1] = gg * (1 - hz) + 210 * hz; px[i + 2] = bb * (1 - hz) + 226 * hz;
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  // wooded slopes and the valley
+  g.fillStyle = '#4e6544';
+  g.beginPath(); g.moveTo(0, Ht);
+  for (let x = 0; x <= Wd; x += 32) g.lineTo(x, 560 + Math.sin(x * 0.004) * 30);
+  g.lineTo(Wd, Ht); g.fill();
+  for (let x = 0; x < Wd; x += 13) {
+    const y = 560 + Math.sin(x * 0.004) * 30 + (x % 5) * 4;
+    g.fillStyle = (x % 3) ? '#2c4229' : '#365236';
+    g.beginPath(); g.moveTo(x - 7, y + 20); g.lineTo(x, y - 18 - (x % 7) * 2); g.lineTo(x + 7, y + 20); g.fill();
+  }
+  g.fillStyle = '#eef0ee'; g.fillRect(0, 640, Wd, 128);
+  // the chalet
+  const cx = Wd / 2 - 60, cy = 520;
+  g.fillStyle = '#7a5232'; g.fillRect(cx, cy, 120, 60);
+  g.fillStyle = '#4a3020'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.fill();
+  g.fillStyle = '#f3f3ef'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.lineTo(cx + 120, cy - 2); g.lineTo(cx + 60, cy - 30); g.lineTo(cx, cy - 2); g.fill();
+  g.fillStyle = '#2a1e16';
+  for (let k = 0; k < 4; k++) g.fillRect(cx + 10 + k * 28, cy + 16, 14, 16);
+  g.fillStyle = '#5a3b24'; g.fillRect(cx - 6, cy + 34, 132, 5);
+  panoTex = new THREE.CanvasTexture(c);
+  panoTex.colorSpace = THREE.SRGBColorSpace;
+  panoTex.anisotropy = 4;
+  return panoTex;
+}

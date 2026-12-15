@@ -38,60 +38,6 @@ function mountain(f: Frame, r: number, h: number, x: number, y: number, z: numbe
   if (snow) f.mesh(new THREE.ConeGeometry(r * 0.32, h * 0.32, 7), mat('#f4f2ec', { flatShading: true }), x, y + h - h * 0.16, z);
 }
 
-// --- Coasting Through Switzerland ---------------------------------------------
-// From 4a17572 (1905): a plain white front opening almost entirely into a
-// gilded proscenium, the painted Alps visible on the stage behind, with the
-// name lettered across the top and a narrow ornamental tower at one side.
-export function buildSwitzerland(ctx: BuildCtx, b: Block) {
-  const f = Frame.forBlock(ctx, b, facingFor(b));
-  const { W, D } = f;
-  const H = b.h, z = D / 2;
-  body(f, H - 4, mat('#e9e2d2'), mat('#a59b88'), 20);
-  const ow = Math.min(44, W - 10), oh = 27;
-  // Front wall with the proscenium opening (elliptical top corners)
-  const hole = [new THREE.Vector2(-ow / 2, 2)];
-  for (let i = 0; i <= 8; i++) { const a = Math.PI - (i / 8) * (Math.PI / 2); hole.push(new THREE.Vector2(-ow / 2 + 6 + Math.cos(a) * 6, 2 + oh - 6 + Math.sin(a) * 6)); }
-  for (let i = 0; i <= 8; i++) { const a = Math.PI / 2 - (i / 8) * (Math.PI / 2); hole.push(new THREE.Vector2(ow / 2 - 6 + Math.cos(a) * 6, 2 + oh - 6 + Math.sin(a) * 6)); }
-  hole.push(new THREE.Vector2(ow / 2, 2));
-  const s = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(W / 2, H), new THREE.Vector2(-W / 2, H)]);
-  s.holes.push(new THREE.Path(hole));
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false });
-  geo.translate(0, 0, -3);
-  f.mesh(geo, white(), 0, 0, z);
-  // Gilded frame: a band following the opening
-  const frame = new THREE.Shape(hole.map((p) => new THREE.Vector2(p.x * 1.07, p.y * 1.04 - 0.1)));
-  frame.holes.push(new THREE.Path(hole));
-  const fg = new THREE.ExtrudeGeometry(frame, { depth: 0.8, bevelEnabled: false });
-  f.mesh(fg, gold(), 0, 0, z);
-  f.bulbPath(hole.slice(1, -1), z + 0.9, 1.4);
-  // Stage: floor, painted Alps at the back, a little train on its track
-  f.box(ow, 2, 16, mat('#6d5f4c'), 0, 0, z - 10);
-  const alps = new THREE.Mesh(new THREE.PlaneGeometry(ow + 2, oh + 2), new THREE.MeshStandardMaterial({ map: scenery('alps'), roughness: 1 }));
-  alps.position.set(0, 2 + oh / 2, z - 17);
-  f.add(alps);
-  f.box(ow + 4, oh + 4, 1, dark(), 0, 0, z - 18);
-  for (let i = 0; i < 3; i++) f.box(6, 3.5, 4, mat(['#7b2f25', '#2f4b6b', '#7b2f25'][i]), -8 + i * 7, 2.4, z - 8);
-  f.box(ow, 0.4, 1.2, mat('#3b3a37'), 0, 2, z - 8);
-  // Sign band and art nouveau crest
-  sign(f, 'COASTING THROUGH SWITZERLAND', W - 6, 4, 0, oh + 4, z + 0.1, { fg: '#3d3020', font: 'bold 70px Georgia, serif' });
-  const crest = new THREE.Mesh(new THREE.CircleGeometry(9, 24, 0, Math.PI), white());
-  crest.position.set(0, H, z - 1.4);
-  f.add(crest);
-  f.mesh(new THREE.TorusGeometry(9, 0.5, 6, 24, Math.PI), gold(), 0, H, z - 1);
-  bulbRect(f, 0, 0.5, W - 1, H - 0.5, z + 0.3, 2);
-  // Narrow ornamental tower at the south corner
-  const tx = W / 2 - 4;
-  f.box(8, H + 22, 8, white(), tx, 0, z - 4);
-  for (const y of [H, H + 12, H + 22]) f.box(9.4, 1, 9.4, trim(), tx, y, z - 4);
-  f.mesh(ribbedGlobe(3.6), white(), tx, H + 26, z - 4);
-  f.mesh(new THREE.ConeGeometry(0.5, 4, 6), gold(), tx, H + 31.5, z - 4);
-  f.bulbLine(tx - 4.2, 1, z + 0.3, tx - 4.2, H + 22, z + 0.3, 1.6);
-  f.solid(tx, z - 4, 8, 8, 0, H + 30);
-  // Alpine peaks over the long shed behind
-  for (const [mx, mz, r, h] of [[-8, -D * 0.1, 22, 46], [10, -D * 0.28, 18, 38], [-4, -D * 0.42, 16, 30]]) mountain(f, r, h, mx, H - 6, mz);
-  f.finish();
-}
-
 // --- Fighting the Flames -------------------------------------------------------
 // From 4a12422 (1905, looking along the front) and 4a17576: a long front with
 // a ground floor of shops under striped awnings; above, a plain wall lettered
