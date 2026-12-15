@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { band, facingFor, flag, trim, white } from './common';
 import { sign } from './eastside';
-import { hipRoof, pierced, roundArch, spire, tiled, turned } from './ornament';
+import { figure, hipRoof, pierced, roundArch, spire, tiled, turned } from './ornament';
 
 // The ballroom pier: the Ocean Breeze restaurant and the great ballroom.
 
@@ -217,8 +217,7 @@ export function buildRestaurant(ctx: BuildCtx, b: Block) {
   const z = D / 2;
   const H = 16;
   const core = W - 24;
-  f.box(core, H, D - 4, tiled('clapboard', [D / 8, H / 6]), 0, 0, 0);
-  f.solid(0, 0, core, D - 4, 0, H + 14);
+  diningRoom(f, core, D - 4, H);
   // verandas with posts and rails
   for (const s of [-1, 1]) {
     for (let zz = -z + 2; zz <= z - 2; zz += 10) {
@@ -252,3 +251,93 @@ export function buildRestaurant(ctx: BuildCtx, b: Block) {
   sign(f, 'OCEAN BREEZE RESTAURANT', W - 6, 3.4, 0, H - 4.4, z + 0.1, { bg: '#f1ebdc', fg: '#2c4a7a', font: 'bold 70px Georgia, serif' });
   f.finish();
 }
+
+/**
+ * The dining room, from the souvenir plate "The Dining Room on the Pier" (p.65):
+ * one long timber hall open to its roof, scissor-braced trusses on posts down
+ * both sides, windows all along, round tables in white cloths with bentwood
+ * chairs, and the waiters in white aprons lined up for the camera. A door in
+ * the shoreward end leads in from the pier.
+ */
+function diningRoom(f: Frame, w: number, d: number, h: number) {
+  const zf = d / 2, zb = -d / 2;
+  const clap = tiled('clapboard', [d / 8, h / 6]);
+  const inner = mat('#e8dfcb', { roughness: 0.9 });
+  const timber = mat('#cbbf9f', { roughness: 0.85 });
+  const glass = mat('#c9d6d8', { emissive: '#f4f1e6', emissiveIntensity: 0.55, roughness: 0.2 });
+  const t = 0.6, doorW = 8, doorH = 10;
+  // walls: clapboard outside, plain painted boards inside, a band of windows down each side
+  for (const s of [-1, 1]) {
+    f.box(t, h, d, clap, s * (w / 2 - t / 2), 0, 0);
+    f.box(0.1, h, d - 1, inner, s * (w / 2 - t - 0.06), 0, 0);
+    for (let z = zb + 6; z < zf - 4; z += 6) f.box(0.12, 6.5, 4.4, glass, s * (w / 2 - t - 0.13), 6, z);
+    f.box(0.4, 0.5, d - 1, timber, s * (w / 2 - t - 0.3), 5.6, 0);
+    f.solid(s * (w / 2 - t / 2), 0, t + 0.6, d, 0, h);
+  }
+  f.box(w, h, t, clap, 0, 0, zb + t / 2);
+  f.solid(0, zb + t / 2, w, t + 0.6, 0, h);
+  for (const s of [-1, 1]) {
+    const ww = (w - doorW) / 2;
+    f.box(ww, h, t, clap, s * (doorW / 2 + ww / 2), 0, zf - t / 2);
+    f.solid(s * (doorW / 2 + ww / 2), zf - t / 2, ww, t + 0.6, 0, h);
+  }
+  f.box(doorW, h - doorH, t, clap, 0, doorH, zf - t / 2);
+  f.box(doorW + 2, 0.6, 1, timber, 0, doorH, zf + 0.2);
+  // floor, and the boarded underside of the roof
+  f.box(w - 1, 0.2, d - 1, mat('#a88d68', { roughness: 0.8 }), 0, 0, 0);
+  const rise = 8, run = w / 2;
+  const slope = Math.atan2(rise, run), rl = Math.hypot(rise, run);
+  for (const s of [-1, 1]) {
+    const p = f.box(rl, 0.3, d, mat('#d9cfb8', { side: THREE.DoubleSide }), s * run / 2, h + rise / 2 - 0.15, 0);
+    p.rotation.z = -s * slope;
+  }
+  for (const z of [zf - 0.3, zb + 0.3]) {
+    const gable = new THREE.Shape([new THREE.Vector2(-run, 0), new THREE.Vector2(run, 0), new THREE.Vector2(0, rise)]);
+    f.mesh(new THREE.ShapeGeometry(gable), mat('#e8dfcb', { side: THREE.DoubleSide }), 0, h, z);
+  }
+  // posts and scissor trusses every 12 ft
+  for (let z = zb + 6; z < zf - 3; z += 12) {
+    for (const s of [-1, 1]) f.box(0.8, h, 0.8, timber, s * (w / 2 - 1.1), 0, z);
+    f.box(w - 1.4, 0.7, 0.6, timber, 0, h - 0.7, z); // tie beam
+    for (const s of [-1, 1]) {
+      // rafters under the roof boards, and the crossing scissor braces
+      const r = f.box(rl, 0.6, 0.6, timber, s * run / 2, h + rise / 2 - 0.7, z);
+      r.rotation.z = -s * slope;
+      const bl = Math.hypot(w - 2, rise * 0.75);
+      const b = f.box(bl, 0.5, 0.5, timber, 0, h + rise * 0.375 - 0.6, z + s * 0.35);
+      b.rotation.z = s * Math.atan2(rise * 0.75, w - 2);
+      // knee braces from post to tie
+      const k = f.box(3.4, 0.45, 0.45, timber, s * (w / 2 - 2.3), h - 2.2, z);
+      k.rotation.z = s * 0.75;
+    }
+    f.bulb(0, h + rise - 1.2, z);
+  }
+  // tables in white cloths with bentwood chairs, three rows down the hall
+  const cloth = mat('#f4f1ea', { roughness: 0.95 });
+  const bent = mat('#2a1d16', { roughness: 0.6 });
+  const chairSeat = new THREE.CylinderGeometry(0.75, 0.75, 0.15, 10);
+  const chairBack = new THREE.TorusGeometry(0.7, 0.07, 4, 10, Math.PI);
+  const leg = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 4);
+  for (let z = zb + 8; z < zf - 14; z += 8) {
+    for (const x of [-w / 2 + 6, 0, w / 2 - 6]) {
+      f.mesh(new THREE.CylinderGeometry(2.1, 2.5, 2.4, 14), cloth, x, 1.2, z);
+      f.solid(x, z, 4.4, 4.4, 0, 2.6);
+      for (let c = 0; c < 4; c++) {
+        const a = (c / 4) * Math.PI * 2 + Math.PI / 4;
+        const cx = x + Math.cos(a) * 3.2, cz = z + Math.sin(a) * 3.2;
+        f.mesh(chairSeat, bent, cx, 1.55, cz);
+        for (const [lx, lz] of [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) f.mesh(leg, bent, cx + lx, 0.75, cz + lz);
+        const back = f.mesh(chairBack, bent, cx + Math.cos(a) * 0.7, 2.2, cz + Math.sin(a) * 0.7);
+        back.rotation.y = Math.PI / 2 - a;
+      }
+    }
+  }
+  // the waiters lined up near the door, in black with long white aprons
+  const black = mat('#1f1d20'), apron = mat('#f2efe8');
+  for (let i = 0; i < 12; i++) {
+    const x = -w / 2 + 4 + (i * (w - 8)) / 11, z = zf - 9 - (i % 2) * 1.5;
+    f.mesh(figure(5.8), black, x, 0.2, z);
+    f.box(1.3, 2.6, 0.2, apron, x, 0.9, z + 0.75);
+  }
+}
+

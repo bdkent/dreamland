@@ -46,7 +46,6 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
     const a = (i / 32) * Math.PI * 2;
     f.box(2, 38, 1, cream, Math.cos(a) * (r + 0.3), 0, dz + Math.sin(a) * (r + 0.3), -a + Math.PI / 2);
   }
-  f.solid(0, dz, r * 2, r * 2, 0, 60);
 
   // --- Wings: terrace front and the windowed hall behind -----------------------
   const AW = 58;
@@ -87,7 +86,7 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
     f.bulbLine(cx - wingW / 2, terH + 0.2, z + 0.7, cx + wingW / 2, terH + 0.2, z + 0.7, 1.6);
     f.bulbLine(cx - wingW / 2, FH - 0.6, z - terD + 1.4, cx + wingW / 2, FH - 0.6, z - terD + 1.4, 1.6);
   }
-  f.solid(0, z - fd / 2, W, fd, 0, FH + 4);
+  for (const sx of [-1, 1]) f.solid(sx * (W / 4 + 4), z - fd / 2, W / 2 - 8, fd, 0, FH + 4);
 
   // --- The triumphal arch ----------------------------------------------------------
   const AH = 53, ow = 27, spring = 24;
@@ -116,9 +115,12 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   }
   // the screen under the dome: a row of windows, the sign, the doors
   const sz = front - rec;
-  f.box(ow, spring, 1, mat('#ddd4c1'), 0, 0, sz - 0.5);
+  const doorW = 10, doorH = 10;
+  for (const sx of [-1, 1]) f.box((ow - doorW) / 2, spring, 1, mat('#ddd4c1'), sx * (ow + doorW) / 4, 0, sz - 0.5);
+  f.box(doorW, spring - doorH, 1, mat('#ddd4c1'), 0, doorH, sz - 0.5);
   f.box(ow - 2, 4.6, 0.3, windowGrid(), 0, spring - 5.2, sz + 0.1);
-  f.box(ow - 6, 12, 0.6, mat('#2e2822'), 0, 0, sz + 0.1);
+  for (const sx of [-1, 1]) f.box((ow - 6 - doorW) / 2, 12, 0.6, mat('#2e2822'), sx * (ow - 6 + doorW) / 4, 0, sz + 0.1);
+  f.box(doorW, 2, 0.6, mat('#2e2822'), 0, doorH, sz + 0.1);
   f.box(ow - 4, 3.6, 0.8, mat('#2c2622'), 0, 12, sz + 0.4);
   f.mesh(reliefText('BOSTOCK', 2.4, 0.3, { maxWidth: ow - 7 }), mat('#f3ecd8'), 0, 12.6, sz + 1.1);
   f.box(ow - 4, 1.4, 0.6, mat('#f3ecd8'), 0, 10.5, sz + 0.5);
@@ -165,7 +167,9 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   f.bulbLine(-18, AH + 12.6, front + 0.6, 18, AH + 12.6, front + 0.6, 1.4);
   f.solid(-(ow / 2 + AW / 2) / 2, front - 4, AW / 2 - ow / 2, 8, 0, AH + 26);
   f.solid((ow / 2 + AW / 2) / 2, front - 4, AW / 2 - ow / 2, 8, 0, AH + 26);
-  f.solid(0, sz - 0.5, ow, 1, 0, spring);
+  for (const sx of [-1, 1]) f.solid(sx * (ow + doorW) / 4, sz - 0.5, (ow - doorW) / 2, 1, 0, spring);
+  f.solid(0, sz - 0.5, doorW, 1, doorH, spring);
+  bostockArena(f, r, dz, sz, doorW, doorH, z - fd);
   // steps up to the doors and the ticket kiosk in front (4a12425)
   for (let k = 0; k < 3; k++) f.box(ow + 6 - k * 2, 0.6, 2, cream, 0, k * 0.6, front + 1 - k * 2);
   flag(f, -AW / 2 + 4, AH + 16, front - 3, 14);
@@ -196,6 +200,163 @@ function archHole(w: number, h: number) {
   for (let i = 0; i <= 16; i++) { const a = Math.PI - (i / 16) * Math.PI; pts.push(new THREE.Vector2(Math.cos(a) * r, h - r + Math.sin(a) * r)); }
   pts.push(new THREE.Vector2(r, 0));
   return pts;
+}
+
+/**
+ * Inside Bostock's, from the souvenir plate "The Stage and Lions" (p.51): a round
+ * raised stage shut in by a tall domed cage of iron bars, lions on a pale
+ * floor, and the audience on benches rising all round. The visitor comes in
+ * through the doors under the BOSTOCK sign and a short passage, onto a
+ * standing floor between the front benches and the cage.
+ */
+function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number, doorH: number, rangeBack: number) {
+  const wallIn = r - 1;
+  const plaster = mat('#e4dccb', { side: THREE.BackSide });
+  // inner face of the drum and the underside of the roof
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true), plaster, 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(6, wallIn, 20, 64, 1, true), mat('#cfc4ae', { side: THREE.BackSide }), 0, 50, dz);
+  // radiating roof timbers under the cone
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const len = Math.hypot(wallIn - 6, 20);
+    const beam = f.box(1, 1, len, mat('#8a7458'), 0, 0, 0);
+    beam.position.set(Math.cos(a) * (wallIn + 6) / 2, 50 - 0.8, dz + Math.sin(a) * (wallIn + 6) / 2);
+    beam.rotation.set(0, Math.PI / 2 - a, 0, 'YXZ');
+    beam.rotateX(Math.atan2(20, wallIn - 6));
+  }
+  // a ring of clerestory windows under the eaves lets in the daylight seen in the plate
+  for (let i = 0; i < 32; i++) {
+    const a = ((i + 0.5) / 32) * Math.PI * 2;
+    const w = f.box(9, 5, 0.3, mat('#f6f1e2', { emissive: '#fff6dc', emissiveIntensity: 0.8 }), Math.cos(a) * (wallIn - 0.3), 32, dz + Math.sin(a) * (wallIn - 0.3));
+    w.rotation.y = Math.PI / 2 - a;
+  }
+  // floor
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 0.3, 64), mat('#b9a98c', { roughness: 1 }), 0, 0.15, dz);
+
+  // the stage and its cage
+  const stageR = 21, stageH = 3.5;
+  const bar = mat('#3a3631', { metalness: 0.5, roughness: 0.5 });
+  f.mesh(new THREE.CylinderGeometry(stageR + 1, stageR + 1.6, stageH, 48), mat('#d8cfbd'), 0, stageH / 2, dz);
+  f.mesh(new THREE.CylinderGeometry(stageR, stageR, 0.2, 48), mat('#f0ebe0', { roughness: 0.9 }), 0, stageH + 0.1, dz);
+  const cageH = 15, bars = 72;
+  for (let i = 0; i < bars; i++) {
+    const a = (i / bars) * Math.PI * 2;
+    f.cyl(0.12, 0.12, cageH, bar, Math.cos(a) * stageR, stageH, dz + Math.sin(a) * stageR, 4);
+  }
+  for (const y of [stageH + 0.4, stageH + 7, stageH + cageH]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(stageR, 0.18, 4, 64), bar);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, y, dz);
+    f.add(ring);
+  }
+  // the domed top: meridian bars curving in to a crown ring
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const pts: THREE.Vector3[] = [];
+    for (let k = 0; k <= 8; k++) {
+      const t = (k / 8) * (Math.PI / 2) * 0.86;
+      pts.push(new THREE.Vector3(Math.cos(a) * stageR * Math.cos(t), stageH + cageH + Math.sin(t) * 9, dz + Math.sin(a) * stageR * Math.cos(t)));
+    }
+    f.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.12, 4), bar);
+  }
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(stageR * Math.cos(Math.PI / 4 * 0.86 * 2), 0.2, 4, 32), bar);
+  crown.rotation.x = Math.PI / 2;
+  crown.position.set(0, stageH + cageH + 9 * Math.sin((Math.PI / 2) * 0.86), dz);
+  f.add(crown);
+  // lions on their pedestals, a trainer with a whip in the middle (p.51)
+  const tawny = mat('#a88452', { roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i - 2) * 0.55;
+    const px = Math.cos(a) * 12, pz = dz + Math.sin(a) * 12;
+    f.cyl(1.6, 1.8, 2.4, mat('#c9533c'), px, stageH, pz, 12);
+    f.mesh(seatedLion(4.2), tawny, px, stageH + 2.4, pz, -a - Math.PI / 2);
+  }
+  f.mesh(figure(5.8), mat('#2b2a2e'), 0, stageH + 0.2, dz + 2, Math.PI);
+  // the stage is out of bounds (the cage keeps visitors off it)
+  f.solid(0, dz, stageR * 1.6, stageR * 1.6, 0, stageH + cageH);
+  // cage colliders
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    f.solid(Math.cos(a) * stageR, dz + Math.sin(a) * stageR, 6, 6, 0, stageH + cageH);
+  }
+
+  // tiered benches all round, broken by the aisle from the doors
+  const tier0 = 34, tiers = 12, step = 3.4, rise = 1.7;
+  const aisle = Math.atan2(doorW / 2 + 2, tier0); // half-angle of the aisle at the front
+  const front = Math.PI / 2; // local +z, toward the doors
+  const plank = mat('#8b6e4e', { roughness: 0.9 });
+  const riser = mat('#6c563f', { roughness: 0.95 });
+  const people = [mat('#2b2a2e'), mat('#e9e3d6'), mat('#4a4f63'), mat('#6b4a3a'), mat('#d9d2c2')];
+  for (let k = 0; k < tiers; k++) {
+    const rr = tier0 + k * step, y = k * rise;
+    const half = aisle * (tier0 / rr) + 0.02;
+    const len = Math.PI * 2 - half * 2;
+    // each tier as a ring of short timber blocks, the seat board on top
+    const segs = Math.round((len * (rr + step / 2)) / 4.5);
+    const sw = (len * (rr + step / 2)) / segs + 0.15;
+    for (let j = 0; j < segs; j++) {
+      const a = front + half + ((j + 0.5) / segs) * len;
+      const cx = Math.cos(a) * (rr + step / 2), cz = dz + Math.sin(a) * (rr + step / 2);
+      f.box(sw, y + rise - 0.25, step, riser, cx, 0, cz, Math.PI / 2 - a);
+      f.box(sw, 0.25, step, plank, cx, y + rise - 0.25, cz, Math.PI / 2 - a);
+    }
+    // an audience, thinner toward the back
+    const seats = Math.floor((len * rr) / 3.2);
+    for (let j = 0; j < seats; j++) {
+      if (((j * 7 + k * 13) % 10) > 6 - Math.floor(k / 3)) continue;
+      const a = front + half + (j + 0.5) / seats * len;
+      const fx = Math.cos(a) * (rr + 1.4), fz = dz + Math.sin(a) * (rr + 1.4);
+      f.mesh(figure(4.2), people[(j + k) % people.length], fx, y + rise - 1.2, fz, -a - Math.PI / 2);
+    }
+  }
+  // the front benches are a wall to the standing floor; leave the aisle open
+  const ringSolids = (rad: number, h: number, n: number, gap: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      let da = Math.abs(((a - front + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (da < gap) continue;
+      f.solid(Math.cos(a) * rad, dz + Math.sin(a) * rad, 5, 5, 0, h);
+    }
+  };
+  ringSolids(tier0 + 1.5, tiers * rise + 4, 72, aisle * 1.1);
+  // fill the stands, so nobody wanders about under the benches
+  const solidRing = (rad: number, size: number, h: number, gap: number) => {
+    const n = Math.ceil((Math.PI * 2 * rad) / (size - 1));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      if (Math.abs(((a - front + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < gap) continue;
+      f.solid(Math.cos(a) * rad, dz + Math.sin(a) * rad, size, size, 0, tiers * rise + 2);
+    }
+  };
+  for (let rad = tier0 + 7; rad < tier0 + tiers * step; rad += 9) solidRing(rad, 10, tiers * rise + 2, Math.atan2(doorW / 2 + 5, rad));
+  // the drum wall
+  ringSolids(r + 1, 60, 96, 0);
+  // the passage from the doors to the arena, through the front range
+  const pz0 = Math.min(rangeBack, dz + tier0 + tiers * step), pz1 = sz - 0.5;
+  const plen = pz1 - pz0, pc = (pz0 + pz1) / 2;
+  for (const sx of [-1, 1]) {
+    f.box(0.6, doorH + 4, plen, mat('#d9cfbd'), sx * (doorW / 2 + 0.3), 0, pc);
+    f.solid(sx * (doorW / 2 + 1), pc, 2, plen, 0, doorH + 4);
+  }
+  f.box(doorW + 1.2, 0.5, plen, mat('#b8ad98'), 0, doorH + 4, pc);
+  // aisle walls between the benches
+  const az0 = dz + tier0, az1 = pz0;
+  for (const sx of [-1, 1]) {
+    // the stepped ends of the stands, with a hand rail along the top
+    for (let k = 0; k < tiers; k++) {
+      const zk0 = az0 + k * step, zk1 = k === tiers - 1 ? az1 : zk0 + step;
+      if (zk0 >= az1) break;
+      f.box(0.8, (k + 1) * rise, zk1 - zk0, riser, sx * (doorW / 2 + 0.4), 0, (zk0 + zk1) / 2);
+      f.cyl(0.08, 0.08, 3, mat('#3a3631'), sx * (doorW / 2 + 0.4), (k + 1) * rise, zk0 + step / 2, 4);
+    }
+    {
+      const rl = Math.hypot(az1 - az0, tiers * rise);
+      const rail = f.box(0.2, 0.2, rl, mat('#3a3631'), sx * (doorW / 2 + 0.4), 0, (az0 + az1) / 2);
+      rail.position.y = tiers * rise / 2 + 3;
+      rail.rotation.x = -Math.atan2(tiers * rise, az1 - az0);
+    }
+    f.solid(sx * (doorW / 2 + 1), (az0 + az1) / 2, 2, az1 - az0, 0, tiers * rise + 1);
+  }
 }
 
 // --- Baby Incubators -------------------------------------------------------------
