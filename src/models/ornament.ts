@@ -660,3 +660,47 @@ export function cartouche(w: number, h: number, depth = 0.8) {
   }
   return mergeAll(parts);
 }
+
+/**
+ * A seated staff lion, upright on its haunches as on Bostock's attic and parapets,
+ * facing +z, about `h` tall to the top of the mane, base center at the origin.
+ */
+export function seatedLion(h: number) {
+  const s = h / 6;
+  const parts: THREE.BufferGeometry[] = [];
+  const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rx = 0) => {
+    const g = new THREE.SphereGeometry(r * s, 12, 9);
+    g.scale(sx, sy, sz);
+    if (rx) g.rotateX(rx);
+    g.translate(x * s, y * s, z * s);
+    parts.push(g);
+  };
+  const plinth = new THREE.BoxGeometry(2.6 * s, 0.5 * s, 4.2 * s);
+  plinth.translate(0, 0.25 * s, 0.2 * s);
+  parts.push(plinth);
+  blob(1.15, 1, 0.8, 1.15, 0, 1.35, -0.8); // haunches
+  for (const side of [-1, 1]) blob(0.75, 0.7, 1, 1.2, side * 0.75, 1.2, -0.5); // thighs
+  blob(1.0, 0.95, 1.35, 0.9, 0, 2.7, 0.15, -0.35); // chest and body rising
+  // mane: a ruff of overlapping lobes around the head
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    blob(0.5, 1, 1, 0.8, Math.cos(a) * 0.62, 4.55 + Math.sin(a) * 0.62, 0.35);
+  }
+  blob(0.95, 1, 1.05, 0.9, 0, 4.4, 0.1); // mane mass
+  blob(0.55, 0.9, 0.95, 1.1, 0, 4.5, 0.85); // face
+  blob(0.32, 1.05, 0.8, 1.1, 0, 4.2, 1.35); // muzzle
+  for (const side of [-1, 1]) blob(0.16, 1, 1, 0.6, side * 0.42, 5.05, 0.75); // ears
+  // forelegs and paws
+  for (const side of [-1, 1]) {
+    const leg = new THREE.CylinderGeometry(0.26 * s, 0.32 * s, 2.4 * s, 8);
+    leg.translate(side * 0.5 * s, 1.7 * s, 1.0 * s);
+    parts.push(leg);
+    blob(0.34, 1, 0.6, 1.4, side * 0.5, 0.65, 1.3);
+  }
+  // tail curled round the plinth
+  const tail = new THREE.TorusGeometry(1.0 * s, 0.13 * s, 5, 12, Math.PI);
+  tail.rotateX(Math.PI / 2);
+  tail.translate(0.9 * s, 0.65 * s, -0.4 * s);
+  parts.push(tail);
+  return mergeAll(parts);
+}
