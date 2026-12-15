@@ -62,7 +62,7 @@ export const LAGOON = { x: 0, z: 625, w: 115, d: 250 };
 export const CIRCUS_RING = { x: 0, z: 534, r: 24 };
 /** The oval track around the lake (the 1905 hippodrome). */
 export const COURT = { x: -10, z: 625, w: 200, d: 285 };
-export const FOOTBRIDGE = { z: 730, d: 24, h: 6 };
+export const FOOTBRIDGE = { z: 730, d: 24, h: 14 }; // high arch: chute boats skim under it
 
 export const TOWER = {
   x: 0,
@@ -224,7 +224,7 @@ export function lagoonLamps(): { x: number; z: number }[] {
 export const VIEWPOINTS = [
   { name: 'Surf Avenue, outside the gate', x: 95, z: -50, y: 0, yaw: Math.PI },
   { name: 'Head of the lake', x: 0, z: 470, y: 0, yaw: Math.PI },
-  { name: 'Footbridge over the lake', x: 0, z: 730, y: 6, yaw: 0 },
+  { name: 'Footbridge over the lake', x: 0, z: 730, y: 14, yaw: 0 },
   { name: 'Top of the Chutes', x: 0, z: 1112, y: 96, yaw: 0 },
   { name: 'Pier, outside the ballroom', x: -165, z: 1150, y: 15, yaw: Math.PI },
   { name: 'Tower observation deck', x: 0, z: 446, y: 260, yaw: Math.PI },
