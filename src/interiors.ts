@@ -81,7 +81,7 @@ const showX = (i: number) => {
 };
 
 const DOORS: Door[] = [
-  { block: 'hellgate', note: 'hellgate', x: -30, y: 6, back: 2.7, w: 18, h: 17 },
+  { block: 'hellgate', note: 'hellgate', x: -30, y: 5.2, back: 2.7, w: 16, h: 14.5 },
   { block: 'end-of-world', note: 'end-of-world', x: -152 * 0.16, y: 0.6, back: 5.9, w: 20, h: 18 },
   { block: 'end-of-world', note: 'end-of-world', x: 152 * 0.2, y: 0.6, back: 5.9, w: 15, h: 13 },
   { block: 'electricity', note: 'electricity', x: 0, y: 0.4, back: -0.12, w: 11, h: 11 },
