@@ -175,3 +175,12 @@ The building outlines in `src/siteplan.ts` are now traced from E. Belcher Hyde, 
 - **Hell Gate** (`src/models/hellgate.ts`): from written accounts only (no photograph reachable yet). Open cave-mouth front under a horned Satan whose bat wings span the facade; behind it a 50 ft whirlpool, raised and raked so the queue looks down on boats circling into the drain, with the iron trough spiralling down. Shapes and colors are interpretation.
 - **Creation** (`src/models/creation.ts`): the Surf Avenue end follows the 1908 "Entrance to Dreamland" photograph (plain tall wall, HUNTER RYE billboard, Zeller's pharmacy, Mutual Cigar Stores, Reid's ice cream at street level). The 90 ft ribbed dome and the CREATION lettering facing the park are interpretation of the published height.
 - **Footbridge vs. chute boats:** the footbridge (z 730) crosses where the chute boats land (foot at z 744). The model raises the arch to 14 ft so boats skim under it; photos from the chutes could still settle whether the span was higher or sat elsewhere.
+
+## 13. Real photographs in the walkthrough
+
+The walkthrough shows the real images behind the model (toolbar **Photos**, or **P**): Library of Congress Detroit Publishing negatives (1904–05), H. C. White stereographs (1904), halftones from 1906–08 publications, Eugene Wemlinger's 1908 entrance photograph (Brooklyn Museum), the 1907 Hyde atlas plate, and two period patents that may explain the Hell Gate whirlpool and the Creation turntable.
+
+- **Data:** `src/sources/catalog.ts` lists each image with title, date, creator, collection, reference, link and rights. Images are shrunk into `src/sources/img/` with `tools/prepare_source_image.py`.
+- **In the park:** walking near a building with photos shows a chip ("2 real photos of Bostock's Arena"); camera markers stand where photographs were taken; "Stand where it was taken" moves you there and fades the photo over the 3D view with a slider. Camera spots and lenses are estimates read from the photographs.
+- **Rights rule:** only public-domain images or ones marked "no known restrictions". The Wemlinger photograph's rights are not yet confirmed (the museum page states none), and the viewer says so. The Coney Island History Project scans of the 1906–07 souvenir book are watermarked and need permission, so they are left out.
+- **Fetching:** `tile.loc.gov` serves Library of Congress images directly (`.../pnp/det/4a10000/4a12000/4a12400/4a12418v.jpg`, ~1024 px) even though `www.loc.gov` blocks bots.

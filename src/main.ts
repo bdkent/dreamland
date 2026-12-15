@@ -3,6 +3,7 @@ import { buildWorld } from './world';
 import { Player } from './player';
 import { BLOCKS, PARK, TOWER, VIEWPOINTS, LAGOON, PIER, CHUTES } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
+import { createPhotoViewer } from './sources/viewer';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -57,10 +58,18 @@ let labelsOn = true;
 function setLabels(on: boolean) {
   labelsOn = on;
   for (const l of world.labels) l.sprite.visible = on;
+  photos.setMarkersVisible(on);
 }
 
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const canvas = renderer.domElement;
+
+// Real photographs and maps from the research, with sources: see src/sources/.
+const photos = createPhotoViewer({
+  player, camera, scene, canvas, isTouch, say,
+  redraw: params.has('static') ? () => frame(0) : undefined,
+  onCompare(on) { for (const l of world.labels) l.sprite.visible = labelsOn && !on; },
+});
 
 function lockPointer() {
   try {
@@ -338,6 +347,7 @@ function frame(dt: number) {
     marker.scale.setScalar(1 + 0.15 * Math.sin(performance.now() / 150));
     if (m.opacity <= 0) marker.visible = false;
   }
+  photos.update();
   look.render();
   drawMap();
   updateInfo();
@@ -351,6 +361,7 @@ if (params.has('static')) {
   (window as unknown as Record<string, unknown>).dreamland = {
     world,
     player,
+    photos,
     view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {
       const t: TimeOfDay = when === true ? 'night' : when === false ? 'day' : when;
       if (t !== time) { time = t; applyTime(); }
