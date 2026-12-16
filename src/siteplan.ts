@@ -184,9 +184,9 @@ export const BLOCKS: Block[] = [
     note: 'Art Nouveau front with a golden proscenium arch 60 ft wide and 30 ft high. A scenic railway through painted Alpine scenery. Named on the atlas; its front is brought forward to the walk, where the souvenir-book plates (pp.58, 63, 68) show it.',
   },
   {
-    id: 'flames', name: 'Fighting the Flames', x: 177, z: 596, w: 137, d: 132, h: 40,
+    id: 'flames', name: 'San Francisco Earthquake', x: 177, z: 596, w: 137, d: 132, h: 40,
     shape: 'box', color: '#d9cdb5', confidence: 'guess',
-    note: 'A street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed. Its front is set back to the line of Venice and Switzerland, which leaves the broad walk seen in 4a12422.',
+    note: 'Fighting the Flames (1904-05): a street with a six-story iron "hotel" set on fire nightly, watched from bleachers for 1,500. In summer 1906 the show became the San Francisco Earthquake, and the c.1906-07 souvenir plate p.68 shows the same front relettered SAN FRANCISCO EARTHQUAKE, which the model follows. Sources put it at the south end of the east promenade; the atlas leaves this building unnamed. Its front is set back to the line of Venice and Switzerland, which leaves the broad walk seen in 4a12422.',
   },
   {
     id: 'great-divide', name: 'The Great Divide', x: 305, z: 640, w: 120, d: 200, h: 96,

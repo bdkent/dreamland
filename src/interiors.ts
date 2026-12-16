@@ -3,6 +3,7 @@ import { BuildCtx } from './kit';
 import { BLOCKS } from './siteplan';
 import { Frame } from './models/frame';
 import { facingFor } from './models/common';
+import { showCentre } from './models/eastside';
 
 // What lies behind each attraction's doorway.
 //
@@ -70,7 +71,8 @@ const NOTES: Record<string, InteriorNote> = {
   'baltimore-fire': { title: 'Inside Baltimore Fire', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
   illusions: { title: 'Inside Illusions', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
   mowgli: { title: 'Inside Mowgli the Missing Link', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
-  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
+  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A small show in the south bay of the Japanese building, named on its sign in the c.1905 Detroit photographs.' },
+  'haunted-swing': { title: 'Inside the Haunted Swing', text: 'A popular illusion of the day. Visitors sat in a big swing in a furnished room; as the swing began to rock, the room itself turned round them, so that they felt they were swinging higher and higher and finally right over, head over heels. Named on its front in the H. C. White stereograph of about 1904.' },
 };
 
 /**
@@ -82,8 +84,8 @@ interface Door { block: string; note: string; x: number; y: number; back: number
 
 const showX = (i: number) => {
   const b = BLOCKS.find((k) => k.id === 'shows')!;
-  const fw = b.d / 5; // the row faces the walk, so its facade runs along the footprint's depth
-  return -b.d / 2 + fw * (i + 0.5);
+  // the row faces the walk, so its facade runs along the footprint's depth
+  return -b.d / 2 + b.d * showCentre(i);
 };
 
 const DOORS: Door[] = [
@@ -99,7 +101,8 @@ const DOORS: Door[] = [
   { block: 'shows', note: 'baltimore-fire', x: showX(0), y: 0.6, back: 6.4, w: 10, h: 10 },
   { block: 'shows', note: 'illusions', x: showX(1), y: 0.6, back: 6.4, w: 12, h: 12 },
   { block: 'shows', note: 'mowgli', x: showX(3), y: 0.6, back: 6.4, w: 13, h: 13 },
-  { block: 'shows', note: 'st-anthony', x: showX(4), y: 0.6, back: 6.4, w: 10, h: 10 },
+  { block: 'japanese', note: 'st-anthony', x: 24, y: 0.6, back: 8.2, w: 12, h: 8 },
+  { block: 'shows', note: 'haunted-swing', x: showX(4), y: 0.6, back: 6.4, w: 12, h: 8 },
 ];
 
 /** Placards set straight in world space (doorways that aren't on a block's front). */

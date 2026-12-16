@@ -150,6 +150,19 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
       }
     }
   }
+  // a pipe railing round the dance floor, just inside the arcades (Detroit print
+  // of the ballroom, c.1905, modeling reference only)
+  const pipe = mat('#8a8276', { metalness: 0.6, roughness: 0.4 });
+  for (const s of [-1, 1]) {
+    const rx = s * (aIn - 4.5), rz0 = -6 - arcLen / 2 + 4, rz1 = -6 + arcLen / 2 - 4;
+    for (const y of [3.2, 1.7]) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, rz1 - rz0, 6), pipe);
+      r.rotation.x = Math.PI / 2;
+      r.position.set(rx, y, (rz0 + rz1) / 2);
+      f.add(r);
+    }
+    for (let zz = rz0; zz <= rz1 + 0.01; zz += (rz1 - rz0) / Math.round((rz1 - rz0) / 9)) f.cyl(0.12, 0.12, 3.3, pipe, rx, 0, zz, 6);
+  }
   // end balcony over the door
   f.box(inW, 1.2, 12, cream, 0, 16, z - t - 6);
   f.box(inW, 2, 0.8, trim(), 0, 14, z - t - 12);
@@ -162,7 +175,16 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
   f.add(ceil);
   for (let zz = -z + 12; zz < z - 4; zz += 12.5) {
     f.box(inW, 2.4, 1.6, cream, 0, ceilY - 2.4, zz);
-    for (const s of [-1, 1]) f.box(1.6, 4, 2.6, trim(), s * (inW / 2 - 1), ceilY - 6.4, zz);
+    for (const s of [-1, 1]) {
+      f.box(1.6, 4, 2.6, trim(), s * (inW / 2 - 1), ceilY - 6.4, zz);
+      // curved haunch bracket under each beam end
+      const hs = new THREE.Shape();
+      hs.moveTo(0, 0); hs.lineTo(6, 0); hs.absarc(6, -6, 6, Math.PI / 2, Math.PI, false); hs.lineTo(0, 0);
+      const hg = new THREE.ExtrudeGeometry(hs, { depth: 1.2, bevelEnabled: false, curveSegments: 8 });
+      hg.translate(0, 0, -0.6);
+      const hm = f.mesh(hg, cream, s * (inW / 2 - 1.8), ceilY - 2.4, zz, s > 0 ? Math.PI : 0);
+      hm.castShadow = false;
+    }
     for (let x = -inW / 2 + 2; x <= inW / 2 - 2; x += 2.2) f.bulb(x, ceilY - 2.6, zz);
   }
   for (let x = -inW / 2 + 8; x < inW / 2 - 4; x += 8) for (let zz = -z + 6; zz < z - 4; zz += 12.5) f.bulb(x, ceilY - 0.3, zz + 6.25);
