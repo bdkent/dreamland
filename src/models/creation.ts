@@ -119,7 +119,8 @@ export function buildCreation(ctx: BuildCtx, b: Block) {
     const steel = mat('#4d4a45', { metalness: 0.5, roughness: 0.6 });
     for (const x of [-bw / 2 + 2, -bw / 6, bw / 6, bw / 2 - 2]) {
       f.box(0.6, by + bh - H, 0.6, steel, x, H, bz - 0.6);
-      f.box(0.5, Math.hypot(by + bh - H, 6), 0.5, steel, x, H, bz - 4).rotation.x = -0.36;
+      // a raking brace from the roof behind up to the head of each post
+      f.box(0.5, Math.hypot(by + bh - H, 6), 0.5, steel, x, H, bz - 4).rotation.x = Math.atan2(6, by + bh - H) * 0.98;
     }
     for (let y = H + 2; y < by; y += 2.5) f.box(bw, 0.3, 0.3, steel, 0, y, bz - 0.6);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshStandardMaterial({ map: billboardTex(), roughness: 0.8 }));
