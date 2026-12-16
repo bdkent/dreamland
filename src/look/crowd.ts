@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Collider, World } from '../world';
-import { CHUTES, COURT, FOOTBRIDGE, LAGOON, PARK, PIER, SURF, TOWER, surfZ } from '../siteplan';
+import { CHUTES, COURT, FOOTBRIDGE, LAGOON, LAKE_WALK, PARK, PIER, SURF, TOWER, surfZ } from '../siteplan';
 import type { Quality } from './quality';
 
 // Summer 1906 crowds: men in dark or light suits under straw boaters and
@@ -223,7 +223,12 @@ function occupancy(colliders: Collider[]) {
     }
     const i = Math.floor((x - X0) / S), j = Math.floor((z - Z0) / S);
     if (i < 0 || j < 0 || i >= W || j >= D) return true;
-    return grid[j * W + i] === 1;
+    if (grid[j * W + i] === 0) return false;
+    // Something low is here: a step or a plinth may be underfoot rather than in the way.
+    for (const c of colliders) {
+      if (c.minY < y + 5 && c.maxY > y + 0.5 && x > c.minX - 1.5 && x < c.maxX + 1.5 && z > c.minZ - 1.5 && z < c.maxZ + 1.5) return true;
+    }
+    return false;
   };
 }
 
@@ -250,16 +255,27 @@ export function buildCrowd(world: World, q: Quality): Crowd {
       y: 0, dirs: [[sa, sb]], weight: 0.12, walkers: 0.8, maxRun: 300,
     },
     { sample: rect(-LAGOON.w / 2 - 6, LAGOON.w / 2 + 6, FOOTBRIDGE.z - 7, FOOTBRIDGE.z + 7), y: FOOTBRIDGE.h, dirs: [[1, 0]], weight: 0.02, walkers: 0.6, maxRun: 200 },
+    // The long sides of the raised walkway round the lake.
+    {
+      sample: () => {
+        const side = r() < 0.5 ? -1 : 1, off = LAKE_WALK.offset + (r() - 0.5) * (LAKE_WALK.width - 4);
+        return [LAGOON.x + side * (LAGOON.w / 2 + off), LAGOON.z + (r() - 0.5) * (LAGOON.d - 20)];
+      },
+      y: LAKE_WALK.deckY, dirs: [[0, 1]], weight: 0.04, walkers: 0.7, maxRun: 260,
+    },
     { sample: rect(PARK.west + 10, PARK.east - 10, PARK.beach + 3, PARK.water - 4), y: 0, dirs: [[1, 0]], weight: 0.06, walkers: 0.3, maxRun: 200 },
     { sample: rect(PIER.x - PIER.w / 2 + 4, PIER.x + PIER.w / 2 - 4, PIER.rampZ1 + 6, PIER.z1 - 6), y: PIER.deckY, dirs: [[0, 1]], weight: 0.04, walkers: 0.6, maxRun: 300 },
     { sample: rect(-36, 36, CHUTES.z1 - 2, CHUTES.z1 + 12), y: CHUTES.top, dirs: [[1, 0]], weight: 0.006, walkers: 0, maxRun: 0 },
   ];
 
+  // Walk like the player does: onto the highest floor within a step of where you
+  // stand. Climbs stairs and ramps, stays on a deck, never steps off an edge,
+  // and keeps to the ground when walking under a raised walkway.
+  const STEP = 2.6;
   const floorNear = (x: number, z: number, y: number) => {
-    let best = NaN, bd = 4;
+    let best = NaN;
     for (const f of world.floorsAt(x, z)) {
-      const d = Math.abs(f - y);
-      if (d < bd) { bd = d; best = f; }
+      if (f <= y + STEP && f >= y - STEP && !(f <= best)) best = f;
     }
     return best;
   };
@@ -338,10 +354,21 @@ export function buildCrowd(world: World, q: Quality): Crowd {
       };
       if (walking) {
         // Find the free stretch of the walk line through this point.
-        const at = (t: number) => free(x + dx * t, z + dz * t, zone.y);
-        let a = 0, b = 0;
-        while (b - a < zone.maxRun && at(a - 2)) a -= 2;
-        while (b - a < zone.maxRun && at(b + 2)) b += 2;
+        // March out both ways from the start, carrying the height along, so the
+        // stretch only includes ground reachable step by step (up stairs, not off decks).
+        const y0 = floorNear(x, z, zone.y);
+        const march = (dirn: number) => {
+          let t = 0, y = y0;
+          while (Math.abs(t) < zone.maxRun) {
+            const nt = t + dirn * 2;
+            const ny = floorNear(x + dx * nt, z + dz * nt, y);
+            if (Number.isNaN(ny) || blocked(x + dx * nt, z + dz * nt, ny)) break;
+            t = nt; y = ny;
+          }
+          return t;
+        };
+        let a = march(-1), b = march(1);
+        if (b - a > zone.maxRun) { a = Math.max(a, -zone.maxRun / 2); b = a + zone.maxRun; }
         if (b - a > 24) {
           p.a = a; p.b = b;
           p.speed = (3.2 + r() * 1.6) * (p.scale < 0.8 ? 1.15 : 1);

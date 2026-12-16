@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BuildCtx, box, extraFloors, mat } from '../kit';
 import { figure, statue } from './ornament';
+import { buildDevil } from './devil';
+import { flameMesh, tickFire } from './fire';
 import type { Block } from '../siteplan';
 
 // Hell Gate (1905-1911), on the west promenade.
@@ -104,18 +106,16 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
       solidL(fx + sx * (archW / 2 + 5), 8, 3.5, 3.5, 0, 10);
     }
   }
-  const flames: THREE.Mesh[] = [];
-  for (const sx of [-1, 1]) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 7), ember);
-    f.position.set(fx + sx * (26 / 2 + 5), 7.5, 8);
-    f.userData.dynamic = true;
-    g.add(f);
-    flames.push(f);
-  }
+  // Fire in the two braziers either side of the steps
+  g.add(flameMesh([-1, 1].flatMap((sx) => [
+    [fx + sx * (26 / 2 + 5), 5, 8, 3.6, 7] as [number, number, number, number, number],
+    [fx + sx * (26 / 2 + 5) + 0.6, 5, 8.4, 2.4, 5] as [number, number, number, number, number],
+    [fx + sx * (26 / 2 + 5) - 0.7, 5, 7.6, 2.2, 4.4] as [number, number, number, number, number],
+  ])));
   // The bat-winged figure spread over the front
-  const satan = buildSatan(devil, membrane, bone, eyes, 58);
-  satan.scale.setScalar(0.8);
-  satan.position.set(fx, FH - 4, -4);
+  // (the figure's canonical parapet top is y = 6.8 and front z = 5; scaled 0.8)
+  const satan = buildDevil(devil, membrane, bone, eyes, 46.4);
+  satan.position.set(fx, FH + 1.4 - 6.8 * 0.8, 0.5 - 5 * 0.8);
   g.add(satan);
   satan.updateMatrix();
   for (const tip of satan.userData.bones as [THREE.Vector3, THREE.Vector3][]) {
@@ -335,10 +335,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
       bt.rotation.z = -0.25 * s;
       bt.visible = s < 0.96;
     }
-    for (let i = 0; i < flames.length; i++) {
-      const k = 1 + Math.sin(t * 9 + i * 2) * 0.12 + Math.sin(t * 23 + i) * 0.08;
-      flames[i].scale.set(1 / k, k, 1 / k);
-    }
+    tickFire(dt);
   }
   // Lay the rubble texture out in feet, so stones are the same size on every face
   g.traverse((o) => {
@@ -509,111 +506,6 @@ function pennantTexture() {
   return t;
 }
 
-function buildSatan(skin: THREE.Material, membrane: THREE.Material, bone: THREE.Material, eyeMat: THREE.Material, span: number) {
-  const g = new THREE.Group();
-  const torso = new THREE.Mesh(
-    new THREE.LatheGeometry([[0.01, 0], [5.2, 0], [5.6, 4], [7.6, 10], [9.2, 14.5], [7.5, 17.2], [3, 18.6], [2.4, 19.5], [0.01, 19.6]].map(([r, y]) => new THREE.Vector2(r, y)), 16),
-    skin,
-  );
-  torso.scale.z = 0.65;
-  torso.castShadow = true;
-  g.add(torso);
-  // Head, jutting chin and beard, horns and ears
-  const head = new THREE.Mesh(new THREE.SphereGeometry(4.4, 16, 12), skin);
-  head.position.set(0, 23.5, 1);
-  head.scale.set(0.9, 1.15, 0.95);
-  g.add(head);
-  const beard = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.5, 8), skin);
-  beard.rotation.x = Math.PI + 0.35;
-  beard.position.set(0, 19.2, 4.2);
-  g.add(beard);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(7, 1, 1.4), skin);
-  brow.position.set(0, 25.2, 5.1);
-  brow.rotation.x = -0.2;
-  g.add(brow);
-  for (const s of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.9, 7, 8), bone);
-    horn.position.set(s * 3.1, 30, 0.6);
-    horn.rotation.set(0.25, 0, -s * 0.45);
-    g.add(horn);
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.2, 4), skin);
-    ear.position.set(s * 4.3, 24.8, 0);
-    ear.rotation.z = -s * 1.1;
-    g.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), eyeMat);
-    eye.position.set(s * 1.6, 24.3, 5.1);
-    g.add(eye);
-  }
-  // Arms: up and out from the shoulders toward the wing wrists
-  const limb = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, a.distanceTo(b), 8), skin);
-    c.position.copy(a).add(b).multiplyScalar(0.5);
-    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    c.castShadow = true;
-    g.add(c);
-    const j = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), skin);
-    j.position.copy(b);
-    g.add(j);
-  };
-  const bones: [THREE.Vector3, THREE.Vector3][] = [];
-  const half = span / 2 - 2;
-  for (const s of [-1, 1]) {
-    const shoulder = new THREE.Vector3(s * 8.2, 15.5, 0.5);
-    const elbow = new THREE.Vector3(s * 13, 21, 2);
-    const hand = new THREE.Vector3(s * 18, 24, 2.5);
-    const delt = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), skin);
-    delt.position.copy(shoulder);
-    g.add(delt);
-    limb(shoulder, elbow, 1.8);
-    limb(elbow, hand, 1.4);
-    // Wing: an arm bone from behind the shoulder to the wrist high above, then fingers fanning down and out
-    const root = new THREE.Vector3(s * 6, 14, -2.5);
-    const wrist = new THREE.Vector3(s * half * 0.45, 30, -2);
-    bones.push([root, wrist]);
-    const tips = [
-      new THREE.Vector3(s * half, 26, -2),
-      new THREE.Vector3(s * half * 0.98, 10, -2),
-      new THREE.Vector3(s * half * 0.82, -4, -2),
-      new THREE.Vector3(s * half * 0.55, -10, -2),
-    ];
-    for (const tip of tips) bones.push([wrist, tip]);
-    // Claw hook on the wrist
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 6), bone);
-    claw.position.copy(wrist).add(new THREE.Vector3(0, 2, 0));
-    claw.rotation.z = -s * 0.5;
-    g.add(claw);
-    // Membrane: panels between successive bones, scalloped along the trailing edge
-    const panels = [root, ...tips.slice().reverse()]; // root -> lowest tip -> ... -> top tip
-    const shape: THREE.Vector2[] = [new THREE.Vector2(root.x, root.y)];
-    const trailing = [root, tips[3], tips[2], tips[1], tips[0]];
-    for (let i = 1; i < trailing.length; i++) {
-      const a = trailing[i - 1], b = trailing[i];
-      for (let k = 1; k <= 6; k++) {
-        const t = k / 6;
-        const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-        // Scallops bow inward toward the wrist between the finger tips
-        const sag = Math.sin(t * Math.PI) * 0.22;
-        shape.push(new THREE.Vector2(x + (wrist.x - x) * sag, y + (wrist.y - y) * sag));
-      }
-    }
-    shape.push(new THREE.Vector2(wrist.x, wrist.y));
-    void panels;
-    const mem = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(shape)), membrane);
-    mem.position.z = -2.4;
-    mem.castShadow = true;
-    g.add(mem);
-  }
-  for (const [a, b] of bones) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, a.distanceTo(b), 6), bone);
-    c.position.copy(a).add(b).multiplyScalar(0.5);
-    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    c.castShadow = true;
-    g.add(c);
-  }
-  g.userData.bones = bones;
-  return g;
-}
-
 function smallBoat(i: number) {
   const g = new THREE.Group();
   const hull = mat('#5a3b24', { roughness: 0.7 });
@@ -716,7 +608,22 @@ function hellCaverns(
   const paper = mat('#7a2216', { roughness: 1, flatShading: true, emissive: '#3a0a04', emissiveIntensity: 0.7 });
   const water = new THREE.MeshStandardMaterial({ color: '#1a0805', roughness: 0.15, metalness: 0.4, emissive: '#3a0904', emissiveIntensity: 0.5 });
   const fire = new THREE.MeshStandardMaterial({ color: '#ff6a20', emissive: '#ff3a0a', emissiveIntensity: 2.2, roughness: 0.6, side: THREE.DoubleSide });
-  const steam = new THREE.MeshBasicMaterial({ color: '#b9a9a2', transparent: true, opacity: 0.18, depthWrite: false });
+  // steam: soft round puffs (a radial-gradient sprite) instead of hard spheres
+  const puff = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d')!;
+    const gr = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const steam = new THREE.SpriteMaterial({ map: puff, color: '#c9b7ae', transparent: true, opacity: 0.32, depthWrite: false });
   let seed = 101;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -811,8 +718,7 @@ function hellCaverns(
   {
     const z = sceneZ(0), x = x0 + 4;
     const top = shelf(x, z, 7, 9, 3);
-    const sat = buildSatan(m.devil, m.membrane, m.bone, m.eyes, 16);
-    sat.scale.setScalar(0.32);
+    const sat = buildDevil(m.devil, m.membrane, m.bone, m.eyes, 58 * 0.32);
     sat.position.set(x + 0.5, top, z);
     sat.rotation.y = Math.PI / 2;
     add(sat);
@@ -849,24 +755,21 @@ function hellCaverns(
     solidL(x, z, 8, 18, 0, LY + 8);
   }
   // 3. Steam and red paper fire, across the back of the caverns
-  const tongues: THREE.Mesh[] = [];
   {
     const z = z1 + 3;
+    const fl: [number, number, number, number, number][] = [];
     for (let i = 0; i < 26; i++) {
       const x = x0 + 2 + (i / 25) * (x1 - x0 - 4);
-      const h = 4 + rnd() * 6;
-      const t = new THREE.Mesh(new THREE.ConeGeometry(0.9 + rnd() * 0.8, h, 4, 1, true), fire);
-      t.position.set(x, LY + h / 2, z + rnd() * 2);
-      t.userData.dynamic = true;
-      t.userData.h = h;
-      t.userData.p = rnd() * 6;
-      add(t);
-      tongues.push(t);
+      const h = 5 + rnd() * 7;
+      fl.push([x, LY, z + rnd() * 2, h * 0.55, h]);
     }
-    for (let i = 0; i < 8; i++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(3 + rnd() * 3, 10, 8), steam);
+    add(flameMesh(fl));
+    for (let i = 0; i < 14; i++) {
+      const s = new THREE.Sprite(steam);
+      const r = 7 + rnd() * 7;
+      s.scale.set(r * 1.4, r, 1);
       s.position.set(x0 + 3 + rnd() * (x1 - x0 - 6), LY + 8 + rnd() * 8, z + 2 + rnd() * 3);
-      s.scale.y = 0.6;
+      s.userData.noPick = true;
       add(s);
     }
   }
@@ -886,8 +789,7 @@ function hellCaverns(
     const top = shelf(x, z, 8, 10, 0.4);
     const rim = add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.9, 6, 14), m.darkRock)); rim.rotation.x = Math.PI / 2; rim.position.set(x, top + 0.3, z);
     const hole = add(new THREE.Mesh(new THREE.CircleGeometry(2.4, 14), fire)) as THREE.Mesh; hole.rotation.x = -Math.PI / 2; hole.position.set(x, top + 0.25, z);
-    const diver = buildSatan(m.devil, m.membrane, m.bone, m.eyes, 14);
-    diver.scale.setScalar(0.22);
+    const diver = buildDevil(m.devil, m.membrane, m.bone, m.eyes, 58 * 0.22);
     diver.rotation.set(Math.PI * 0.85, Math.PI / 2, 0);
     diver.position.set(x, top + 6.5, z);
     add(diver);
@@ -917,11 +819,6 @@ function hellCaverns(
   return {
     update(dt: number) {
       t += dt;
-      for (const f of tongues) {
-        const k = 0.75 + 0.25 * Math.sin(t * 7 + f.userData.p) + 0.1 * Math.sin(t * 13 + f.userData.p * 2);
-        f.scale.set(1, k, 1);
-        f.position.y = LY + (f.userData.h * k) / 2;
-      }
       // the angel slides to and fro along her wire
       angel.position.x = fx + Math.sin(t * 0.4) * (ledgeIn + 2);
       // the boat drifts back along the channel, slowly, and starts again

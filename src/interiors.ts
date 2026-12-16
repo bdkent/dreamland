@@ -32,6 +32,7 @@ const NOTES: Record<string, InteriorNote> = {
     title: 'Inside Creation',
     text: 'Visitors sat in boats that glided round the inside of the domed hall along a canal of about 1,000 ft, past painted scenes running back through "sixty centuries". Then, under the dome, a lecturer told the six days of Genesis with light, thunder, an erupting volcano and at last Adam and Eve. A show ran every twenty minutes.',
     source: 'Harper\'s Weekly, 8 July 1905; J. Stanton, Coney Island History (westland.net); souvenir book p.54',
+    interpreted: true,
   },
   hellgate: {
     title: 'The caverns of Hell Gate',
@@ -107,8 +108,8 @@ const DOORS: Door[] = [
 
 /** Placards set straight in world space (doorways that aren't on a block's front). */
 const WORLD_DOORS: { note: string; x: number; y: number; z: number; ry: number; w: number; h: number }[] = [
-  // Creation's doorway, in the east wall of the entrance passage
-  { note: 'creation', x: 117.4, y: 0.6, z: 112, ry: -Math.PI / 2, w: 12, h: 13 },
+  // Creation's placard, beside its doorway in the east wall of the entrance passage
+  { note: 'creation', x: 117.8, y: 1.5, z: 98.5, ry: -Math.PI / 2, w: 10, h: 11 },
 ];
 
 /** Where each placard stands, for the info box. */
@@ -239,10 +240,6 @@ export function buildPlacards(ctx: BuildCtx) {
     const p = placard(n, d.w, d.h);
     p.position.set(d.x, d.y, d.z);
     p.rotation.y = d.ry;
-    // a dark doorway behind it, framed in staff
-    const door = new THREE.Mesh(new THREE.BoxGeometry(d.w + 3, d.h + 3, 0.3), new THREE.MeshStandardMaterial({ color: '#16110e', roughness: 1 }));
-    door.position.set(0, (d.h + 3) / 2 - 0.6, -0.25);
-    p.add(door);
     ctx.root.add(p);
     PLACARDS.push({ x: d.x + Math.sin(d.ry) * 6, y: d.y + d.h / 2, z: d.z + Math.cos(d.ry) * 6, yaw: d.ry, note: n });
   }
