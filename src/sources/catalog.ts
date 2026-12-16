@@ -50,6 +50,9 @@ const PUBLISHED_PD = 'Published before 1930; public domain in the United States.
 const LOC_PAN = 'Library of Congress, Prints & Photographs Division, Panoramic Photographs';
 const LOC_BAIN = 'Library of Congress, Prints & Photographs Division, George Grantham Bain Collection';
 const LOC_PCRD = 'Library of Congress, Prints & Photographs Division, Postcard collection';
+const CBH_ARMBRUSTER = 'Brooklyn Public Library, Center for Brooklyn History, Eugene L. Armbruster photographs and scrapbooks (ARC.308), "Views of Coney Island" vol. 2';
+const CBH_PD = 'Public domain (Brooklyn Public Library, Center for Brooklyn History).';
+const BPL_BLOG = 'https://bklynlibrary.org/blog/2024/11/01/infant-incubators';
 const loc = (id: string) => `https://www.loc.gov/resource/${id}/`;
 const det = (id: string) => `https://www.loc.gov/resource/det.${id}/`;
 
@@ -592,6 +595,78 @@ export const SOURCES: SourceImage[] = [
     topic: 'exteriors',
   },
 
+  {
+    id: 'bhs-v1974.022.5.115',
+    title: 'Infant Incubators Dreamland 1904',
+    date: '1904',
+    creator: 'Eugene L. Armbruster (scrapbook print)',
+    kind: 'photograph',
+    collection: CBH_ARMBRUSTER,
+    ref: 'V1974.022.5.115',
+    url: BPL_BLOG,
+    rights: CBH_PD,
+    note: 'The incubator building’s front: a brick ground floor with round-arched windows and a pointed-arch door lettered INFANT INCUBATORS WITH LIVING INFANTS, a half-timbered upper storey with tiled roofs, a steep central gable with a stork and a baby in a niche, a chimney, and a big hanging INFANT INCUBATORS sign. Nurses and staff stand at the door beside a ticket box.',
+    near: ['incubators'],
+    topic: 'exteriors',
+  },
+  {
+    id: 'bhs-v1974.022.5.116',
+    title: 'Baby Incubators Dreamland 1904',
+    date: '1904',
+    creator: 'Eugene L. Armbruster (scrapbook print)',
+    kind: 'photograph',
+    collection: CBH_ARMBRUSTER,
+    ref: 'V1974.022.5.116',
+    url: BPL_BLOG,
+    rights: CBH_PD,
+    note: 'Inside: a nurse bathing a baby in a tub on a stand, under a panelled staircase, with a wall basin, a scale with a clock, a chair, a cabinet incubator and a stove on a checked floor.',
+    near: ['incubators'],
+    topic: 'interiors',
+  },
+  {
+    id: 'bhs-v1974.022.5.117',
+    title: 'Infant Incubators Dreamland 1904',
+    date: '1904',
+    creator: 'Unknown (newspaper halftone in the Armbruster scrapbook)',
+    kind: 'print',
+    collection: CBH_ARMBRUSTER,
+    ref: 'V1974.022.5.117',
+    url: BPL_BLOG,
+    rights: CBH_PD,
+    note: 'The incubator hall: a row of glass-fronted cabinet incubators on legs along the walls, each with a vent pipe rising to a duct under the ceiling, behind a pipe railing that keeps visitors back; a stained-glass window and hanging lamps.',
+    near: ['incubators'],
+    topic: 'interiors',
+  },
+  {
+    id: 'bhs-v1974.022.5.118',
+    title: 'Infant Incubator Dreamland 1904',
+    date: '1904',
+    creator: 'Unknown (newspaper halftone in the Armbruster scrapbook)',
+    kind: 'print',
+    collection: CBH_ARMBRUSTER,
+    ref: 'V1974.022.5.118',
+    url: BPL_BLOG,
+    rights: CBH_PD,
+    note: 'One incubator close up: a tall cabinet with two glazed doors, two babies on wire trays inside, a thermometer, a maker’s plate, and the vent and water vessel at the side.',
+    near: ['incubators'],
+    topic: 'interiors',
+  },
+  {
+    id: 'bpl-cone-0083',
+    title: "Dreamland's massive white tower at night",
+    date: 'c. 1904–05',
+    creator: 'Unknown (Brooklyn Daily Eagle photographs)',
+    kind: 'photograph',
+    collection: 'Brooklyn Public Library, Center for Brooklyn History, Brooklyn Daily Eagle photographs',
+    ref: 'CONE_0083',
+    url: 'https://www.bklynlibrary.org/digitalcollections/item/218a6b62-2354-4a00-bc23-3dab88baf547',
+    rights: CBH_PD,
+    note: 'From high up north of the tower, looking south at night: the tower outlined in bulbs, the café tables on the plaza, the lion on the balustrade, the footbridge and the Chutes light beyond (the verso reads "Lighthouse on the chutes"), FIGHTING THE FLAMES at left, and on the right the domed drum with its spire, which matches Hell Gate.',
+    near: ['tower', 'hellgate', 'flames'],
+    from: { x: 0, y: 50, z: 230, yaw: S, pitch: -0.2, fov: 45 },
+    topic: 'exteriors',
+  },
+
   // --- The pier ---------------------------------------------------------------
   {
     id: '4a12423',
@@ -652,6 +727,35 @@ export const SOURCES: SourceImage[] = [
     note: 'A turning platform carrying four small auditoriums past a ring of painted scenery. Modern accounts mention a rotating platform in Creation, so this may be how the show worked. Suggestive, not proven.',
     near: ['creation'],
     topic: 'interiors',
+  },
+
+  {
+    id: 'brooklyn-times-1904-05-07',
+    title: 'Dreamland (opening-day advertisement)',
+    date: '7 May 1904',
+    creator: 'The Brooklyn Daily Times',
+    kind: 'print',
+    collection: 'The Brooklyn Daily Times, 7 May 1904, p. 7 (as reproduced by Brooklyn Public Library)',
+    ref: 'Brooklyn Daily Times 1904-05-07 p. 7',
+    url: BPL_BLOG,
+    rights: 'Published 1904; public domain in the United States.',
+    note: 'The full opening-season line-up: Chilkoot Pass, Our Boys in Blue, Ben Morris’s illusions, the baby incubator, C’Est a Rire, Fighting the Flames, the Leap-Frog Railway, Wormwood’s dog and monkey circus, the Santos-Dumont airship, the tower with 100,000 lights, Bostock, Louis Mann’s Seven Temptations of St. Anthony, Peter F. Dailey, Andrew Mack’s fish pond, Marie Dressler, Revels of Japan, the miniature railway, Canals of Venice, Fall of Pompeii, Midget City, the Submarine Boat, the Palace of Electricity, Thompson’s scenic railway, the Haunted House, Coasting Through Switzerland, the ballroom on the pier and the duplex chutes.',
+    near: [],
+    topic: 'layout',
+  },
+  {
+    id: 'brooklyn-times-1911-05-27-map',
+    title: 'Map showing sections of Island burned over during conflagration',
+    date: '27 May 1911',
+    creator: 'The Brooklyn Daily Times',
+    kind: 'map',
+    collection: 'The Brooklyn Daily Times, 27 May 1911, p. 1 (as reproduced by Brooklyn Public Library)',
+    ref: 'Brooklyn Daily Times 1911-05-27 p. 1',
+    url: BPL_BLOG,
+    rights: 'Published 1911; public domain in the United States.',
+    note: 'A sketch map of the 1911 park: Hell Gate on the west side next to Thompson’s Scenic Railway, the dance hall at the tower’s foot, the Infant Incubators behind Stubenbord’s on Surf Avenue, and the Surf Avenue frontage from west to east: west entrance, Stratton’s, Bostock’s, McCullough’s, Dreamland entrance, Creation café, Pike’s Peak ride, Johnson’s hotel, Whirlwind, Deep Sea Divers. Not to scale, but it confirms the order of buildings.',
+    near: [],
+    topic: 'layout',
   },
 
   // --- Maps ---------------------------------------------------------------------
