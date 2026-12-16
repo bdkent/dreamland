@@ -86,8 +86,12 @@ function body(x: number, y: number, z: number) {
   d = smin(d, ell(x, y, z, [0.5, 23.6, 0.1], [2.9, 2.9, 2.2]), 1.6);
   d = smin(d, ell(x, y, z, [1.1, 19.6, 0], [4.1, 2.8, 2.7], 0, -0.16), 1.7);
   // Breasts, the torso turned a little toward her left
-  d = smin(d, sph(x, y, z, [-2.2, 27.9, 1.45], 1.2), 0.9);
-  d = smin(d, sph(x, y, z, [0.7, 28.0, 1.8], 1.25), 0.9);
+  // full and heavy, as the 1908 photograph shows them: broad on the chest,
+  // sitting low, with a rounded lower curve
+  for (const [bx, bz] of [[-2.3, 1.6], [0.85, 1.95]] as const) {
+    d = smin(d, ell(x, y, z, [bx, 27.6, bz], [1.6, 1.55, 1.35]), 0.9);
+    d = smin(d, ell(x, y, z, [bx * 1.02, 26.9, bz + 0.45], [1.45, 1.25, 1.2]), 0.6);
+  }
   // Shoulders and a neck bent hard toward her right
   d = smin(d, cone(x, y, z, R_SH, L_SH, 1.25, 1.25), 1.2);
   for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.3), 0.8);
