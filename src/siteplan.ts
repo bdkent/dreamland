@@ -121,9 +121,9 @@ export const BLOCKS: Block[] = [
     note: 'A round Grecian arena about 165 ft across, facing the tower, for Frank Bostock\'s trained-animal show. Traced from the atlas.',
   },
   {
-    id: 'incubators', name: 'Baby Incubators', x: -237, z: 166, w: 98, d: 159, h: 34,
+    id: 'incubators', name: 'Baby Incubators', x: -213, z: 146, w: 50, d: 159, h: 34,
     shape: 'box', color: '#b9775a', confidence: 'guess',
-    note: 'A German farmhouse: brick ground floor, half-timbered upper floor, where premature babies were cared for in incubators. Sources put it in the northwest corner; the atlas leaves this building unnamed.',
+    note: 'A German farmhouse: brick ground floor, half-timbered upper floor, where premature babies were cared for in incubators. Sources put it in the northwest corner; the atlas leaves this building unnamed. Kept narrow, and set back from the office, so it clears the Scenic Railway shed traced on the atlas.',
   },
   {
     id: 'boys-in-blue', name: 'Our Boys in Blue', x: -160, z: 150, w: 51, d: 157, h: 45,

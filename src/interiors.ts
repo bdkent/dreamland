@@ -225,13 +225,15 @@ export function buildPlacards(ctx: BuildCtx) {
     const onWall = d.ry !== undefined;
     const p = onWall ? placard(n, d.w, d.h) : lectern(n);
     const z = onWall ? f.D / 2 - d.back : f.D / 2 + 5;
-    p.position.set(d.x, onWall ? d.y : 0, z);
+    // stands go beside the doorway, not in its path
+    const x = onWall ? d.x : d.x + d.w * 0.55 + 1;
+    p.position.set(x, onWall ? d.y : 0, z);
     p.rotation.y = d.ry ?? 0;
     f.add(p, true);
-    if (!onWall) f.solid(d.x, z, 1.6, 1.6, 0, 4);
+    if (!onWall) f.solid(x, z, 1.6, 1.6, 0, 4);
     ctx.root.add(f.g);
     const nx = Math.sin(d.ry ?? 0) * 6, nz = Math.cos(d.ry ?? 0) * 6;
-    const wp = f.w(d.x + nx, 4, z + nz), w0 = f.w(d.x, 0, z);
+    const wp = f.w(x + nx, 4, z + nz), w0 = f.w(x, 0, z);
     PLACARDS.push({ ...wp, yaw: Math.atan2(wp.x - w0.x, wp.z - w0.z), note: n });
   }
   for (const d of WORLD_DOORS) {

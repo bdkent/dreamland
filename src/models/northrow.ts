@@ -213,10 +213,10 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   f.box(x1 - x0, 0.6, 0.15, mat('#8a7a62'), 0, 3.2, zb + 0.15); // dado rail
   // light from the arched front windows
   const glow = mat('#f4ecd4', { emissive: '#f4ecd4', emissiveIntensity: 0.5 });
-  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) f.box(3.4, 6.4, 0.05, glow, x, 2.8, zf - 0.12);
+  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw).filter((x) => Math.abs(x) > 15)) f.box(3.4, 6.4, 0.05, glow, x, 2.8, zf - 0.12);
 
   // the side room at the +x end, behind a partition with a doorway
-  const px = x1 - 18;
+  const px = x1 - 13;
   f.box(0.6, H1, zf - zb - 10, plaster, px, 0, zb + (zf - zb - 10) / 2);
   f.solid(px, zb + (zf - zb - 10) / 2, 0.6, zf - zb - 10, 0, H1);
   f.box(0.6, H1 - 8, 6, plaster, px, 8, zf - 7);
@@ -257,7 +257,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
     f.solid((xa + xb) / 2, (za + zb2) / 2, Math.max(0.4, Math.abs(xb - xa)), Math.max(0.4, Math.abs(zb2 - za)), 0, 4);
   };
   let k = 0;
-  for (let x = x0 + 9; x < px - 3; x += 4.6) incubator(x, zb + 1.4, 0, k++);
+  for (let x = x0 + 6; x < px - 3; x += 4.6) incubator(x, zb + 1.4, 0, k++);
   for (let zz = zb + 6; zz < zf - 6; zz += 4.6) incubator(x0 + 1.4, zz, Math.PI / 2, k++);
   rail(x0 + 5.5, zb + 5.6, px - 1, zb + 5.6);
   rail(x0 + 5.6, zb + 5.6, x0 + 5.6, zf - 4);
@@ -265,7 +265,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   f.box(px - x0 - 6, 0.9, 0.9, metal, (x0 + 6 + px) / 2, H1 - 1.3, zb + 0.9);
   f.box(0.9, 0.9, zf - zb - 8, metal, x0 + 0.9, H1 - 1.3, (zf + zb) / 2 - 2);
   // water urns here and there beside the cabinets
-  for (const x of [x0 + 16, x0 + 34, x0 + 52]) { f.cyl(0.6, 0.7, 1.8, brass, x, 2, zb + 2.6, 10); f.box(0.6, 2, 0.6, metal, x, 0, zb + 2.6); }
+  for (const x of [x0 + 8.3, x0 + 17.5]) { f.cyl(0.6, 0.7, 1.8, brass, x, 2, zb + 2.6, 10); f.box(0.6, 2, 0.6, metal, x, 0, zb + 2.6); }
   // hanging lamps
   for (let x = x0 + 10; x < px - 3; x += 12) for (const zz of [zb + 9, zf - 10]) {
     f.cyl(0.03, 0.03, 3, metal, x, H1 - 3, zz, 4);
@@ -290,7 +290,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   const white2 = mat('#f4f1ea', { roughness: 0.9 });
   for (const [x, zz, ry] of [[x0 + 20, zb + 3.6, 0], [x0 + 3.6, zb + 20, Math.PI / 2]] as const) f.mesh(statue(5.4), white2, x, 0, zz, ry);
   const visitors = ['#2f3a4a', '#5a4a3c', '#3b3a40', '#7a3b34'].map((c2) => mat(c2));
-  for (let i = 0; i < 5; i++) f.mesh(figure(5.6), visitors[i % 4], x0 + 14 + i * 9, 0, zb + 7.2, Math.PI);
+  for (let i = 0; i < 3; i++) f.mesh(figure(5.6), visitors[i % 4], x0 + 8 + i * 7, 0, zb + 7.2, Math.PI);
 
   // the side room: checked floor, staircase, the bath, basin, scale, stove, cabinet
   {
@@ -476,7 +476,7 @@ function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number
   };
   for (let rad = tier0 + 7; rad < tier0 + tiers * step; rad += 9) solidRing(rad, 10, tiers * rise + 2, Math.atan2(doorW / 2 + 5, rad));
   // the drum wall
-  ringSolids(r + 1, 60, 96, 0);
+  ringSolids(r + 1, 60, 96, Math.atan2(doorW / 2 + 2.5, r + 1)); // open where the passage comes through
   // the passage from the doors to the arena, through the front range
   const pz0 = Math.min(rangeBack, dz + tier0 + tiers * step), pz1 = sz - 0.5;
   const plen = pz1 - pz0, pc = (pz0 + pz1) / 2;
@@ -539,7 +539,7 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   f.box(bw + 1, 0.6, D - fd + 1, mat('#5c4a3e'), 0, H2 - 2, (z - fd - D / 2) / 2);
   f.solid(0, (z - fd - D / 2) / 2, bw, D - fd, 0, H2 + rh);
   // ground floor: round-arched windows with stone surrounds
-  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) {
+  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw).filter((x) => Math.abs(x) > 15)) {
     f.mesh(solidShapeArch(3.8, 7), mat('#262a2e', { roughness: 0.3, metalness: 0.2 }), x, 2.6, z + 0.15);
     f.mesh(archRing(3.8, 7, 0.5), stone, x, 2.6, z + 0.35);
     f.box(5, 0.6, 1, stone, x, 2.2, z + 0.4);
