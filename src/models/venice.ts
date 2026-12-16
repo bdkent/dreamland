@@ -66,6 +66,16 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
     // a lion-mask shield hung below each roundel
     f.mesh(solidShape(shieldPts(1.1), 0.4), cream, cx, 19.6, z + 0.6);
   }
+  // the quatrefoils read dark in p.61: a shadowed disc just behind each one
+  for (let i = 1; i < n; i++) f.mesh(new THREE.CircleGeometry(2.4, 20), shadow, -W / 2 + bay * i, 23.6, z - 2.4);
+  // low white picket railings across the arches, open in the middle bay (p.61)
+  for (let i = 0; i < n; i++) {
+    if (i === 4) continue;
+    const cx = -W / 2 + bay * (i + 0.5), rw = bay - 3.2;
+    f.box(rw, 0.3, 0.3, white(), cx, 4.2, z - 0.4);
+    f.box(rw, 0.3, 0.3, white(), cx, 2.0, z - 0.4);
+    for (let k = 0; k <= Math.round(rw / 0.7); k++) f.box(0.25, 3.6, 0.15, white(), cx - rw / 2 + k * (rw / Math.round(rw / 0.7)), 1, z - 0.4);
+  }
   // Columns: base, stout shaft, foliate capital, impost block
   const capital = turned([[1.15, 0], [1.35, 0.4], [1.75, 1.2], [2.1, 1.7], [2.2, 2.0], [0, 2.0]], 12);
   const baseG = turned([[1.75, 0], [1.75, 0.4], [1.45, 0.7], [1.3, 1.0], [0, 1.0]], 12);
@@ -109,6 +119,18 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
       for (const s of [-1, 1]) {
         f.box(1.2, 1.6, 1.2, chair, tx + s * 2, 1, tz);
         f.box(1.2, 1.6, 0.2, chair, tx + s * 2.5, 2.6, tz);
+      }
+    }
+  }
+  // and more tables out on the walk in front of the arcade (p.61)
+  for (let i = 0; i < n; i++) {
+    if (i === 4) continue;
+    for (const dz of [3.5, 8.5]) {
+      const tx = -W / 2 + bay * (i + 0.5) + (dz > 5 ? 2 : -2), tz = z + dz;
+      f.mesh(table, mat('#d9d3c6'), tx, 0, tz);
+      for (const s of [-1, 1]) {
+        f.box(1.2, 1.6, 1.2, chair, tx + s * 2, 0, tz);
+        f.box(1.2, 1.6, 0.2, chair, tx + s * 2.5, 1.6, tz);
       }
     }
   }

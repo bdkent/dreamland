@@ -116,6 +116,11 @@ export const BLOCKS: Block[] = [
     note: '1905. A show of the Creation story, brought from the 1904 St. Louis fair. On Surf Avenue beside the main entrance; the atlas labels this building CREATION.',
   },
   {
+    id: 'surf-shops', name: 'Shops on Surf Avenue', x: 32, z: 20, w: 76, d: 22, h: 26,
+    shape: 'box', color: STAFF_WHITE, confidence: 'described',
+    note: 'From the 1908 Wemlinger photograph "Entrance to Dreamland" (looking south, not mirrored): just west of the entrance arch a two-storey row of shops, the Mutual Cigar Stores branch, Zeller\'s Coney Island Pharmacy and Reid\'s Ice Cream, under the big HUNTER RYE billboard. Bostock\'s arena stands back behind it. The row\'s length and depth are a guess.',
+  },
+  {
     id: 'bostock', name: "Bostock's Arena", x: -17, z: 136, w: 166, d: 166, h: 50,
     shape: 'drum', color: STAFF_WHITE, confidence: 'measured',
     note: 'A round Grecian arena about 165 ft across, facing the tower, for Frank Bostock\'s trained-animal show. Traced from the atlas.',

@@ -12,10 +12,8 @@ import { bulbText, figure, signMat, statue, windowsMat } from './ornament';
 // fair: 90 ft to the top of its dome (Princeton Graphic Arts, after the
 // 1905 New York Tribune). The 1908 photograph "Entrance to Dreamland"
 // shows the hall's Surf Avenue end just east of the arch: a tall, plain
-// staff wall with a big rooftop billboard (HUNTER RYE, gold medal St. Louis
-// 1904), and at street level a row of two-storey shops — Zeller's Coney
-// Island Pharmacy, a Mutual Cigar Stores branch ("Cigars at city prices"),
-// Reid's Ice Cream and soda. The winged figure that fronted the show in
+// staff wall over a two-storey range of pointed windows and awnings; the
+// shops and the HUNTER RYE billboard stand west of the arch (surfshops.ts). The winged figure that fronted the show in
 // St. Louis stands in the entrance arch next door (entrance.ts). The dome's
 // form (ribbed, on a windowed drum, with a lantern) and the CREATION
 // lettering facing the park are interpretation.
@@ -114,63 +112,33 @@ export function buildCreation(ctx: BuildCtx, b: Block) {
   f.sphere(0.8, gl, 0, lanY + 13.6, dz, 8);
   flag(f, 0, lanY + 14, dz, 10);
 
-  // --- Rooftop billboard over Surf Avenue ------------------------------------
-  {
-    const bw = 46, bh = 15, by = H + 6, bz = hallZ1 - 6;
-    const steel = mat('#4d4a45', { metalness: 0.5, roughness: 0.6 });
-    for (const x of [-bw / 2 + 2, -bw / 6, bw / 6, bw / 2 - 2]) {
-      f.box(0.6, by + bh - H, 0.6, steel, x, H, bz - 0.6);
-      // a raking brace from the roof behind up to the head of each post
-      f.box(0.5, Math.hypot(by + bh - H, 6), 0.5, steel, x, H, bz - 4).rotation.x = Math.atan2(6, by + bh - H) * 0.98;
-    }
-    for (let y = H + 2; y < by; y += 2.5) f.box(bw, 0.3, 0.3, steel, 0, y, bz - 0.6);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshStandardMaterial({ map: billboardTex(), roughness: 0.8 }));
-    board.position.set(0, by + bh / 2, bz);
-    f.add(board);
-    f.box(bw, bh, 0.4, steel, 0, by, bz - 0.4);
-    f.box(bw, 0.8, 4, steel, 0, by - 0.8, bz + 1.5); // the lamp walk
-    for (let x = -bw / 2 + 3; x <= bw / 2 - 3; x += 6) f.bulb(x, by - 0.4, bz + 3);
-  }
-
-  // --- Shops along Surf Avenue -------------------------------------------------
+  // --- The Surf Avenue range ---------------------------------------------------
+  // The 1908 Wemlinger photograph (looking south, not mirrored) shows the shops
+  // and the HUNTER RYE billboard WEST of the arch (surfshops.ts). East of it is
+  // a two-storey front with a row of pointed, traceried windows over awnings,
+  // which this range follows; its signs are unreadable in the photograph.
   const sz = zf - shopD / 2;
   f.box(W, shopH, shopD, wall, 0, 0, sz);
   f.solid(0, sz, W, shopD, 0, shopH + 4);
   f.box(W + 1, 2.4, 2, tr, 0, shopH - 1.2, zf + 0.6);
   f.box(W + 1, 1, 1.4, tr, 0, 12.6, zf + 0.4);
-  // Upper floor windows
-  const up = new THREE.Mesh(new THREE.PlaneGeometry(W - 2, 9), windowsMat(10, 1, '#ece5d4', '#3d4148'));
-  up.position.set(0, 15.6 + 4.5, zf + 0.05);
-  f.add(up);
-  const shops: { name: string; w: number; awn: boolean }[] = [
-    { name: "ZELLER'S  CONEY ISLAND PHARMACY", w: 28, awn: false },
-    { name: 'MUTUAL CIGAR STORES CO.', w: 18, awn: true },
-    { name: "REID'S ICE CREAM", w: 16, awn: true },
-    { name: 'SODA', w: 14, awn: true },
-  ];
-  let x = -W / 2;
-  const glass = mat('#2f3a40', { roughness: 0.2, metalness: 0.3 });
-  const frame = mat('#4a3b2c', { roughness: 0.7 });
-  for (const s of shops) {
-    const cx = x + s.w / 2;
-    // Shop window and door
-    f.box(s.w - 3, 9.5, 0.4, glass, cx, 0.8, zf + 0.1);
-    f.box(s.w - 2, 0.8, 0.8, frame, cx, 0, zf + 0.3);
-    f.box(s.w - 2, 0.6, 0.8, frame, cx, 10.3, zf + 0.3);
-    for (const k of [-0.5, 0, 0.5]) f.box(0.5, 9.5, 0.6, frame, cx + k * (s.w - 3), 0.8, zf + 0.3);
-    // Fascia sign
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(s.w - 1.5, 2.2), signMat(s.name, { w: 1024, h: 96, bg: '#1f1a15', fg: '#efe6cf', font: 'bold 60px Georgia, serif' }));
-    sg.position.set(cx, 11.6, zf + 0.9);
-    f.add(sg);
-    if (s.awn) awning(f, cx, 11, zf + 0.6, s.w - 2, 5, 2.5);
-    f.box(1.2, shopH, 1.2, tr, x, 0, zf + 0.2);
-    x += s.w;
+  const nb = 8, bayW = W / nb;
+  for (let i = 0; i < nb; i++) {
+    const cx = -W / 2 + bayW * (i + 0.5);
+    // upper floor: a pointed window with a cusped head and a moulded frame
+    const pts: THREE.Vector2[] = [new THREE.Vector2(-2, 0)];
+    for (let k = 0; k <= 12; k++) { const t = k / 12, a2 = Math.PI * (1 - t); pts.push(new THREE.Vector2(Math.cos(a2) * 2, 5 + Math.sin(a2) * 3 * (1 - Math.abs(Math.cos(a2)) * 0.25))); }
+    pts.push(new THREE.Vector2(2, 0));
+    f.mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)), dark(), cx, 15, zf + 0.12);
+    f.box(0.3, 7, 0.3, tr, cx, 15, zf + 0.25);
+    f.box(5.4, 0.6, 0.8, tr, cx, 14.6, zf + 0.4);
+    f.box(0.8, 9.6, 0.8, tr, cx - bayW / 2, 13.4, zf + 0.4);
+    f.mesh(new THREE.ConeGeometry(0.5, 1.6, 6), tr, cx - bayW / 2, shopH + 1.9, zf + 0.6);
+    // ground floor: shop windows under a run of awnings
+    f.box(bayW - 2, 9.5, 0.4, mat('#2f3a40', { roughness: 0.2, metalness: 0.3 }), cx, 0.8, zf + 0.1);
+    f.box(0.6, 10.3, 0.8, mat('#4a3b2c'), cx - bayW / 2, 0, zf + 0.3);
+    awning(f, cx, 11, zf + 0.6, bayW - 1, 5, 2.5);
   }
-  f.box(1.2, shopH, 1.2, tr, W / 2, 0, zf + 0.2);
-  // The pharmacy's corner board and the cigar banner, as in the photograph
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.6), signMat('CIGARS AT CITY PRICES', { w: 1024, h: 256, bg: '#f2ede0', fg: '#1d1915', font: 'bold 92px Georgia, serif', border: '#1d1915' }));
-  banner.position.set(-W / 2 + 28 + 9, 14.6, zf + 1.2);
-  f.add(banner);
   bulbRect(f, 0, 13.2, W, shopH - 13.2, zf + 1.3, 2.2);
 
   // --- The park side: CREATION lettered over the parapet ----------------------
@@ -537,36 +505,4 @@ function genesisDays() {
     paint('#7aa0c8', '#cfe0d0', (g) => { g.fillStyle = '#4a6a3a'; g.fillRect(0, 200, 512, 56); g.fillStyle = '#2a2a2a'; for (let k = 0; k < 9; k++) { const x = 30 + rnd() * 450, y = 40 + rnd() * 90; g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x, y + 5); g.lineTo(x + 10, y); g.lineTo(x, y + 2); g.fill(); } }),
     paint('#8ab4d8', '#f0e6c0', (g) => { g.fillStyle = '#3f6a32'; g.fillRect(0, 196, 512, 60); for (let k = 0; k < 12; k++) { g.fillStyle = '#2f5226'; g.beginPath(); g.arc(20 + k * 44, 190, 26, 0, Math.PI * 2); g.fill(); } }),
   ];
-}
-
-function billboardTex() {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 334;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#14110e';
-  g.fillRect(0, 0, 1024, 334);
-  g.strokeStyle = '#e9e1cc';
-  g.lineWidth = 10;
-  g.strokeRect(12, 12, 1000, 310);
-  // Gold-medal roundel at the left
-  g.beginPath();
-  g.arc(120, 167, 92, 0, Math.PI * 2);
-  g.fillStyle = '#e9e1cc';
-  g.fill();
-  g.fillStyle = '#14110e';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.font = 'bold 28px Georgia, serif';
-  g.fillText('GOLD', 120, 120);
-  g.fillText('MEDAL', 120, 152);
-  g.font = '22px Georgia, serif';
-  g.fillText('ST. LOUIS', 120, 194);
-  g.fillText('1904', 120, 222);
-  g.fillStyle = '#f3ecd8';
-  g.font = 'bold 170px Georgia, serif';
-  g.fillText('HUNTER', 610, 120, 740);
-  g.fillText('RYE', 680, 262, 600);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }

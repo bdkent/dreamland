@@ -11,6 +11,7 @@ import { buildBostock, buildBoysInBlue, buildIncubators } from './northrow';
 import { buildBallroom, buildRestaurant } from './pier';
 import { buildHellGate } from './hellgate';
 import { buildCreation } from './creation';
+import { buildSurfShops } from './surfshops';
 
 // Detailed models for the promenade, Surf Avenue and pier buildings, by block id.
 // Each builder reads its footprint from BLOCKS, so moving a block moves its model.
@@ -18,6 +19,7 @@ import { buildCreation } from './creation';
 export const BUILDERS: Record<string, (ctx: BuildCtx, b: Block) => void | { update(dt: number): void }> = {
   hellgate: buildHellGate,
   creation: buildCreation,
+  'surf-shops': buildSurfShops,
   venice: buildVenice,
   switzerland: buildSwitzerland,
   flames: buildFlames,
