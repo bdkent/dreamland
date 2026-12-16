@@ -187,6 +187,29 @@ function placard(n: InteriorNote, w: number, h: number) {
   return g;
 }
 
+/**
+ * A reading stand set out in front of a doorway: a sloping board on a post,
+ * low enough not to hide the doorway and clear of any arch, column or post.
+ */
+function lectern(n: InteriorNote) {
+  const w = 5.8, h = 3.8, tilt = 0.6;
+  const g = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: '#8a6a2a', metalness: 0.6, roughness: 0.4 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.9, 8), brass);
+  post.position.y = 1.45;
+  g.add(post);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.25, 12), brass);
+  foot.position.y = 0.12;
+  g.add(foot);
+  const board = placard(n, w, h);
+  board.children.forEach((c) => (c.position.y -= h / 2)); // pivot at the board's middle
+  board.position.set(0, 2.75 + (h / 2) * Math.cos(tilt), (h / 2) * Math.sin(tilt) * -1 + 0.4);
+  board.rotation.x = -tilt;
+  g.add(board);
+  g.userData.dynamic = true;
+  return g;
+}
+
 /** Put a placard in every doorway that has no surviving imaging. */
 export function buildPlacards(ctx: BuildCtx) {
   for (const d of DOORS) {
@@ -194,14 +217,17 @@ export function buildPlacards(ctx: BuildCtx) {
     const n = NOTES[d.note];
     if (!b || !n) continue;
     const f = Frame.forBlock(ctx, b, d.block === 'pikes-peak' ? 'south' : d.block === 'creation' ? 'north' : facingFor(b));
-    const p = placard(n, d.w, d.h);
-    const z = f.D / 2 - d.back;
-    p.position.set(d.x, d.y, z);
+    // A plaque on a wall (ry given) or a reading stand out in front of the doorway
+    const onWall = d.ry !== undefined;
+    const p = onWall ? placard(n, d.w, d.h) : lectern(n);
+    const z = onWall ? f.D / 2 - d.back : f.D / 2 + 5;
+    p.position.set(d.x, onWall ? d.y : 0, z);
     p.rotation.y = d.ry ?? 0;
     f.add(p, true);
+    if (!onWall) f.solid(d.x, z, 1.6, 1.6, 0, 4);
     ctx.root.add(f.g);
     const nx = Math.sin(d.ry ?? 0) * 6, nz = Math.cos(d.ry ?? 0) * 6;
-    const wp = f.w(d.x + nx, d.y + d.h / 2, z + nz), w0 = f.w(d.x, 0, z);
+    const wp = f.w(d.x + nx, 4, z + nz), w0 = f.w(d.x, 0, z);
     PLACARDS.push({ ...wp, yaw: Math.atan2(wp.x - w0.x, wp.z - w0.z), note: n });
   }
   for (const d of WORLD_DOORS) {
