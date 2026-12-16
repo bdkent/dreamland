@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Small signed-distance toolkit for sculpted figures: soft unions, tapered
 // capsules, ellipsoids, and a mesher that runs marching cubes over a cube of
@@ -51,9 +52,10 @@ export const sph = (px: number, py: number, pz: number, c: V3, r: number) => Mat
 
 /**
  * Meshes `sdf` inside the cube centred on `c` with half-size `half`, at `res`
- * voxels a side. `inBox` culls blocks that cannot hold any surface.
+ * voxels a side. `inBox` culls blocks that cannot hold any surface. The
+ * mesh is welded and given `smooth` rounds of Taubin smoothing.
  */
-export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3, half: number, res: number, inBox: (x: number, y: number, z: number) => boolean = () => true) {
+export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3, half: number, res: number, inBox: (x: number, y: number, z: number) => boolean = () => true, smooth = 4) {
   const mc = new MarchingCubes(res, new THREE.MeshBasicMaterial(), false, false, 700000);
   mc.isolation = 0;
   const f = mc.field as Float32Array;
@@ -86,17 +88,69 @@ export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3,
   }
   mc.update();
   const count = mc.count as number;
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
-  const sp = mc.positionArray as Float32Array, sn = mc.normalArray as Float32Array;
+  const pos = new Float32Array(count * 3);
+  const sp = mc.positionArray as Float32Array;
   for (let v = 0; v < count; v++) {
     pos[v * 3] = sp[v * 3] * half + c[0];
     pos[v * 3 + 1] = sp[v * 3 + 1] * half + c[1];
     pos[v * 3 + 2] = sp[v * 3 + 2] * half + c[2];
-    nor.set(sn.subarray(v * 3, v * 3 + 3), v * 3);
   }
   mc.geometry.dispose();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  const soup = new THREE.BufferGeometry();
+  soup.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const g = mergeVertices(soup, 1e-4);
+  soup.dispose();
+  if (smooth > 0) relax(g, smooth);
+  g.computeVertexNormals();
   return g;
 }
+
+/**
+ * Taubin smoothing: alternate shrink and inflate steps of Laplacian
+ * relaxation. It irons out the faceting and voxel ripple marching cubes
+ * leaves, so the figure reads as smooth modelled plaster, without the
+ * shrinking plain Laplacian smoothing causes.
+ */
+export function relax(g: THREE.BufferGeometry, iterations: number) {
+  const p = g.attributes.position.array as Float32Array;
+  const idx = g.index!.array;
+  const n = p.length / 3;
+  // vertex adjacency in CSR form
+  const deg = new Uint32Array(n);
+  for (let i = 0; i < idx.length; i += 3) {
+    deg[idx[i]] += 2; deg[idx[i + 1]] += 2; deg[idx[i + 2]] += 2;
+  }
+  const start = new Uint32Array(n + 1);
+  for (let v = 0; v < n; v++) start[v + 1] = start[v] + deg[v];
+  const nb = new Uint32Array(start[n]);
+  const fill = start.slice(0, n);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    nb[fill[a]++] = b; nb[fill[a]++] = c;
+    nb[fill[b]++] = a; nb[fill[b]++] = c;
+    nb[fill[c]++] = a; nb[fill[c]++] = b;
+  }
+  const tmp = new Float32Array(p.length);
+  const step = (f: number) => {
+    for (let v = 0; v < n; v++) {
+      const s0 = start[v], s1 = start[v + 1];
+      if (s1 === s0) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (let k = s0; k < s1; k++) {
+        const u = nb[k] * 3;
+        sx += p[u]; sy += p[u + 1]; sz += p[u + 2];
+      }
+      const inv = 1 / (s1 - s0), o = v * 3;
+      tmp[o] = p[o] + f * (sx * inv - p[o]);
+      tmp[o + 1] = p[o + 1] + f * (sy * inv - p[o + 1]);
+      tmp[o + 2] = p[o + 2] + f * (sz * inv - p[o + 2]);
+    }
+    p.set(tmp);
+  };
+  for (let i = 0; i < iterations; i++) {
+    step(0.5);
+    step(-0.53);
+  }
+  g.attributes.position.needsUpdate = true;
+}
+

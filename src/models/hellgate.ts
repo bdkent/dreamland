@@ -58,6 +58,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   const rubble = rubbleMat();
   const stone = mat('#bdb5a8', { roughness: 0.9 }); // dressed trim: the smooth bands and arch rings read pale in the plate
   const devil = mat('#4a1a14', { roughness: 0.7 });
+  devil.userData.sculpt = true;
   const membrane = mat('#2e110d', { roughness: 0.8, side: THREE.DoubleSide });
   const bone = mat('#1c0b09', { roughness: 0.6 });
   const cavern = mat('#5e1f17', { roughness: 1, side: THREE.BackSide });
@@ -187,19 +188,19 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + Math.PI / 32;
       if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.55) continue; // the frontispiece
-      const px = dx + Math.cos(a) * (R + 0.15), pz = dz + Math.sin(a) * (R + 0.15), py = DH - 5;
+      const px = dx + Math.cos(a) * (R + 1.1), pz = dz + Math.sin(a) * (R + 1.1), py = DH - 5;
       const win = new THREE.Mesh(new THREE.CircleGeometry(1.6, 16), glowWin);
       win.position.set(px, py, pz);
       win.lookAt(dx + Math.cos(a) * (R + 10), py, dz + Math.sin(a) * (R + 10));
       g.add(win);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.4, 6, 16), stone);
-      rim.position.set(dx + Math.cos(a) * (R + 0.4), py, dz + Math.sin(a) * (R + 0.4));
+      rim.position.set(dx + Math.cos(a) * (R + 1.3), py, dz + Math.sin(a) * (R + 1.3));
       rim.lookAt(dx + Math.cos(a) * (R + 10), py, dz + Math.sin(a) * (R + 10));
       g.add(rim);
       for (let k = 0; k < 10; k++) {
         const t = (k / 10) * Math.PI * 2;
         const ox = -Math.sin(a) * Math.cos(t) * 2.5, oz = Math.cos(a) * Math.cos(t) * 2.5;
-        bulb(dx + Math.cos(a) * (R + 0.9) + ox, py + Math.sin(t) * 2.5, dz + Math.sin(a) * (R + 0.9) + oz);
+        bulb(dx + Math.cos(a) * (R + 1.9) + ox, py + Math.sin(t) * 2.5, dz + Math.sin(a) * (R + 1.9) + oz);
       }
     }
   }

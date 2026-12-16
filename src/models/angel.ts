@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise3 } from './carving';
+import { relax } from './sdf';
 
 // The colossal winged woman over the Surf Avenue entrance (1905–1911), read
 // from the 1908 photograph. She stands about 38 ft tall on a cloud plinth,
@@ -106,7 +107,12 @@ function body(x: number, y: number, z: number) {
     [[3.9, 32.6, -1.2], 1.3],
   ];
   // the heavy mass of hair or veil heaped on the bowed head, spilling over the forearms
-  d = smin(d, ell(x, y, z, [-2.2, 36.2, 1.2], [3.4, 1.9, 2.6], 0.3, 0.35) + 0.15 * crease(2.2 * x + 1.4 * z), 0.9);
+  // In the photograph it is a broad cap, nearly as wide as her shoulders,
+  // spilling forward over both forearms and down past her left cheek
+  const hp = 0.16 * crease(2.0 * x + 1.3 * z + 0.4 * noise3(x * 0.5, y * 0.5, z * 0.5)) + 0.06 * crease(4.1 * x - 2.3 * y);
+  d = smin(d, ell(x, y, z, [-1.8, 36.3, 1.0], [4.3, 2.0, 2.9], 0.3, 0.3) + hp, 1.0);
+  d = smin(d, ell(x, y, z, [1.4, 34.6, 1.6], [2.0, 2.3, 1.9], 0.2, -0.4) + hp, 0.9);
+  d = smin(d, ell(x, y, z, [-4.6, 35.4, 2.0], [1.7, 1.5, 1.7], 0.3, 0.6) + hp, 0.8);
   for (let i = 0; i < hair.length - 1; i++) {
     const [a, ra] = hair[i], [b, rb] = hair[i + 1];
     d = smin(d, cone(x, y, z, a, b, ra, rb), 1.0);
@@ -276,55 +282,6 @@ function figureGeometry(res: number) {
   relax(g, 5);
   g.computeVertexNormals();
   return g;
-}
-
-/**
- * Taubin smoothing: alternate shrink and inflate steps of Laplacian
- * relaxation. It irons out the faceting and voxel ripple marching cubes
- * leaves, so the figure reads as smooth modelled plaster, without the
- * shrinking plain Laplacian smoothing causes.
- */
-function relax(g: THREE.BufferGeometry, iterations: number) {
-  const p = g.attributes.position.array as Float32Array;
-  const idx = g.index!.array;
-  const n = p.length / 3;
-  // vertex adjacency in CSR form
-  const deg = new Uint32Array(n);
-  for (let i = 0; i < idx.length; i += 3) {
-    deg[idx[i]] += 2; deg[idx[i + 1]] += 2; deg[idx[i + 2]] += 2;
-  }
-  const start = new Uint32Array(n + 1);
-  for (let v = 0; v < n; v++) start[v + 1] = start[v] + deg[v];
-  const nb = new Uint32Array(start[n]);
-  const fill = start.slice(0, n);
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
-    nb[fill[a]++] = b; nb[fill[a]++] = c;
-    nb[fill[b]++] = a; nb[fill[b]++] = c;
-    nb[fill[c]++] = a; nb[fill[c]++] = b;
-  }
-  const tmp = new Float32Array(p.length);
-  const step = (f: number) => {
-    for (let v = 0; v < n; v++) {
-      const s0 = start[v], s1 = start[v + 1];
-      if (s1 === s0) continue;
-      let sx = 0, sy = 0, sz = 0;
-      for (let k = s0; k < s1; k++) {
-        const u = nb[k] * 3;
-        sx += p[u]; sy += p[u + 1]; sz += p[u + 2];
-      }
-      const inv = 1 / (s1 - s0), o = v * 3;
-      tmp[o] = p[o] + f * (sx * inv - p[o]);
-      tmp[o + 1] = p[o + 1] + f * (sy * inv - p[o + 1]);
-      tmp[o + 2] = p[o + 2] + f * (sz * inv - p[o + 2]);
-    }
-    p.set(tmp);
-  };
-  for (let i = 0; i < iterations; i++) {
-    step(0.5);
-    step(-0.53);
-  }
-  g.attributes.position.needsUpdate = true;
 }
 
 // --- Wings -----------------------------------------------------------------

@@ -229,7 +229,7 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
       }
       if (m.userData.sculpt) {
         // Modelled figures: fine plaster grain only, no panel joints or coarse bump.
-        m.roughness = 0.78;
+        m.roughness = Math.min(m.roughness, 0.78);
         patch(m, null, null, 0.25, 0, { bump: 0.004 });
         continue;
       }
