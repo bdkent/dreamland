@@ -563,15 +563,17 @@ export function buildCrowd(world: World, q: Quality): Crowd {
 // their hands in their laps (boats, cars, benches), or standing (a boatman).
 
 /** Seat top (or floor, for standing people) and the direction the person faces (0 = +z). */
-export interface Seat { x: number; y: number; z: number; ry: number; standing?: boolean; scale?: number }
+export interface Seat { x: number; y: number; z: number; ry: number; standing?: boolean; scale?: number; /** clothing colour, instead of a random one (waiters, nurses) */ suit?: string; /** 'man' or 'woman', instead of either */ sex?: 'man' | 'woman' }
 
 const riderMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 riderMaterial.userData.noLook = true;
 type Kind = { geo: THREE.BufferGeometry; palette: string[]; seatH: number };
 /** Per detail level (full, coarse, rough): seated and standing figures. */
 const kindCache: { seated: Kind[]; standing: Kind[] }[] = [];
+/** Indoor audiences can't be seen from far off: these hide them sooner. */
+export const INDOOR_LOD = [60, 130, 200];
 /** Distances (ft) at which ride passengers switch to coarser figures, and beyond which they are hidden. */
-const RIDER_LOD = [90, 280, 700];
+export const RIDER_LOD = [90, 280, 700];
 
 /** Rotate the swinging parts (arms) forward about their pivots and drop the animation attributes. */
 function pose(geo: THREE.BufferGeometry, armForward: number) {
@@ -607,7 +609,7 @@ function kinds(standing: boolean) {
  * One mesh holding a person at each seat, varied by `seed`. Mark the mesh (or a
  * parent) `userData.dynamic` if the ride moves.
  */
-export function ridersMesh(seats: Seat[], seed: number): THREE.Object3D {
+export function ridersMesh(seats: Seat[], seed: number, dists: number[] = RIDER_LOD): THREE.Object3D {
   for (let level = kindCache.length; level < 3; level++) {
     LOW = level;
     kindCache.push({ seated: kinds(false), standing: kinds(true) });
@@ -615,8 +617,8 @@ export function ridersMesh(seats: Seat[], seed: number): THREE.Object3D {
   }
   const lod = new THREE.LOD();
   lod.userData.noPick = true;
-  RIDER_LOD.forEach((dist, level) => lod.addLevel(ridersAt(seats, seed, level), level === 0 ? 0 : RIDER_LOD[level - 1]));
-  lod.addLevel(new THREE.Object3D(), RIDER_LOD[2]);
+  dists.forEach((dist, level) => lod.addLevel(ridersAt(seats, seed, level), level === 0 ? 0 : dists[level - 1]));
+  lod.addLevel(new THREE.Object3D(), dists[2]);
   if (seats.length) {
     // Measure distance from the middle of the group, not its origin.
     const c = seats.reduce((v, st) => v.add(new THREE.Vector3(st.x, st.y, st.z)), new THREE.Vector3()).divideScalar(seats.length);
@@ -633,9 +635,11 @@ function ridersAt(seats: Seat[], seed: number, level: number): THREE.Mesh {
   const c = new THREE.Color();
   const geos = seats.map((st) => {
     const set = st.standing ? standing : seated;
-    const k = set[Math.floor(rnd() * set.length)];
+    const pick = Math.floor(rnd() * set.length);
+    const k = set[st.sex === 'man' ? pick % 3 : st.sex === 'woman' ? 3 + (pick % 3) : pick];
     const g = k.geo.clone();
-    c.set(k.palette[Math.floor(rnd() * k.palette.length)]);
+    const tone = k.palette[Math.floor(rnd() * k.palette.length)];
+    c.set(st.suit ?? tone);
     const col = g.attributes.color, tint = g.attributes.tint;
     for (let i = 0; i < col.count; i++) {
       if (tint.getX(i) < 0.5) continue;

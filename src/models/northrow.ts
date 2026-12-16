@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
+import { INDOOR_LOD, ridersMesh, Seat } from '../look/crowd';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
@@ -329,9 +331,9 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   }
   // nurses in white, and a few visitors at the rail
   const white2 = mat('#f4f1ea', { roughness: 0.9 });
-  for (const [x, zz, ry] of [[x0 + 20, zb + 3.6, 0], [x0 + 3.6, zb + 20, Math.PI / 2]] as const) f.mesh(statue(5.4), white2, x, 0, zz, ry);
+  const staff: Seat[] = [[x0 + 20, zb + 3.6, 0], [x0 + 3.6, zb + 20, Math.PI / 2]].map(([x, zz, ry]) => ({ x, y: 0.1, z: zz, ry, standing: true, suit: '#f4f1ea', sex: 'woman' as const }));
   const visitors = ['#2f3a4a', '#5a4a3c', '#3b3a40', '#7a3b34'].map((c2) => mat(c2));
-  for (let i = 0; i < 5; i++) f.mesh(figure(5.6), visitors[i % 4], x0 + 14 + i * 9, 0, zb + 7.2, Math.PI);
+  for (let i = 0; i < 5; i++) staff.push({ x: x0 + 14 + i * 9, y: 0.1, z: zb + 7.2, ry: Math.PI, standing: true });
 
   // the side room: checked floor, staircase, the bath, basin, scale, stove, cabinet
   {
@@ -349,7 +351,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
     const tub = f.mesh(new THREE.CylinderGeometry(1.5, 1.1, 0.9, 16, 1, true), mat('#d8d8d4', { metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }), bx, 3, bz);
     tub.scale.z = 0.6;
     f.sphere(0.35, mat('#e8c8a8'), bx, 3.3, bz, 8);
-    f.mesh(statue(5.2), white2, bx, 0, bz + 1.8, Math.PI);
+    staff.push({ x: bx, y: 0.14, z: bz + 1.8, ry: Math.PI, standing: true, suit: '#f4f1ea', sex: 'woman' });
     f.solid(bx, bz + 0.6, 4, 4, 0, 5);
     f.box(2.4, 2.8, 1.6, wood, px + 3, 0, zb + 2); // basin stand
     f.cyl(0.8, 0.6, 0.4, mat('#f0eee8'), px + 3, 2.8, zb + 2, 12);
@@ -361,6 +363,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
     f.box(1.6, 0.1, 1, brass, px + 6.5, 3.4, zf - 9.5);
     for (const [cx2, cz2, cw, cd] of [[px + 3, zb + 2, 2.4, 1.6], [px + 8, zb + 1.2, 2.2, 1.4], [px + 3, zf - 9, 2.6, 2]] as const) f.solid(cx2, cz2, cw, cd, 0, 6);
   }
+  f.add(ridersMesh(staff, 73), true);
 }
 
 let winGrid: THREE.Material | null = null;
@@ -389,136 +392,290 @@ function archHole(w: number, h: number) {
 
 /**
  * Inside Bostock's, from the souvenir plate "The Stage and Lions" (p.51): a round
- * raised stage shut in by a tall domed cage of iron bars, lions on a pale
- * floor, and the audience on benches rising all round. The visitor comes in
- * through the doors under the BOSTOCK sign and a short passage, onto a
- * standing floor between the front benches and the cage.
+ * arena floor of pale sand shut in by a dark panelled kerb and a tall cage of iron
+ * bars with a wire dome, a hanging lamp in the middle, white rostrums for the
+ * lions, and at the back, behind the cage, a castellated "fort" with an arched
+ * gateway through which the animals came in from their dens. The audience fills
+ * tiered benches all round the front and sides and stands at the rail. Visitors
+ * come in through the doors under the BOSTOCK sign and a short passage.
  */
 function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number, doorH: number, rangeBack: number) {
   const wallIn = r - 1;
-  const plaster = mat('#e4dccb', { side: THREE.BackSide });
-  // inner face of the drum and the underside of the roof
+  const front = Math.PI / 2; // local +z, toward the doors
+  const back = front + Math.PI;
+  const setHalf = 0.62; // half-angle of the fort at the back, where there are no benches
+  const angOff = (a: number, c: number) => Math.abs(((a - c + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const plaster = mat('#e6dfcf', { side: THREE.BackSide });
+  const trimM = mat('#d2c7b0');
+  const wood = mat('#7a5c3e', { roughness: 0.85 });
+  const darkWood = mat('#3b2a20', { roughness: 0.8 });
+  const iron = mat('#2f2c28', { metalness: 0.6, roughness: 0.45 });
+  const gilt = mat('#b8913f', { metalness: 0.55, roughness: 0.45 });
+
+  // --- The drum: plaster wall with pilasters, posters, a clerestory, and the roof
   const gapIn = 7 / wallIn;
-  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true, gapIn, Math.PI * 2 - gapIn * 2), plaster, 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 72, 1, true, gapIn, Math.PI * 2 - gapIn * 2), plaster, 0, 20, dz);
   f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 30, 6, 1, true, -gapIn, gapIn * 2), plaster, 0, 25, dz);
-  f.mesh(new THREE.CylinderGeometry(6, wallIn, 20, 64, 1, true), mat('#cfc4ae', { side: THREE.BackSide }), 0, 50, dz);
-  // radiating roof timbers under the cone
+  const posters = [posterMat('LIONS', '#b8452e'), posterMat('TIGERS', '#c98a2a'), posterMat('BEARS', '#4a6a8a'), posterMat('ELEPHANTS', '#6a7a4a')];
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    if (angOff(a, front) < 0.12) continue;
+    const ry = -a - Math.PI / 2;
+    const px = (rr: number) => Math.cos(a) * rr, pz = (rr: number) => dz + Math.sin(a) * rr;
+    f.box(2.2, 40, 1.2, trimM, px(wallIn - 0.6), 0, pz(wallIn - 0.6), ry); // pilaster
+    f.box(2.8, 1.2, 1.6, trimM, px(wallIn - 0.8), 38, pz(wallIn - 0.8), ry); // its capital
+    const b = a + Math.PI / 36; // between pilasters
+    if (angOff(b, front) < 0.15) continue;
+    const ryb = -b - Math.PI / 2;
+    // posters above the top bench, a lit window in the clerestory above that
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 7.4), posters[i % posters.length]);
+    p.position.set(Math.cos(b) * (wallIn - 0.25), 27, dz + Math.sin(b) * (wallIn - 0.25));
+    p.rotation.y = ryb + Math.PI;
+    f.add(p);
+    f.box(6.4, 8.2, 0.2, darkWood, Math.cos(b) * (wallIn - 0.12), 22.9, dz + Math.sin(b) * (wallIn - 0.12), ryb);
+    const w = f.box(8, 5, 0.3, mat('#f8f3e4', { emissive: '#fff6dc', emissiveIntensity: 0.85 }), Math.cos(b) * (wallIn - 0.3), 33, dz + Math.sin(b) * (wallIn - 0.3), ryb);
+    w.castShadow = false;
+    for (const dx of [-2, 0, 2]) f.box(0.25, 5, 0.4, darkWood, Math.cos(b) * (wallIn - 0.45) - Math.sin(b) * dx, 33, dz + Math.sin(b) * (wallIn - 0.45) + Math.cos(b) * dx, ryb);
+  }
+  f.mesh(new THREE.TorusGeometry(wallIn - 0.7, 0.5, 4, 72), trimM, 0, 31.5, dz).rotation.x = Math.PI / 2; // sill band
+  f.mesh(new THREE.TorusGeometry(wallIn - 0.7, 0.7, 4, 72), trimM, 0, 39.3, dz).rotation.x = Math.PI / 2; // cornice
+  // the roof: boarded cone on radiating trusses, a ring of tie beams, a glazed lantern at the top
+  f.mesh(new THREE.CylinderGeometry(7, wallIn, 20, 72, 1, true), mat('#b9a684', { side: THREE.BackSide, roughness: 0.95 }), 0, 50, dz);
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    const len = Math.hypot(wallIn - 6, 20);
-    const beam = f.box(1, 1, len, mat('#8a7458'), 0, 0, 0);
-    beam.position.set(Math.cos(a) * (wallIn + 6) / 2, 50 - 0.8, dz + Math.sin(a) * (wallIn + 6) / 2);
+    const len = Math.hypot(wallIn - 7, 20);
+    const beam = f.box(1, 1.2, len, wood, 0, 0, 0);
+    beam.position.set(Math.cos(a) * (wallIn + 7) / 2, 50 - 0.9, dz + Math.sin(a) * (wallIn + 7) / 2);
     beam.rotation.set(0, Math.PI / 2 - a, 0, 'YXZ');
-    beam.rotateX(Math.atan2(20, wallIn - 6));
+    beam.rotateX(Math.atan2(20, wallIn - 7));
+    // a strut down to the wall plate, and the tie from wall to the ring
+    const tie = f.box(0.6, 0.6, wallIn - 30, wood, Math.cos(a) * (wallIn + 30) / 2, 40.2, dz + Math.sin(a) * (wallIn + 30) / 2);
+    tie.rotation.y = Math.PI / 2 - a;
   }
-  // a ring of clerestory windows under the eaves lets in the daylight seen in the plate
-  for (let i = 0; i < 32; i++) {
-    const a = ((i + 0.5) / 32) * Math.PI * 2;
-    const w = f.box(9, 5, 0.3, mat('#f6f1e2', { emissive: '#fff6dc', emissiveIntensity: 0.8 }), Math.cos(a) * (wallIn - 0.3), 32, dz + Math.sin(a) * (wallIn - 0.3));
-    w.rotation.y = Math.PI / 2 - a;
-  }
-  // floor
-  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 0.3, 64), mat('#b9a98c', { roughness: 1 }), 0, 0.15, dz);
+  f.mesh(new THREE.TorusGeometry(30, 0.5, 4, 48), wood, 0, 40.2, dz).rotation.x = Math.PI / 2;
+  f.mesh(new THREE.CylinderGeometry(7, 7, 4, 24, 1, true), mat('#fbf6e6', { emissive: '#fff8e0', emissiveIntensity: 0.9, side: THREE.DoubleSide }), 0, 61.5, dz);
+  // the floor
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 0.3, 72), mat('#a8977a', { roughness: 1 }), 0, 0.15, dz);
 
-  // the stage and its cage
-  const stageR = 21, stageH = 3.5;
-  const bar = mat('#3a3631', { metalness: 0.5, roughness: 0.5 });
-  f.mesh(new THREE.CylinderGeometry(stageR + 1, stageR + 1.6, stageH, 48), mat('#d8cfbd'), 0, stageH / 2, dz);
-  f.mesh(new THREE.CylinderGeometry(stageR, stageR, 0.2, 48), mat('#f0ebe0', { roughness: 0.9 }), 0, stageH + 0.1, dz);
-  const cageH = 15, bars = 72;
+  // --- The ring: sand inside a dark panelled kerb, and the cage on it ------------
+  const stageR = 21, kerbH = 4, cageTop = 21;
+  const sand = new THREE.MeshStandardMaterial({ map: sandTex(), roughness: 1 });
+  f.mesh(new THREE.CylinderGeometry(stageR, stageR, 1.2, 64), sand, 0, 0.6, dz);
+  f.mesh(new THREE.CylinderGeometry(stageR + 0.8, stageR + 1.1, kerbH, 72, 1, true), darkWood, 0, kerbH / 2, dz);
+  f.mesh(new THREE.CylinderGeometry(stageR, stageR, kerbH, 72, 1, true), mat('#5a4030', { side: THREE.BackSide }), 0, kerbH / 2, dz);
+  f.mesh(new THREE.TorusGeometry(stageR + 0.5, 0.45, 6, 72), gilt, 0, kerbH, dz).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 36; i++) { // raised panels round the kerb
+    const a = ((i + 0.5) / 36) * Math.PI * 2;
+    f.box(2.6, 2.2, 0.2, mat('#4a3426'), Math.cos(a) * (stageR + 1.15), 0.9, dz + Math.sin(a) * (stageR + 1.15), -a - Math.PI / 2);
+  }
+  const bars = 96;
+  const barGeo = new THREE.CylinderGeometry(0.1, 0.1, cageTop - kerbH, 5);
   for (let i = 0; i < bars; i++) {
     const a = (i / bars) * Math.PI * 2;
-    f.cyl(0.12, 0.12, cageH, bar, Math.cos(a) * stageR, stageH, dz + Math.sin(a) * stageR, 4);
+    f.mesh(barGeo, iron, Math.cos(a) * (stageR + 0.4), (cageTop + kerbH) / 2, dz + Math.sin(a) * (stageR + 0.4));
   }
-  for (const y of [stageH + 0.4, stageH + 7, stageH + cageH]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(stageR, 0.18, 4, 64), bar);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(0, y, dz);
-    f.add(ring);
+  for (const y of [kerbH + 0.3, kerbH + 6.5, kerbH + 12, cageTop]) f.mesh(new THREE.TorusGeometry(stageR + 0.4, y === cageTop ? 0.25 : 0.14, 5, 96), iron, 0, y, dz).rotation.x = Math.PI / 2;
+  // stays: a few heavier uprights with braces down to the kerb
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    f.mesh(new THREE.CylinderGeometry(0.22, 0.22, cageTop - kerbH, 6), iron, Math.cos(a) * (stageR + 0.5), (cageTop + kerbH) / 2, dz + Math.sin(a) * (stageR + 0.5));
   }
-  // the domed top: meridian bars curving in to a crown ring
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
+  // the wire dome: meridians to a crown, two rings and the hanging lamp
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
     const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 8; k++) {
-      const t = (k / 8) * (Math.PI / 2) * 0.86;
-      pts.push(new THREE.Vector3(Math.cos(a) * stageR * Math.cos(t), stageH + cageH + Math.sin(t) * 9, dz + Math.sin(a) * stageR * Math.cos(t)));
+    for (let k = 0; k <= 10; k++) {
+      const t = (k / 10) * (Math.PI / 2) * 0.92;
+      pts.push(new THREE.Vector3(Math.cos(a) * (stageR + 0.4) * Math.cos(t), cageTop + Math.sin(t) * 7, dz + Math.sin(a) * (stageR + 0.4) * Math.cos(t)));
     }
-    f.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.12, 4), bar);
+    f.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.07, 3), iron);
   }
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(stageR * Math.cos(Math.PI / 4 * 0.86 * 2), 0.2, 4, 32), bar);
-  crown.rotation.x = Math.PI / 2;
-  crown.position.set(0, stageH + cageH + 9 * Math.sin((Math.PI / 2) * 0.86), dz);
-  f.add(crown);
-  // lions on their pedestals, a trainer with a whip in the middle (p.51)
-  const tawny = mat('#a88452', { roughness: 0.9 });
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI / 2 + (i - 2) * 0.55;
-    const px = Math.cos(a) * 12, pz = dz + Math.sin(a) * 12;
-    f.cyl(1.6, 1.8, 2.4, mat('#c9533c'), px, stageH, pz, 12);
-    f.mesh(seatedLion(4.2), tawny, px, stageH + 2.4, pz, -a - Math.PI / 2);
+  for (const t of [0.35, 0.7]) {
+    const ang = t * (Math.PI / 2) * 0.92;
+    f.mesh(new THREE.TorusGeometry((stageR + 0.4) * Math.cos(ang), 0.08, 3, 64), iron, 0, cageTop + Math.sin(ang) * 7, dz).rotation.x = Math.PI / 2;
   }
-  f.mesh(figure(5.8), mat('#2b2a2e'), 0, stageH + 0.2, dz + 2, Math.PI);
-  // the stage is out of bounds (the cage keeps visitors off it)
-  f.solid(0, dz, stageR * 1.6, stageR * 1.6, 0, stageH + cageH);
-  // cage colliders
+  f.cyl(0.05, 0.05, 61 - cageTop - 7, iron, 0, cageTop + 7, dz, 4); // the lamp's chain from the roof
+  f.cyl(0.05, 0.05, 6, iron, 0, cageTop + 1, dz, 4);
+  f.mesh(new THREE.ConeGeometry(1.6, 1.2, 16, 1, true), mat('#e8e2d0', { side: THREE.DoubleSide }), 0, cageTop + 0.4, dz);
+  f.sphere(0.6, mat('#fff4d0', { emissive: '#ffe7a8', emissiveIntensity: 1.4 }), 0, cageTop - 0.4, dz, 10);
+  // arc lamps over the benches, on rods from the roof ties
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    const x = Math.cos(a) * 48, z = dz + Math.sin(a) * 48;
+    f.cyl(0.05, 0.05, 10, iron, x, 30.2, z, 4);
+    f.sphere(1.1, mat('#fbf7ea', { emissive: '#fff4d8', emissiveIntensity: 1.1 }), x, 29.6, z, 12);
+  }
+  // the gate into the ring at the front, with its little stepped stand (p.51)
+  const gx = Math.cos(front - 0.2) * (stageR + 1), gz = dz + Math.sin(front - 0.2) * (stageR + 1);
+  const gry = -(front - 0.2) - Math.PI / 2;
+  for (let k = 0; k < 3; k++) f.box(5, 1.3 * (k + 1), 1.6, wood, gx + Math.cos(front - 0.2) * (5 - k * 1.6), 0, gz + Math.sin(front - 0.2) * (5 - k * 1.6), gry);
+  for (const s of [-1, 1]) f.box(0.3, 9, 0.3, darkWood, gx + Math.sin(front - 0.2) * s * 2.6, kerbH, gz - Math.cos(front - 0.2) * s * 2.6, gry);
+  f.box(5.6, 0.4, 0.4, darkWood, gx, kerbH + 9, gz, gry);
+
+  // --- Inside the ring: rostrums, lions and their trainer -------------------------
+  const rostrum = mat('#efeadf', { roughness: 0.8 });
+  const tawny = mat('#b08a55', { roughness: 0.9 });
+  const mane = mat('#6e4a2c', { roughness: 1 });
+  const stageY = 1.2;
+  const eyeM = mat('#1f1610');
+  const lionAt = (x: number, z: number, y: number, ry: number, pose: 'stand' | 'walk' | 'lie') => {
+    const gs = lionGeos(pose);
+    const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x, y, dz + z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(0.95, 0.95, 0.95));
+    f.mesh(gs.coat.applyMatrix4(m4), tawny);
+    f.mesh(gs.mane.applyMatrix4(m4), mane);
+    f.mesh(gs.dark.applyMatrix4(m4), eyeM);
+  };
+  // the big white block at the back of the ring and two round rostrums
+  f.box(7, 4.5, 4.5, rostrum, 0, stageY, -14);
+  f.box(8, 0.4, 5.5, rostrum, 0, stageY + 4.5, -14);
+  f.mesh(seatedLion(4.6), tawny, 0, stageY + 4.9, dz - 14);
+  for (const [x, z] of [[-9, -8], [9, -8]] as const) {
+    f.cyl(1.8, 2.1, 3, rostrum, x, stageY, dz + z, 16);
+    f.mesh(seatedLion(4.2), tawny, x, stageY + 3, dz + z, Math.atan2(-x, -z) + Math.PI);
+  }
+  lionAt(-11, 5, stageY, 1.9, 'walk');
+  lionAt(-4, 10, stageY, 1.5, 'walk');
+  lionAt(12, 6, stageY, -2.4, 'lie');
+  lionAt(6, -2, stageY, -0.6, 'stand');
+  // the trainer in the middle, a whip in hand; an attendant at the gate
+  f.add(ridersMesh([{ x: 1, y: stageY, z: dz + 3, ry: Math.PI * 0.9, standing: true }, { x: gx + 2.5, y: 0, z: gz + 3, ry: Math.PI, standing: true }], 51), true);
+  const whip = new THREE.CatmullRomCurve3([new THREE.Vector3(1.8, stageY + 3.6, dz + 2.5), new THREE.Vector3(3.5, stageY + 5.5, dz + 1), new THREE.Vector3(6, stageY + 4, dz - 0.5), new THREE.Vector3(7.5, stageY + 1.5, dz - 1)]);
+  f.mesh(new THREE.TubeGeometry(whip, 16, 0.04, 3), mat('#2a2018'));
+  // the ring is out of bounds (the cage keeps visitors off it)
+  f.solid(0, dz, stageR * 1.6, stageR * 1.6, 0, cageTop);
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
-    f.solid(Math.cos(a) * stageR, dz + Math.sin(a) * stageR, 6, 6, 0, stageH + cageH);
+    f.solid(Math.cos(a) * stageR, dz + Math.sin(a) * stageR, 6, 6, 0, cageTop);
   }
 
-  // tiered benches all round, broken by the aisle from the doors
+  // --- The fort at the back: the dens' gateway behind the cage -------------------
+  {
+    const stone = mat('#b9ae98', { roughness: 1, flatShading: true });
+    const r0 = stageR + 4, r1 = 40, h = 18;
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = back - setHalf + ((i + 0.5) / n) * setHalf * 2;
+      const isGate = i === n / 2 || i === n / 2 - 1;
+      const ry = -a - Math.PI / 2;
+      const seg = (r0 * setHalf * 2) / n + 0.2;
+      const x = Math.cos(a) * r0, z = dz + Math.sin(a) * r0;
+      if (isGate) {
+        f.box(seg, h - 12, 3, stone, x, 12, z, ry); // over the arch
+      } else {
+        f.box(seg, h, 3, stone, x, 0, z, ry);
+      }
+      if (i % 2 === 0) f.box(seg * 0.55, 2.2, 3.4, stone, x, h, z, ry); // merlons
+      for (let k = 0; k < 6; k++) f.box(seg * 0.9, 0.12, 3.1, mat('#9c917c'), x, 2 + k * 2.6, z, ry); // coursing
+    }
+    // the arch over the gateway and its dark runway out to the dens
+    const ga = back, gx2 = Math.cos(ga) * r0, gz2 = dz + Math.sin(ga) * r0;
+    const ring = f.mesh(new THREE.TorusGeometry(4.6, 0.8, 6, 16, Math.PI), stone, gx2, 7.4, gz2);
+    ring.rotation.y = -ga - Math.PI / 2;
+    f.box(9, 12, 0.3, mat('#16120f'), Math.cos(ga) * (r0 - 1.6), 0, dz + Math.sin(ga) * (r0 - 1.6), -ga - Math.PI / 2);
+    // the runway: a barred tunnel from the gateway to the cage
+    for (const s of [-1, 1]) for (let k = 0; k <= 4; k++) {
+      const rr = stageR + 0.5 + k * 0.9;
+      const ox = -Math.sin(ga) * s * 3.4, oz = Math.cos(ga) * s * 3.4;
+      f.cyl(0.08, 0.08, 9, iron, Math.cos(ga) * rr + ox, 0, dz + Math.sin(ga) * rr + oz, 4);
+    }
+    // towers at each end of the fort
+    for (const s of [-1, 1]) {
+      const a = back + s * (setHalf + 0.04);
+      const tx = Math.cos(a) * (r0 + 3), tz = dz + Math.sin(a) * (r0 + 3);
+      f.cyl(5, 5.4, h + 8, stone, tx, 0, tz, 14);
+      for (let k = 0; k < 8; k++) { const b = (k / 8) * Math.PI * 2; f.box(1.8, 2.4, 1.2, stone, tx + Math.cos(b) * 4.8, h + 8, tz + Math.sin(b) * 4.8, -b); }
+      f.box(1.2, 3.6, 0.3, mat('#16120f'), tx + Math.cos(a + Math.PI) * 5.1, h, tz + Math.sin(a + Math.PI) * 5.1, -a - Math.PI / 2);
+      f.solid(tx, tz, 10, 10, 0, h + 10);
+    }
+    // the fort's mass behind, out to the drum wall, is solid
+    for (let i = 0; i < 10; i++) {
+      const a = back - setHalf + ((i + 0.5) / 10) * setHalf * 2;
+      for (const rr of [r0 + 4, r0 + 14, r0 + 26, r0 + 38, r0 + 50]) if (rr < wallIn - 2) f.solid(Math.cos(a) * rr, dz + Math.sin(a) * rr, 9, 9, 0, h + 4);
+    }
+    // a back wall the full height so the fort reads as a building, not a flat
+    f.mesh(new THREE.CylinderGeometry(r1, r1, h + 2, 24, 1, true, Math.PI / 2 - back - setHalf, setHalf * 2), stone, 0, (h + 2) / 2, dz);
+    f.mesh(new THREE.RingGeometry(r0, r1, 24, 1, -back - setHalf, setHalf * 2), mat('#8f8572'), 0, h + 0.05, dz).rotation.x = -Math.PI / 2;
+  }
+
+  // --- Tiered benches round the front and sides, broken by the aisle ------------
   const tier0 = 34, tiers = 12, step = 3.4, rise = 1.7;
   const aisle = Math.atan2(doorW / 2 + 2, tier0); // half-angle of the aisle at the front
-  const front = Math.PI / 2; // local +z, toward the doors
   const plank = mat('#8b6e4e', { roughness: 0.9 });
-  const riser = mat('#6c563f', { roughness: 0.95 });
-  const people = [mat('#2b2a2e'), mat('#e9e3d6'), mat('#4a4f63'), mat('#6b4a3a'), mat('#d9d2c2')];
+  const riser = mat('#5f4b37', { roughness: 0.95 });
+  const outOfSet = (a: number) => angOff(a, back) > setHalf + 0.06;
+  // seats grouped in sectors so far ones drop to coarse figures
+  const sectors = new Map<number, Seat[]>();
+  const standing: Seat[] = [];
   for (let k = 0; k < tiers; k++) {
     const rr = tier0 + k * step, y = k * rise;
     const half = aisle * (tier0 / rr) + 0.02;
-    const len = Math.PI * 2 - half * 2;
-    // each tier as a ring of short timber blocks, the seat board on top
-    const segs = Math.round((len * (rr + step / 2)) / 4.5);
-    const sw = (len * (rr + step / 2)) / segs + 0.15;
-    for (let j = 0; j < segs; j++) {
-      const a = front + half + ((j + 0.5) / segs) * len;
-      const cx = Math.cos(a) * (rr + step / 2), cz = dz + Math.sin(a) * (rr + step / 2);
-      f.box(sw, y + rise - 0.25, step, riser, cx, 0, cz, Math.PI / 2 - a);
-      f.box(sw, 0.25, step, plank, cx, y + rise - 0.25, cz, Math.PI / 2 - a);
-    }
-    // an audience, thinner toward the back
-    const seats = Math.floor((len * rr) / 3.2);
-    for (let j = 0; j < seats; j++) {
-      if (((j * 7 + k * 13) % 10) > 6 - Math.floor(k / 3)) continue;
-      const a = front + half + (j + 0.5) / seats * len;
-      const fx = Math.cos(a) * (rr + 1.4), fz = dz + Math.sin(a) * (rr + 1.4);
-      f.mesh(figure(4.2), people[(j + k) % people.length], fx, y + rise - 1.2, fz, -a - Math.PI / 2);
+    // two runs: from the aisle round to the fort on each side
+    for (const sd of [1, -1]) {
+      const a0 = front + sd * half, a1 = back - sd * (setHalf + 0.06);
+      const len = Math.abs(a1 - a0);
+      const segs = Math.round((len * (rr + step / 2)) / 4.5);
+      const sw = (len * (rr + step / 2)) / segs + 0.15;
+      for (let j = 0; j < segs; j++) {
+        const a = a0 + sd * ((j + 0.5) / segs) * len;
+        const cx = Math.cos(a) * (rr + step / 2), cz = dz + Math.sin(a) * (rr + step / 2);
+        const ry = Math.PI / 2 - a;
+        f.box(sw, y + rise - 0.3, step, riser, cx, 0, cz, ry);
+        f.box(sw, 0.3, step, plank, cx, y + rise - 0.3, cz, ry);
+        // the seat board along the front edge of the tier above's riser, and a foot board
+        const bx = Math.cos(a) * (rr + step - 0.6), bz = dz + Math.sin(a) * (rr + step - 0.6);
+        f.box(sw, 0.25, 1.1, plank, bx, y + rise + 1.3, bz, ry);
+        f.box(sw, 1.3, 0.2, riser, Math.cos(a) * (rr + step - 1.1), y + rise, dz + Math.sin(a) * (rr + step - 1.1), ry);
+      }
+      // the audience: fuller near the front and the middle tiers
+      const n = Math.floor((len * (rr + step - 0.6)) / 2.6);
+      for (let j = 0; j < n; j++) {
+        const h = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453;
+        if (h - Math.floor(h) > 0.72 - k * 0.025) continue;
+        const a = a0 + sd * ((j + 0.5) / n) * len;
+        const rp = rr + step - 0.6;
+        const sec = Math.floor(((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI / 6));
+        if (!sectors.has(sec)) sectors.set(sec, []);
+        sectors.get(sec)!.push({ x: Math.cos(a) * rp, y: y + rise + 1.55, z: dz + Math.sin(a) * rp, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+      }
     }
   }
-  // the front benches are a wall to the standing floor; leave the aisle open
+  for (const [sec, seats] of sectors) f.add(ridersMesh(seats, 900 + sec, INDOOR_LOD), true);
+  // people standing on the floor between the benches and the kerb, watching
+  for (let j = 0; j < 46; j++) {
+    const a = front + 0.25 + (j / 46) * (Math.PI * 2 - 0.5);
+    if (!outOfSet(a)) continue;
+    const rp = stageR + 3.2 + ((j * 7) % 5) * 0.9;
+    standing.push({ x: Math.cos(a) * rp, y: 0.3, z: dz + Math.sin(a) * rp, ry: Math.atan2(-Math.cos(a), -Math.sin(a)), standing: true });
+  }
+  f.add(ridersMesh(standing, 77, INDOOR_LOD), true);
+  // a hand rail along the top of the stands, against the wall
+  f.mesh(new THREE.TorusGeometry(tier0 + tiers * step + 0.5, 0.12, 4, 96, Math.PI * 2 - (setHalf + 0.1) * 2), iron, 0, tiers * rise + 3.2, dz).rotation.set(Math.PI / 2, 0, -(back + setHalf + 0.1) + Math.PI * 0);
+  // colliders: the front benches are a wall to the standing floor; leave the aisle open
   const ringSolids = (rad: number, h: number, n: number, gap: number) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      let da = Math.abs(((a - front + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-      if (da < gap) continue;
+      if (angOff(a, front) < gap) continue;
       f.solid(Math.cos(a) * rad, dz + Math.sin(a) * rad, 5, 5, 0, h);
     }
   };
   ringSolids(tier0 + 1.5, tiers * rise + 4, 72, aisle * 1.1);
-  // fill the stands, so nobody wanders about under the benches
   const solidRing = (rad: number, size: number, h: number, gap: number) => {
     const n = Math.ceil((Math.PI * 2 * rad) / (size - 1));
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      if (Math.abs(((a - front + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < gap) continue;
+      if (angOff(a, front) < gap) continue;
       f.solid(Math.cos(a) * rad, dz + Math.sin(a) * rad, size, size, 0, tiers * rise + 2);
     }
   };
   for (let rad = tier0 + 7; rad < tier0 + tiers * step; rad += 9) solidRing(rad, 10, tiers * rise + 2, Math.atan2(doorW / 2 + 5, rad));
-  // the drum wall
-  ringSolids(r + 1, 60, 96, Math.atan2(doorW / 2 + 2.5, r + 1)); // open where the passage comes through
-  // the passage from the doors to the arena, through the front range
+  ringSolids(r + 1, 60, 96, Math.atan2(doorW / 2 + 2.5, r + 1)); // the drum wall, open where the passage comes through
+  // the fort side of the floor ring is blocked by its wall
+  for (let i = 0; i < 10; i++) {
+    const a = back - setHalf + ((i + 0.5) / 10) * setHalf * 2;
+    f.solid(Math.cos(a) * (stageR + 4), dz + Math.sin(a) * (stageR + 4), 6, 6, 0, 18);
+  }
+
+  // --- The passage from the doors, and the stepped ends of the stands -----------
   const pz0 = Math.min(rangeBack, dz + tier0 + tiers * step), pz1 = sz - 0.5;
   const plen = pz1 - pz0, pc = (pz0 + pz1) / 2;
   for (const sx of [-1, 1]) {
@@ -526,24 +683,119 @@ function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number
     f.solid(sx * (doorW / 2 + 1), pc, 2, plen, 0, doorH + 4);
   }
   f.box(doorW + 1.2, 0.5, plen, mat('#b8ad98'), 0, doorH + 4, pc);
-  // aisle walls between the benches
+  for (let z = pz0 + 4; z < pz1; z += 8) f.sphere(0.4, mat('#fff4d0', { emissive: '#ffe7a8', emissiveIntensity: 1 }), 0, doorH + 3.4, z, 8);
   const az0 = dz + tier0, az1 = pz0;
   for (const sx of [-1, 1]) {
-    // the stepped ends of the stands, with a hand rail along the top
     for (let k = 0; k < tiers; k++) {
       const zk0 = az0 + k * step, zk1 = k === tiers - 1 ? az1 : zk0 + step;
       if (zk0 >= az1) break;
       f.box(0.8, (k + 1) * rise, zk1 - zk0, riser, sx * (doorW / 2 + 0.4), 0, (zk0 + zk1) / 2);
-      f.cyl(0.08, 0.08, 3, mat('#3a3631'), sx * (doorW / 2 + 0.4), (k + 1) * rise, zk0 + step / 2, 4);
+      f.cyl(0.08, 0.08, 3, iron, sx * (doorW / 2 + 0.4), (k + 1) * rise, zk0 + step / 2, 4);
     }
     {
       const rl = Math.hypot(az1 - az0, tiers * rise);
-      const rail = f.box(0.2, 0.2, rl, mat('#3a3631'), sx * (doorW / 2 + 0.4), 0, (az0 + az1) / 2);
+      const rail = f.box(0.2, 0.2, rl, iron, sx * (doorW / 2 + 0.4), 0, (az0 + az1) / 2);
       rail.position.y = tiers * rise / 2 + 3;
       rail.rotation.x = -Math.atan2(tiers * rise, az1 - az0);
     }
     f.solid(sx * (doorW / 2 + 1), (az0 + az1) / 2, 2, az1 - az0, 0, tiers * rise + 1);
   }
+  // the rail round the front of the stands, people lean on it in the plate
+  const railR = tier0 - 0.6;
+  const railHalf = aisle * 1.05;
+  f.mesh(new THREE.TorusGeometry(railR, 0.1, 4, 96, Math.PI * 2 - railHalf * 2), iron, 0, 3.4, dz).rotation.set(Math.PI / 2, 0, -(front + railHalf));
+  for (let i = 0; i < 48; i++) {
+    const a = front + railHalf + (i / 47) * (Math.PI * 2 - railHalf * 2);
+    f.cyl(0.08, 0.08, 3.4, iron, Math.cos(a) * railR, 0, dz + Math.sin(a) * railR, 4);
+  }
+}
+
+/** A lion: standing, mid-stride, or lying with its head up, built of soft parts and merged by material. */
+function lionGeos(pose: 'stand' | 'walk' | 'lie') {
+  const parts: Record<'coat' | 'mane' | 'dark', THREE.BufferGeometry[]> = { coat: [], mane: [], dark: [] };
+  const o = new THREE.Object3D();
+  const part = (geo: THREE.BufferGeometry, m: 'coat' | 'mane' | 'dark', x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0) => {
+    o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, 0, 0); o.updateMatrix();
+    const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(o.matrix);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    parts[m].push(g);
+  };
+  const lie = pose === 'lie';
+  const by = lie ? 1.3 : 2.6; // body centre height
+  part(new THREE.SphereGeometry(1, 16, 12), 'coat', 0, by, -0.3, 1.05, 1.0, 2.4); // barrel
+  part(new THREE.SphereGeometry(1, 14, 10), 'coat', 0, by + 0.15, 1.5, 1.1, 1.1, 1.1); // chest
+  part(new THREE.SphereGeometry(1, 14, 10), 'coat', 0, by - 0.05, -2.2, 0.95, 0.95, 1.0); // haunch
+  // mane: a shaggy ruff round the neck and head
+  const ruff = new THREE.IcosahedronGeometry(1.5, 2);
+  const p = ruff.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = 1 + 0.18 * Math.sin(p.getX(i) * 9.1 + p.getY(i) * 7.3) * Math.cos(p.getZ(i) * 8.7); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+  ruff.computeVertexNormals();
+  const hy = by + (lie ? 1.3 : 1.1), hz = 2.6;
+  part(ruff, 'mane', 0, hy, hz - 0.3, 1.05, 1.15, 0.95);
+  part(new THREE.SphereGeometry(0.75, 14, 10), 'coat', 0, hy + 0.05, hz + 0.6, 0.95, 1, 1.05); // head
+  part(new THREE.SphereGeometry(0.42, 10, 8), 'coat', 0, hy - 0.3, hz + 1.3, 1, 0.8, 1.1); // muzzle
+  part(new THREE.SphereGeometry(0.14, 6, 5), 'dark', 0, hy - 0.12, hz + 1.72); // nose
+  for (const s of [-1, 1]) {
+    part(new THREE.SphereGeometry(0.2, 6, 5), 'coat', s * 0.5, hy + 0.7, hz + 0.3, 1, 1, 0.5); // ears
+    part(new THREE.SphereGeometry(0.08, 6, 5), 'dark', s * 0.3, hy + 0.25, hz + 1.25); // eyes
+  }
+  const leg = (x: number, z: number, swing: number, thick: number) => {
+    if (lie) {
+      part(new THREE.CylinderGeometry(thick * 0.8, thick * 0.7, 2.2, 8), 'coat', x, 0.45, z + 1.1, 1, 1, 1, Math.PI / 2);
+      part(new THREE.SphereGeometry(thick, 8, 6), 'coat', x, 0.35, z + 2.3, 1, 0.6, 1.3);
+      return;
+    }
+    part(new THREE.CylinderGeometry(thick, thick * 0.75, by + 0.2, 8), 'coat', x, (by + 0.2) / 2, z + Math.sin(swing) * by * 0.25, 1, 1, 1, swing);
+    part(new THREE.SphereGeometry(thick * 1.1, 8, 6), 'coat', x, 0.25, z + Math.sin(swing) * by * 0.5, 1, 0.55, 1.3); // paw
+  };
+  const sw = pose === 'walk' ? 0.35 : 0;
+  leg(-0.55, 1.6, sw, 0.36); leg(0.55, 1.6, -sw, 0.36);
+  leg(-0.6, -2.3, -sw, 0.42); leg(0.6, -2.3, sw, 0.42);
+  const tail = new THREE.CatmullRomCurve3([new THREE.Vector3(0, by + 0.2, -3.1), new THREE.Vector3(0.3, by - 0.6, -4.2), new THREE.Vector3(0.6, by - 1.6, -4.6), new THREE.Vector3(0.9, lie ? 0.2 : by - 1.9, -5.2)]);
+  part(new THREE.TubeGeometry(tail, 12, 0.13, 5), 'coat', 0, 0, 0);
+  const tp = tail.getPoint(1);
+  part(new THREE.SphereGeometry(0.3, 8, 6), 'mane', tp.x, tp.y, tp.z, 1, 1.3, 1);
+  return { coat: mergeGeometries(parts.coat)!, mane: mergeGeometries(parts.mane)!, dark: mergeGeometries(parts.dark)! };
+}
+
+const posterCache = new Map<string, THREE.Material>();
+/** A circus bill: BOSTOCK across the top, the animal in a cartouche, its name below. */
+function posterMat(name: string, color: string) {
+  const hit = posterCache.get(name);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = 192; c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#efe4c6'; g.fillRect(0, 0, 192, 256);
+  g.fillStyle = color; g.fillRect(8, 8, 176, 240);
+  g.fillStyle = '#efe4c6'; g.fillRect(14, 14, 164, 228);
+  g.fillStyle = color; g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.fillText('BOSTOCK', 96, 46);
+  g.fillStyle = '#2a2018'; g.font = 'italic 14px Georgia, serif'; g.fillText('THE ANIMAL KING', 96, 66);
+  g.beginPath(); g.ellipse(96, 140, 64, 56, 0, 0, Math.PI * 2); g.fillStyle = '#d9c9a0'; g.fill();
+  g.fillStyle = '#3a2a1a';
+  g.beginPath(); g.ellipse(96, 150, 44, 22, 0, 0, Math.PI * 2); g.fill(); // a beast in silhouette
+  g.beginPath(); g.arc(136, 130, 20, 0, Math.PI * 2); g.fill();
+  g.fillRect(62, 160, 8, 22); g.fillRect(118, 160, 8, 22);
+  g.fillStyle = color; g.font = 'bold 26px Georgia, serif'; g.fillText(name, 96, 226);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 });
+  posterCache.set(name, m);
+  return m;
+}
+
+let sandT: THREE.Texture | null = null;
+function sandTex() {
+  if (sandT) return sandT;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e6dcc4'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const v = 190 + Math.floor(Math.random() * 50); g.fillStyle = `rgb(${v},${v - 8},${v - 26})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(150,130,100,0.25)'; g.beginPath(); g.arc(128, 128, 20 + i * 3 + Math.random() * 2, 0, Math.PI * 2); g.stroke(); } // raked rings
+  sandT = new THREE.CanvasTexture(c);
+  sandT.colorSpace = THREE.SRGBColorSpace;
+  return sandT;
 }
 
 // --- Baby Incubators -------------------------------------------------------------

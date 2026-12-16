@@ -355,7 +355,7 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
   const adam = f.mesh(statue(5.6), flesh, TX - 9.6, sh, dzC - 4); adam.rotation.y = Math.PI / 2;
   const eve = f.mesh(statue(5.2), flesh, TX - 9.6, sh, dzC - 2.2); eve.rotation.y = Math.PI / 2;
   // the lecturer at his lectern, at the foot of the stage
-  const lect = f.mesh(statue(5.8), mat('#24221f'), TX - 5.6, 0, dzC + 6.5); lect.rotation.y = Math.PI / 2;
+  f.add(ridersMesh([{ x: TX - 5.6, y: 0.14, z: dzC + 6.5, ry: Math.PI / 2, standing: true, suit: '#24221f', sex: 'man' }], 54), true);
   f.box(1.4, 3.6, 1.6, mat('#5a3e2a'), TX - 4.4, 0, dzC + 6.5);
   f.solid(TX - 5, dzC + 6.5, 2.2, 3, 0, 6);
   // the audience, in rows facing the stage, with a centre aisle from the door

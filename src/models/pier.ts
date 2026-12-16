@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh, Seat } from '../look/crowd';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
@@ -383,11 +384,13 @@ function diningRoom(f: Frame, w: number, d: number, h: number) {
     }
   }
   // the waiters lined up near the door, in black with long white aprons
-  const black = mat('#1f1d20'), apron = mat('#f2efe8');
+  const apron = mat('#f2efe8');
+  const waiters: Seat[] = [];
   for (let i = 0; i < 12; i++) {
     const x = -w / 2 + 4 + (i * (w - 8)) / 11, z = zf - 9 - (i % 2) * 1.5;
-    f.mesh(figure(5.8), black, x, 0.2, z);
-    f.box(1.3, 2.6, 0.2, apron, x, 0.9, z + 0.75);
+    waiters.push({ x, y: 0.2, z, ry: 0, standing: true, suit: '#1f1d20', sex: 'man' });
+    f.box(1.3, 2.4, 0.15, apron, x, 0.8, z + 0.62);
   }
+  f.add(ridersMesh(waiters, 65), true);
 }
 

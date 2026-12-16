@@ -827,7 +827,7 @@ function hellCaverns(
   {
     const z = sceneZ(1) - 4, x = x1 - 4;
     const top = shelf(x, z, 6, 6, 2.5);
-    const lect = add(new THREE.Mesh(statue(5.8, 'none', 'rest'), mat('#2a2826'))); lect.position.set(x, top, z); lect.rotation.y = -Math.PI / 2;
+    add(ridersMesh([{ x, y: top, z, ry: -Math.PI / 2, standing: true, suit: '#2a2826', sex: 'man' }], 70));
     add(box(1.6, 3.4, 1.4, mat('#6b4a32'), x - 1.8, top, z)); // lectern
     solidL(x, z, 6, 6, 0, LY + 10);
   }
