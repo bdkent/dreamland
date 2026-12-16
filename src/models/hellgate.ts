@@ -3,6 +3,7 @@ import { BuildCtx, box, extraFloors, mat } from '../kit';
 import { figure, statue } from './ornament';
 import { buildDevil } from './devil';
 import { flameMesh, tickFire } from './fire';
+import { rockGeometry, stalactiteGeometry } from './carving';
 import type { Block } from '../siteplan';
 
 // Hell Gate (1905-1911), on the west promenade.
@@ -287,10 +288,11 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 22; i++) {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(1 + rnd() * 1.4, 4 + rnd() * 7, 5), darkRock);
-    s.rotation.x = Math.PI;
+    const s = new THREE.Mesh(stalactiteGeometry(i % 6 + 1), darkRock);
+    const w = (1 + rnd() * 1.4) / 0.22, h = 4 + rnd() * 7;
+    s.scale.set(w, h, w);
     const a = rnd() * Math.PI * 2, r = 6 + rnd() * (R - 10);
-    s.position.set(dx + Math.cos(a) * r, DH - 4 - rnd() * 2, dz + Math.sin(a) * r);
+    s.position.set(dx + Math.cos(a) * r, DH - 0.6, dz + Math.sin(a) * r);
     g.add(s);
   }
   // Dark tunnel at the back where the boats go under
@@ -635,7 +637,8 @@ function hellCaverns(
   solidL(fx, z1 - 0.75, FW, 1.5, 0, 34);
   for (const sx of [-1, 1]) solidL(fx + sx * (FW / 2 - 0.75), zc, 1.5, len + 2, 0, 34);
   // inner cave: lumpy rock boulders all along the walls and a ceiling of stalactites
-  const boulder = new THREE.IcosahedronGeometry(1, 1);
+  const boulders = [0, 1, 2, 3, 4].map((k) => rockGeometry(k + 3));
+  const rockLump = mat('#4a1912', { roughness: 1, emissive: '#2a0703', emissiveIntensity: 0.6 });
   for (let i = 0; i < 90; i++) {
     const side = i % 3; // 0 left, 1 right, 2 back
     const r = 2.5 + rnd() * 3.5;
@@ -643,7 +646,7 @@ function hellCaverns(
     let x: number, z: number;
     if (side === 2) { x = x0 + rnd() * (x1 - x0); z = z1 + 1 + rnd() * 1.5; }
     else { x = side === 0 ? x0 + rnd() * 1.6 : x1 - rnd() * 1.6; z = z1 + rnd() * (z0 - z1); }
-    const b = new THREE.Mesh(boulder, rockWall);
+    const b = new THREE.Mesh(boulders[i % boulders.length], rockLump);
     b.scale.set(r * (0.6 + rnd() * 0.6), r, r * (0.6 + rnd() * 0.6));
     b.position.set(x, y, z);
     b.rotation.set(rnd() * 3, rnd() * 3, 0);
@@ -653,10 +656,13 @@ function hellCaverns(
   roof.rotation.x = Math.PI / 2;
   roof.position.set(fx, CH, zc);
   add(roof);
+  const drips = [0, 1, 2, 3, 4, 5].map((k) => stalactiteGeometry(k + 1));
   for (let i = 0; i < 70; i++) {
-    const s = new THREE.Mesh(new THREE.ConeGeometry(0.6 + rnd() * 1.4, 3 + rnd() * 7, 5), paper);
-    s.rotation.x = Math.PI;
-    s.position.set(x0 + rnd() * (x1 - x0), CH - 2 - rnd() * 2, z1 + rnd() * len);
+    const s = new THREE.Mesh(drips[i % drips.length], paper);
+    const r = 0.6 + rnd() * 1.4, h = 3 + rnd() * 7;
+    s.scale.set(r / 0.22, h, r / 0.22);
+    s.rotation.y = rnd() * 6;
+    s.position.set(x0 + rnd() * (x1 - x0), CH + 0.2, z1 + rnd() * len);
     add(s);
   }
 

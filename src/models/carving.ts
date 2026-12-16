@@ -192,3 +192,44 @@ export function latticeMaterial(color: string, cellsAcross = 6, aspect = 4) {
   t.anisotropy = 4;
   return new THREE.MeshStandardMaterial({ color, alphaMap: t, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide });
 }
+
+/** A lumpy boulder about 1 unit in radius: a sphere pushed about by noise, with flattened facets like split stone. */
+export function rockGeometry(seed: number) {
+  const ico = new THREE.IcosahedronGeometry(1, 3);
+  ico.deleteAttribute('normal');
+  ico.deleteAttribute('uv');
+  const g = mergeVertices(ico);
+  const p = g.attributes.position;
+  const o = seed * 13.7;
+  for (let v = 0; v < p.count; v++) {
+    const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+    let k = 1 + 0.32 * fbm(x * 1.3 + o, y * 1.3, z * 1.3) + 0.12 * noise3(x * 5 + o, y * 5, z * 5);
+    // a few planar cuts give it the look of fractured rock
+    k = Math.min(k, 0.92 / Math.max(0.2, Math.abs(x * 0.8 + z * 0.6)), 1.05 / Math.max(0.2, Math.abs(y)));
+    p.setXYZ(v, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A stalactite 1 unit long hanging down from y = 0: a wobbling, ringed taper ending in a drip. */
+export function stalactiteGeometry(seed: number) {
+  const pts: THREE.Vector2[] = [];
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const r = 0.22 * Math.pow(1 - t, 1.3) * (1 + 0.18 * Math.sin(t * 19 + seed * 3)) + (t > 0.92 ? 0.012 : 0.02);
+    pts.push(new THREE.Vector2(Math.max(0.004, r), -t));
+  }
+  pts.push(new THREE.Vector2(0.001, -1.02));
+  const g = new THREE.LatheGeometry(pts, 9);
+  const p = g.attributes.position;
+  for (let v = 0; v < p.count; v++) {
+    const x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+    const bend = 0.08 * Math.sin(seed * 2.1) * y * y; // a slight curve
+    const k = 1 + 0.25 * noise3(x * 9 + seed, y * 6, z * 9);
+    p.setXYZ(v, x * k + bend, y, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
