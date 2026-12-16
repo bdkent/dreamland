@@ -71,19 +71,20 @@ const sph = (px: number, py: number, pz: number, c: V3, r: number) =>
 // Joints of the pose. Dreamland's figure was cast from the molds of Roltair's
 // St. Louis "Creation" figure (1904 stereographs LoC 1s47202, 1s47214), and the
 // 1908 Surf Avenue photograph agrees: her right arm is flung straight out to
-// her side, a little above the shoulder, the hand open and palm up; her left
-// elbow drops beside the ribs and that hand comes up beside her head; the head
-// turns to her left and tilts up. She stands on her left leg with the left hip
+// her side at shoulder height, the hand open and palm down; her left elbow
+// drops beside the ribs and that hand comes up by her left shoulder; the head
+// tilts toward the raised hand (Missouri History Museum front view). The
+// drapery is gathered at the hips and covers both legs. She stands on her left leg with the left hip
 // swung out, so the whole figure makes a long S.
 const R_SH: V3 = [-3.8, 31.0, -0.1], L_SH: V3 = [2.8, 31.0, -0.1];
-const R_EL: V3 = [-9.2, 32.4, 0.9], L_EL: V3 = [5.2, 27.4, 1.9];
-const R_HA: V3 = [-14.0, 33.9, 1.7], L_HA: V3 = [2.9, 33.8, 0.9];
-/** Head centre, and its frame: turned to her left and tilted up. */
-const HEAD: V3 = [0.15, 34.75, 0.45];
+const R_EL: V3 = [-9.3, 31.4, 0.7], L_EL: V3 = [5.3, 27.6, 1.7];
+const R_HA: V3 = [-14.3, 31.6, 1.2], L_HA: V3 = [3.7, 32.9, 1.3];
+/** Head centre, and its frame: tilted toward her raised left hand. */
+const HEAD: V3 = [0.45, 34.7, 0.45];
 const norm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const H_FWD = norm([0.5, 0.32, 0.8]);
-const H_RIGHT = norm(cross([0.18, 1, 0], H_FWD)); // toward her left (+x side) when facing forward
+const H_FWD = norm([0.3, -0.06, 1]);
+const H_RIGHT = norm(cross([0.38, 1, 0], H_FWD)); // toward her left (+x side) when facing forward
 const H_UP = cross(H_FWD, H_RIGHT);
 
 /** The head in its own frame (u across, v up, w forward), about 4.4 ft tall. */
@@ -145,7 +146,7 @@ function body(x: number, y: number, z: number) {
   // Shoulders and a neck bent hard toward her right
   d = smin(d, cone(x, y, z, R_SH, L_SH, 1.2, 1.2), 1.6);
   for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.2), 1.3);
-  d = smin(d, cone(x, y, z, [-0.4, 30.8, -0.2], [0.0, 33.4, 0.3], 1.05, 0.92), 1.2);
+  d = smin(d, cone(x, y, z, [-0.4, 30.8, -0.2], [0.25, 33.3, 0.3], 1.05, 0.92), 1.2);
   // Head bowed forward and sideways, buried in the crook of the arms
   d = smin(d, head(x, y, z), 0.6);
   // Arms: a rounded upper arm swelling at the biceps, a sharp elbow, and a
@@ -160,13 +161,13 @@ function body(x: number, y: number, z: number) {
     d = smin(d, cone(x, y, z, el, fm, 0.68, 0.66), 0.6);
     d = smin(d, cone(x, y, z, fm, ha, 0.66, 0.44), 0.6);
   }
-  // the right hand open and palm up at the end of the outflung arm
+  // the right hand open and palm down at the end of the outflung arm
   {
     const dir = norm([R_HA[0] - R_EL[0], R_HA[1] - R_EL[1], R_HA[2] - R_EL[2]]);
     d = smin(d, hand(x, y, z, R_HA, dir, [0, 0, 1]), 0.35);
   }
-  // the left hand raised beside her head, fingers curled toward the hair
-  d = smin(d, hand(x, y, z, L_HA, norm([-0.3, 0.6, -0.4]), [0, 0, 1]), 0.35);
+  // the left hand raised by her shoulder, fingers curled back toward it
+  d = smin(d, hand(x, y, z, L_HA, norm([-0.45, 0.35, -0.5]), [0, 0, 1]), 0.35);
   // collarbones, and the soft modelling of the belly and navel
   for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.26, 0.22), 0.6);
   d = smin(d, ell(x, y, z, [0.8, 21.4, 0.75], [2.1, 1.6, 1.35]), 1.4);
@@ -184,7 +185,7 @@ function legs(x: number, y: number, z: number, fat: number) {
 
 // The drapery's upper edge: knotted high at her right hip, it falls across
 // the front so that her left thigh is bare down to the knee.
-const edgeY = (x: number, z: number) => Math.max(8, 19.2 - Math.max(0, x + 0.6) * 3.1) + 0.5 * z;
+const edgeY = (x: number, z: number) => Math.max(16.2, 19.2 - Math.max(0, x + 0.6) * 0.9) + 0.4 * z;
 
 function drapery(x: number, y: number, z: number) {
   // Cloth over both legs, clinging to the bent right knee...
@@ -200,7 +201,7 @@ function drapery(x: number, y: number, z: number) {
   d = smin(d, cone(x, y, z, [-1.6, 18.0, 2.2], [-2.6, 6.0, 3.2], 0.9, 1.6), 1.2);
   // The bunched roll of cloth gathered across the front from that knot,
   // crumpled into short, sharp pleats
-  let roll = cone(x, y, z, [-3.4, 18.6, 1.0], [1.4, 16.4, 2.5], 1.25, 0.8);
+  let roll = smin(cone(x, y, z, [-3.6, 18.4, 0.9], [-0.6, 17.8, 2.1], 1.2, 1.05), cone(x, y, z, [-0.6, 17.8, 2.1], [3.6, 18.5, 0.9], 1.05, 0.95), 0.5);
   roll += 0.18 * crease(2.6 * x - 1.9 * y + 0.8 * z) + 0.06 * crease(5.1 * y + 3.3 * z);
   d = smin(d, roll, 0.7);
   // A loose end falling from the knot down the outside of her right thigh
