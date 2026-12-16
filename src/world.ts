@@ -5,6 +5,7 @@ import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
 import { buildAirships } from './models/airships';
 import { buildMiniRail } from './models/minirail';
+import { buildWalkFurniture } from './models/furniture';
 import { buildPlacards } from './interiors';
 import { buildChutes } from './models/chutes';
 import { seatedLion } from './models/ornament';
@@ -283,6 +284,8 @@ export function buildWorld(): World {
 
   // --- The Miniature Railway down the east walk: src/models/minirail.ts
   animated.push(buildMiniRail(ctx).update);
+  // --- Palm Garden café, benches, lamp posts, kiosk: src/models/furniture.ts
+  buildWalkFurniture(ctx);
 
   // --- Shoot-the-Chutes -----------------------------------------------------
   const chutes = buildChutes(ctx);
