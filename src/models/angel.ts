@@ -130,56 +130,94 @@ const R_HIP: V3 = [-2.0, 18.7, 0.2], L_HIP: V3 = [2.7, 18.5, 0];
 const R_KN: V3 = [-3.7, 9.9, 2.6], L_KN: V3 = [3.3, 9.1, 0.4];
 const R_AN: V3 = [-3.2, 1.5, -0.4], L_AN: V3 = [2.5, 1.5, -0.2];
 
+/**
+ * A limb segment from a to b whose radius runs from r0 to r1 with a swelling
+ * of `bulge` peaking at `peak` along it: the long, soft muscle forms of a
+ * classical figure rather than straight tubes.
+ */
+function limb(px: number, py: number, pz: number, a: V3, b: V3, r0: number, r1: number, bulge = 0, peak = 0.4) {
+  const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2];
+  const qx = px - a[0], qy = py - a[1], qz = pz - a[2];
+  const t = Math.min(1, Math.max(0, (qx * bx + qy * by + qz * bz) / (bx * bx + by * by + bz * bz)));
+  const dx = qx - bx * t, dy = qy - by * t, dz = qz - bz * t;
+  const sw = t < peak ? Math.sin((t / peak) * Math.PI * 0.5) : Math.cos(((t - peak) / (1 - peak)) * Math.PI * 0.5);
+  return Math.sqrt(dx * dx + dy * dy + dz * dz) - (r0 + (r1 - r0) * t + bulge * sw * sw);
+}
+
+const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/**
+ * The bare upper body, modelled on the classical type the St. Louis figure
+ * follows (a Venus de Milo build): a long torso eight heads to the figure, a
+ * deep ribcage narrowing to a high, slender waist, a soft belly over a broad
+ * pelvis swung out to her left, small high breasts set wide apart, round
+ * shoulders over a long neck, and arms that taper smoothly from a rounded
+ * deltoid to slim wrists.
+ */
 function body(x: number, y: number, z: number) {
-  // Torso: ribcage leaning toward her right, waist, and the swung-out pelvis
-  let d = ell(x, y, z, [-0.5, 27.9, -0.1], [3.35, 3.8, 2.35]);
-  d = smin(d, ell(x, y, z, [0.45, 23.6, 0.0], [2.45, 3.1, 1.85]), 2.2);
-  d = smin(d, ell(x, y, z, [1.1, 19.6, 0], [4.0, 2.9, 2.6], 0, -0.16), 2.4);
-  // Breasts: full, set wide and turned a little outward as the torso turns
-  // toward her left, each a single soft form, fuller below, that melts into
-  // the chest rather than sitting on it
-  for (const [bx, bz, ry] of [[-2.3, 1.75, -0.2], [0.95, 2.05, 0.14]] as const) {
-    let b = ell(x, y, z, [bx, 27.2, bz], [1.32, 1.38, 1.25], 0.3, ry);
-    b = smin(b, ell(x, y, z, [bx * 1.02, 26.75, bz + 0.3], [1.15, 1.0, 1.05]), 0.5);
-    d = smin(d, b, 0.85);
+  // ribcage: an egg, broadest under the arms, its front a little flattened
+  let d = ell(x, y, z, [-0.35, 27.7, -0.25], [2.95, 3.55, 2.05]);
+  // the chest wall above the breasts, broad and shallow, and the back over
+  // the shoulder blades
+  d = smin(d, ell(x, y, z, [-0.35, 29.3, 0.2], [3.2, 1.65, 1.75]), 0.9);
+  d = smin(d, ell(x, y, z, [-0.35, 28.8, -1.3], [3.05, 2.3, 1.15]), 0.9);
+  // the high, slender waist, swung a little toward her left
+  d = smin(d, ell(x, y, z, [0.2, 23.6, -0.1], [2.2, 2.6, 1.6]), 1.6);
+  // pelvis: wide and deep, the hip thrown out over the standing left leg
+  d = smin(d, ell(x, y, z, [0.95, 19.6, -0.1], [3.5, 2.5, 2.3], 0, -0.14), 1.8);
+  // the soft rounded belly below the navel, and the flanks over the hip bones
+  d = smin(d, ell(x, y, z, [0.55, 21.3, 0.55], [2.0, 1.75, 1.35]), 1.1);
+  for (const s of [-1, 1]) d = smin(d, ell(x, y, z, [0.45 + s * 2.3, 21.4, 0.0], [0.9, 1.5, 1.2]), 0.9);
+  // the groove down the middle of the belly, faint, and the navel
+  const mid = x - (0.1 + (y - 22) * 0.05);
+  if (y > 21.6 && y < 26.4 && z > 0) d += 0.07 * Math.exp(-(mid * mid) / 0.12) * Math.sin(((y - 21.6) / 4.8) * Math.PI);
+  d = smax(d, -sph(x, y, z, [0.35, 22.7, 1.95], 0.17), 0.12);
+  // breasts: small, high and wide-set, each turned a little outward, with
+  // a full lower curve that meets the chest in a soft crease
+  for (const [bx, s] of [[-2.15, -1], [1.35, 1]] as const) {
+    const c: V3 = [bx, 27.55, 1.35];
+    let br = ell(x, y, z, c, [1.12, 1.08, 1.0]);
+    br = smin(br, ell(x, y, z, [bx + s * 0.08, 27.25, 1.6], [0.98, 0.85, 0.85]), 0.35);
+    br = smin(br, sph(x, y, z, [bx + s * 0.12, 27.3, 2.48], 0.12), 0.1); // nipple
+    d = smin(d, br, 0.6);
   }
-  // Shoulders and a neck bent hard toward her right
-  d = smin(d, cone(x, y, z, R_SH, L_SH, 1.2, 1.2), 1.6);
-  for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.2), 1.3);
-  d = smin(d, cone(x, y, z, [-0.4, 30.8, -0.2], [0.25, 33.3, 0.3], 1.05, 0.92), 1.2);
-  // Head bowed forward and sideways, buried in the crook of the arms
+  // shoulders: the round deltoid caps, and the trapezius sloping up to the neck
+  for (const sh of [R_SH, L_SH]) {
+    const s = Math.sign(sh[0]);
+    d = smin(d, ell(x, y, z, [sh[0] - s * 0.1, sh[1] - 0.15, sh[2] + 0.05], [1.22, 1.15, 1.15]), 0.7);
+    d = smin(d, limb(x, y, z, [s * 0.9, 32.2, -0.6], [sh[0] * 0.85, sh[1] + 0.2, -0.35], 0.75, 0.55), 0.8);
+  }
+  // collarbones from the pit of the throat out to the shoulders
+  for (const sh of [R_SH, L_SH]) d = smin(d, limb(x, y, z, [-0.2, 30.55, 1.05], [sh[0] * 0.92, sh[1] + 0.1, 0.45], 0.24, 0.2, 0.05, 0.3), 0.4);
+  d = smax(d, -sph(x, y, z, [-0.2, 30.75, 1.35], 0.32), 0.3); // the pit of the throat
+  // a long neck, with the two cords running down from behind the ears
+  d = smin(d, limb(x, y, z, [-0.3, 30.4, -0.3], [0.3, 33.4, 0.2], 1.0, 0.85), 1.0);
+  for (const s of [-1, 1]) d = smin(d, limb(x, y, z, [0.3 + s * 0.85, 33.5, 0.0], [-0.2 + s * 0.25, 30.6, 0.95], 0.26, 0.22), 0.45);
   d = smin(d, head(x, y, z), 0.6);
-  // Arms: a rounded upper arm swelling at the biceps, a sharp elbow, and a
-  // forearm that thins to a slender wrist
+  // Arms: rounded upper arms with a long soft biceps, a narrow elbow, and
+  // forearms full just below it, tapering to slim wrists
   for (const [sh, el, ha] of [[R_SH, R_EL, R_HA], [L_SH, L_EL, L_HA]] as const) {
-    // upper arm: full near the shoulder, the biceps a long gentle swell
-    const mid: V3 = [sh[0] * 0.6 + el[0] * 0.4, sh[1] * 0.6 + el[1] * 0.4, sh[2] * 0.6 + el[2] * 0.4];
-    d = smin(d, cone(x, y, z, sh, mid, 1.08, 0.92), 0.9);
-    d = smin(d, cone(x, y, z, mid, el, 0.92, 0.66), 0.8);
-    // forearm: fuller below the elbow, thinning steadily to the wrist
-    const fm: V3 = [el[0] * 0.7 + ha[0] * 0.3, el[1] * 0.7 + ha[1] * 0.3, el[2] * 0.7 + ha[2] * 0.3];
-    d = smin(d, cone(x, y, z, el, fm, 0.68, 0.66), 0.6);
-    d = smin(d, cone(x, y, z, fm, ha, 0.66, 0.44), 0.6);
+    const a0 = lerp3(sh, el, 0.08);
+    d = smin(d, limb(x, y, z, a0, el, 0.98, 0.58, 0.16, 0.38), 0.6);
+    d = smin(d, sph(x, y, z, el, 0.6), 0.35);
+    d = smin(d, limb(x, y, z, el, ha, 0.6, 0.38, 0.13, 0.25), 0.4);
   }
   // the right hand open and palm down at the end of the outflung arm
   {
     const dir = norm([R_HA[0] - R_EL[0], R_HA[1] - R_EL[1], R_HA[2] - R_EL[2]]);
-    d = smin(d, hand(x, y, z, R_HA, dir, [0, 0, 1]), 0.35);
+    d = smin(d, hand(x, y, z, R_HA, dir, [0, 0, 1]), 0.3);
   }
   // the left hand raised by her shoulder, fingers curled back toward it
-  d = smin(d, hand(x, y, z, L_HA, norm([-0.45, 0.35, -0.5]), [0, 0, 1]), 0.35);
-  // collarbones, and the soft modelling of the belly and navel
-  for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.26, 0.22), 0.6);
-  d = smin(d, ell(x, y, z, [0.8, 21.4, 0.75], [2.1, 1.6, 1.35]), 1.4);
-  d = smax(d, -sph(x, y, z, [0.75, 22.3, 2.15], 0.2), 0.15);
+  d = smin(d, hand(x, y, z, L_HA, norm([-0.45, 0.35, -0.5]), [0, 0, 1]), 0.3);
   return d;
 }
 
 function legs(x: number, y: number, z: number, fat: number) {
-  let d = cone(x, y, z, R_HIP, R_KN, 1.9 + fat, 1.2 + fat);
-  d = smin(d, cone(x, y, z, R_KN, R_AN, 1.2 + fat, 0.75 + fat), 0.6);
-  d = smin(d, cone(x, y, z, L_HIP, L_KN, 2.0 + fat, 1.25 + fat), 0.8);
-  d = smin(d, cone(x, y, z, L_KN, L_AN, 1.25 + fat, 0.75 + fat), 0.6);
+  // full tapering thighs, slim knees, calves swelling high below them
+  let d = limb(x, y, z, R_HIP, R_KN, 1.75 + fat, 0.95 + fat, 0.2, 0.3);
+  d = smin(d, limb(x, y, z, R_KN, R_AN, 0.95 + fat, 0.6 + fat, 0.22, 0.3), 0.5);
+  d = smin(d, limb(x, y, z, L_HIP, L_KN, 1.85 + fat, 1.0 + fat, 0.2, 0.3), 0.7);
+  d = smin(d, limb(x, y, z, L_KN, L_AN, 1.0 + fat, 0.6 + fat, 0.22, 0.3), 0.5);
   return d;
 }
 
@@ -189,13 +227,13 @@ const edgeY = (x: number, z: number) => Math.max(16.2, 19.2 - Math.max(0, x + 0.
 
 function drapery(x: number, y: number, z: number) {
   // Cloth over both legs, clinging to the bent right knee...
-  let d = legs(x, y, z, 0.55);
+  let d = legs(x, y, z, 0.4);
   // ...hanging in a heavy sheet between the knees and spreading to her right
   const t = Math.min(1, Math.max(0, (16 - y) / 16));
-  const cx = -1.0 - 1.0 * t * t, rx = 2.6 + 1.9 * t * t, rz = 2.0 + 1.1 * t * t;
+  const cx = -0.8 - 0.8 * t * t, rx = 2.3 + 1.5 * t * t, rz = 1.8 + 0.9 * t * t;
   const skirt = Math.hypot((x - cx) / rx, (z + 0.2 * t) / rz) * Math.min(rx, rz) - Math.min(rx, rz);
   d = smin(d, skirt, 1.3);
-  d = smin(d, ell(x, y, z, [-1.4, 0.7, 0.1], [5.6, 1.3, 3.8]), 1.4); // pooled hem
+  d = smin(d, ell(x, y, z, [-1.2, 0.6, 0.1], [5.0, 1.1, 3.4]), 1.2); // pooled hem
   // The knot at her right hip and the fall of cloth below it
   d = smin(d, ell(x, y, z, [-1.6, 18.6, 1.9], [1.8, 1.1, 1.1]), 0.6);
   d = smin(d, cone(x, y, z, [-1.6, 18.0, 2.2], [-2.6, 6.0, 3.2], 0.9, 1.6), 1.2);
@@ -450,7 +488,7 @@ function wingGeometry(s: number) {
 const cache = new Map<number, { fig: THREE.BufferGeometry; wings: THREE.BufferGeometry[] }>();
 
 /** The figure and her wings. Geometry is sculpted once and shared by every copy (the Creation front has a second cast). */
-export function buildAngel(m: THREE.Material, res = 176) {
+export function buildAngel(m: THREE.Material, res = 192) {
   const g = new THREE.Group();
   let c = cache.get(res);
   if (!c) {
