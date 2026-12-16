@@ -61,7 +61,25 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   for (const sx of [-1, 1]) {
     const cx = sx * (AW / 2 + wingW / 2);
     // hall behind
-    f.box(wingW, FH, fd - terD, wall, cx, 0, z - terD - (fd - terD) / 2);
+    // hall behind, cut back where it would poke into the round arena (drum radius r)
+    {
+      const x0 = AW / 2, x1 = AW / 2 + wingW, zf = z - terD, zb = z - fd;
+      const rr = r + 0.6;
+      const pts: [number, number][] = [[x0, zf], [x1, zf], [x1, zb]];
+      const xb = Math.sqrt(Math.max(0, rr * rr - (zb - dz) ** 2));
+      if (xb > x0 && xb < x1) {
+        pts.push([xb, zb]);
+        const za = dz + Math.sqrt(Math.max(0, rr * rr - x0 * x0));
+        const a0 = Math.atan2(zb - dz, xb), a1 = Math.atan2(Math.min(za, zf) - dz, x0);
+        for (let k = 1; k <= 12; k++) {
+          const a = a0 + ((a1 - a0) * k) / 12;
+          pts.push([Math.cos(a) * rr, dz + Math.sin(a) * rr]);
+        }
+      } else pts.push([x0, zb]);
+      const sh = new THREE.Shape(pts.map(([x, zz]) => new THREE.Vector2(sx * x, -zz)));
+      const g = new THREE.ExtrudeGeometry(sh, { depth: FH, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      f.mesh(g, wall, 0, 0, 0);
+    }
     const nWin = 4, bay = wingW / nWin;
     for (let i = 0; i < nWin; i++) {
       const x = cx - wingW / 2 + bay * (i + 0.5);
