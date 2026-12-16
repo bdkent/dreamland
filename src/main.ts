@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildWorld } from './world';
 import { auditLog } from './models/frame';
+import { findZFighting } from './look/zfight';
 import { Player } from './player';
 import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
@@ -18,7 +19,7 @@ renderer.setSize(innerWidth, innerHeight);
 document.getElementById('app')!.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 8000);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.7, 8000);
 
 const world = buildWorld();
 scene.add(world.root);
@@ -372,6 +373,8 @@ if (params.has('static')) {
       intro.classList.add('hidden');
       frame(0.016);
     },
+    /** Overlapping coplanar surfaces of different materials (tools/zfight.cjs; load with ?nobatch). */
+    zfight: (gap: number, minArea: number) => findZFighting(world.root, gap, minArea),
     /** Every primitive's world box and every baluster, for the floating-geometry check (load with ?audit&nobatch). */
     audit() {
       const out = [...(auditLog ?? [])];

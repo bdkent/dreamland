@@ -11,6 +11,7 @@ import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
 import { createAdaptive } from './adaptive';
 import { flushIdle, idleTick, later } from './idle';
+import { separateCoplanar } from './zfight';
 import { lodReady, makeLod } from './lod';
 import { buildCrowd } from './crowd';
 import { buildFlags } from './flags';
@@ -95,6 +96,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   scene.add(crowd.group, flags.group);
   // Last, once nothing else needs to find individual meshes: cut draw calls.
   const batched = new URLSearchParams(location.search).has('nobatch') ? [] : batchStatic(world.root);
+  // Coplanar surfaces of different materials: give the detail one a depth offset (idle time).
+  if (new URLSearchParams(location.search).get('zsep') !== 'off') later(() => separateCoplanar(world.root));
   // Coarse copies of the detailed cells, made in idle time after the first frame.
   const lods = lodReady().then(() => new Promise<void>((done) => {
     later(function* () {

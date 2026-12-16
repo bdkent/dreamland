@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
-    "perf": "npm run build && node tools/perf.cjs"
+    "perf": "npm run build && node tools/perf.cjs",
+    "zfight": "npm run build && node tools/zfight.cjs"
   },
   "dependencies": {
     "meshoptimizer": "^1.3.0",
