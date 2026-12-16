@@ -55,7 +55,7 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   const AW = 58;
   const wingW = (W - AW) / 2;
   const terD = 9, terH = 11;
-  const posters = [mat('#7c5a3e'), mat('#5d6b4f'), mat('#8a4a33'), mat('#4e5a6e')];
+  const posters = ['LIONS', 'TIGERS', 'ELEPHANTS', 'LEOPARDS'].map((t, i) => new THREE.MeshStandardMaterial({ map: posterTexture(t, i), roughness: 0.8 }));
   for (const sx of [-1, 1]) {
     const cx = sx * (AW / 2 + wingW / 2);
     // hall behind
@@ -79,7 +79,9 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
     for (let i = 0; i < nWin; i++) {
       const x = cx - wingW / 2 + bay * (i + 0.5);
       f.box(6, 7.4, 0.5, cream, x, 1.6, z + 0.15);
-      f.box(5, 6.4, 0.3, posters[(i + (sx > 0 ? 2 : 0)) % 4], x, 2.1, z + 0.35);
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(5, 6.4), posters[(i + (sx > 0 ? 2 : 0)) % 4]);
+      pm.position.set(x, 2.1 + 3.2, z + 0.42);
+      f.add(pm, true);
     }
     band(f, wingW + 1, terH - 1, z, cream, 1, 1.6, cx);
     f.balustrade(cream, cx - wingW / 2 + 1, z - 0.6, cx + wingW / 2 - 1, z - 0.6, terH);
@@ -174,6 +176,39 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   for (const sx of [-1, 1]) f.solid(sx * (ow + doorW) / 4, sz - 0.5, (ow - doorW) / 2, 1, 0, spring);
   f.solid(0, sz - 0.5, doorW, 1, doorH, spring);
   bostockArena(f, r, dz, sz, doorW, doorH, z - fd);
+  // tall black BOSTOCK boards hung on the piers either side of the arch (p.50)
+  for (const sx of [-1, 1]) {
+    const px = sx * (ow / 2 + 4.6);
+    f.box(3.6, 24, 0.5, mat('#1f1d1c'), px, 4.5, front + 1.4);
+    f.box(4.0, 24.4, 0.3, cream, px, 4.3, front + 1.2);
+    'BOSTOCK'.split('').forEach((ch, k) => f.mesh(reliefText(ch, 2.6, 0.2, { maxWidth: 2.8 }), mat('#f3ecd8'), px, 25.4 - k * 3.05, front + 1.7));
+  }
+  // the cigar stand: an octagonal booth under a striped awning, CIGARS on its counter (p.50)
+  {
+    const cx = -AW / 2 - 16, cz = front + 9;
+    f.cyl(3.6, 3.6, 3.2, cream, cx, 0, cz, 8);
+    f.cyl(3.0, 3.0, 4, mat('#2b3036', { roughness: 0.25 }), cx, 3.2, cz, 8);
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; f.box(0.3, 4, 0.3, cream, cx + Math.cos(a) * 3.3, 3.2, cz + Math.sin(a) * 3.3); }
+    const aw = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.6, 16, 1, true), new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.8, side: THREE.DoubleSide }));
+    aw.position.set(cx, 8.5, cz);
+    aw.castShadow = true;
+    f.add(aw, true);
+    const val = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.9, 16, 1, true), aw.material);
+    val.position.set(cx, 6.8, cz);
+    f.add(val, true);
+    f.sphere(0.5, gold(), cx, 10, cz, 8);
+    for (const a of [Math.PI / 2 - 0.4, Math.PI / 2 + 0.4]) {
+      const sg = sign(f, 'CIGARS', 2.6, 1.0, cx + Math.cos(a) * 3.7, 1.2, cz + Math.sin(a) * 3.7, { bg: '#2a2622', fg: '#f3ecd8', font: 'bold 80px Georgia, serif' });
+      sg.rotation.y = Math.PI / 2 - a;
+    }
+    f.solid(cx, cz, 7, 7, 0, 9);
+    // a small ticket booth with its own awning further along the terrace
+    const tx = -AW / 2 - 34;
+    f.box(5, 7, 4, cream, tx, 0, front + 3);
+    f.box(3.4, 2.6, 0.2, mat('#2b3036'), tx, 3.4, front + 5.05);
+    f.mesh(gableRoof(6.4, 5.4, 1.6), mat('#8a7a66'), tx, 7, front + 3);
+    f.solid(tx, front + 3, 5, 4, 0, 9);
+  }
   // steps up to the doors and the ticket kiosk in front (4a12425)
   for (let k = 0; k < 3; k++) f.box(ow + 6 - k * 2, 0.6, 2, cream, 0, k * 0.6, front + 1 - k * 2);
   flag(f, -AW / 2 + 4, AH + 16, front - 3, 14);
@@ -777,3 +812,41 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   f.finish();
 }
 
+
+let stripeTex: THREE.Texture | null = null;
+/** Red-and-white awning stripes. */
+function stripeTexture() {
+  if (stripeTex) return stripeTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 16;
+  const g = c.getContext('2d')!;
+  for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#f1ece0' : '#8e2f2a'; g.fillRect(i * 16, 0, 16, 16); }
+  stripeTex = new THREE.CanvasTexture(c);
+  stripeTex.colorSpace = THREE.SRGBColorSpace;
+  return stripeTex;
+}
+
+/** A circus poster: a coloured ground, a beast's silhouette, the name in big letters. */
+function posterTexture(title: string, i: number) {
+  const c = document.createElement('canvas');
+  c.width = 160; c.height = 208;
+  const g = c.getContext('2d')!;
+  const grounds = ['#b5462e', '#2f4f6e', '#c79a3a', '#4a6a3a'];
+  g.fillStyle = '#efe6cf'; g.fillRect(0, 0, 160, 208);
+  g.fillStyle = grounds[i % 4]; g.fillRect(8, 8, 144, 192);
+  g.fillStyle = '#f3e9cf'; g.font = 'bold 22px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('BOSTOCK', 80, 34);
+  // the beast: a body, a head, legs and a tail, in dark silhouette
+  g.fillStyle = '#211c18';
+  g.beginPath(); g.ellipse(80, 120, 44, 24, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(124, 100, title === 'ELEPHANTS' ? 24 : 17, 0, Math.PI * 2); g.fill();
+  if (title === 'LIONS') { g.beginPath(); g.arc(122, 100, 25, 0, Math.PI * 2); g.globalAlpha = 0.7; g.fill(); g.globalAlpha = 1; }
+  if (title === 'ELEPHANTS') g.fillRect(138, 104, 9, 46);
+  for (const lx of [48, 62, 98, 112]) g.fillRect(lx, 126, 9, 34);
+  g.fillRect(30, 112, 14, 5);
+  g.fillStyle = '#f3e9cf'; g.font = 'bold 21px Georgia, serif';
+  g.fillText(title, 80, 186, 136);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
