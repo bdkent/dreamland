@@ -68,18 +68,66 @@ function crease(ph: number) {
 const sph = (px: number, py: number, pz: number, c: V3, r: number) =>
   Math.hypot(px - c[0], py - c[1], pz - c[2]) - r;
 
-// Joints of the pose, read off the 1908 photograph (about 16.6 px to the foot).
-// She stands on her left leg with the left hip swung out; the upper body leans
-// back the other way, so the whole figure makes a long S. Her right arm is
-// raised with the elbow thrown far out and the forearm across her face; the
-// left elbow drops to chest height and that hand also comes up to the face.
-const R_SH: V3 = [-3.9, 30.8, -0.1], L_SH: V3 = [2.8, 31.1, -0.1];
-const R_EL: V3 = [-8.6, 33.7, 1.3], L_EL: V3 = [4.9, 26.9, 2.3];
-const R_HA: V3 = [-1.4, 35.1, 3.4], L_HA: V3 = [-0.5, 33.1, 3.7];
+// Joints of the pose. Dreamland's figure was cast from the molds of Roltair's
+// St. Louis "Creation" figure (1904 stereographs LoC 1s47202, 1s47214), and the
+// 1908 Surf Avenue photograph agrees: her right arm is flung straight out to
+// her side, a little above the shoulder, the hand open and palm up; her left
+// elbow drops beside the ribs and that hand comes up beside her head; the head
+// turns to her left and tilts up. She stands on her left leg with the left hip
+// swung out, so the whole figure makes a long S.
+const R_SH: V3 = [-3.8, 31.0, -0.1], L_SH: V3 = [2.8, 31.0, -0.1];
+const R_EL: V3 = [-9.2, 32.4, 0.9], L_EL: V3 = [5.2, 27.4, 1.9];
+const R_HA: V3 = [-14.0, 33.9, 1.7], L_HA: V3 = [2.9, 33.8, 0.9];
+/** Head centre, and its frame: turned to her left and tilted up. */
+const HEAD: V3 = [0.15, 34.75, 0.45];
+const norm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const H_FWD = norm([0.5, 0.32, 0.8]);
+const H_RIGHT = norm(cross([0.18, 1, 0], H_FWD)); // toward her left (+x side) when facing forward
+const H_UP = cross(H_FWD, H_RIGHT);
+
+/** The head in its own frame (u across, v up, w forward), about 4.4 ft tall. */
+function head(x: number, y: number, z: number) {
+  const px = x - HEAD[0], py = y - HEAD[1], pz = z - HEAD[2];
+  // H_RIGHT = up x fwd points to the figure's left; u is measured along it
+  const u = px * H_RIGHT[0] + py * H_RIGHT[1] + pz * H_RIGHT[2];
+  const v = px * H_UP[0] + py * H_UP[1] + pz * H_UP[2];
+  const w = px * H_FWD[0] + py * H_FWD[1] + pz * H_FWD[2];
+  const k = 2.0;
+  let d = ell(u, v, w, [0, 0.15 * k, -0.1 * k], [0.74 * k, 0.92 * k, 0.86 * k]); // cranium
+  d = smin(d, ell(u, v, w, [0, -0.35 * k, 0.3 * k], [0.52 * k, 0.6 * k, 0.55 * k]), 0.35 * k); // face and jaw
+  d = smin(d, ell(u, v, w, [0, -0.78 * k, 0.5 * k], [0.24 * k, 0.2 * k, 0.22 * k]), 0.15 * k); // chin
+  for (const s of [-1, 1]) d = smin(d, ell(u, v, w, [s * 0.36 * k, -0.25 * k, 0.55 * k], [0.2 * k, 0.18 * k, 0.16 * k]), 0.12 * k); // cheeks
+  d = smin(d, cone(u, v, w, [0, 0.12 * k, 0.78 * k], [0, -0.2 * k, 0.95 * k], 0.07 * k, 0.12 * k), 0.08 * k); // nose
+  d = smin(d, ell(u, v, w, [0, 0.2 * k, 0.72 * k], [0.45 * k, 0.1 * k, 0.12 * k]), 0.1 * k); // brow
+  for (const s of [-1, 1]) d = smax(d, -sph(u, v, w, [s * 0.3 * k, 0.05 * k, 0.86 * k], 0.12 * k), 0.08 * k); // eyes
+  d = smax(d, -ell(u, v, w, [0, -0.5 * k, 0.86 * k], [0.18 * k, 0.03 * k, 0.1 * k]), 0.04 * k); // lips parted
+  // curly hair dressed up off the neck, a knot of curls at the back
+  const curls = 0.11 * k * noise3(u * 2.2, v * 2.2, w * 2.2) + 0.06 * k * crease(4.4 * u + 2.6 * v + 1.5 * noise3(u, v, w));
+  let hair = ell(u, v, w, [0, 0.4 * k, -0.2 * k], [0.94 * k, 0.9 * k, 0.95 * k]) + curls;
+  hair = smin(hair, sph(u, v, w, [0, 0.42 * k, -0.95 * k], 0.42 * k) + curls, 0.2 * k);
+  hair = smax(hair, w - (0.42 + 0.3 * v / k) * k, 0.12 * k); // keep the face clear
+  return smin(d, hair, 0.12 * k);
+}
+
+/** An open hand at `ha`, the fingers running on along `dir`, the palm facing `palm`. */
+function hand(x: number, y: number, z: number, ha: V3, dir: V3, side: V3) {
+  const pc: V3 = [ha[0] + dir[0] * 0.75, ha[1] + dir[1] * 0.75, ha[2] + dir[2] * 0.75];
+  let d = sph(x, y, z, pc, 0.62);
+  for (let f = -1.5; f <= 1.5; f += 1) {
+    const b: V3 = [pc[0] + side[0] * f * 0.3 + dir[0] * 0.4, pc[1] + side[1] * f * 0.3 + dir[1] * 0.4, pc[2] + side[2] * f * 0.3 + dir[2] * 0.4];
+    const len = 1.5 - Math.abs(f) * 0.18;
+    const t: V3 = [b[0] + dir[0] * len, b[1] + dir[1] * len + 0.12, b[2] + dir[2] * len];
+    d = smin(d, cone(x, y, z, b, t, 0.21, 0.15), 0.25);
+  }
+  // thumb
+  const tb: V3 = [pc[0] + side[0] * 0.55, pc[1] + side[1] * 0.55, pc[2] + side[2] * 0.55];
+  d = smin(d, cone(x, y, z, tb, [tb[0] + side[0] * 0.6 + dir[0] * 0.6, tb[1] + side[1] * 0.6 + dir[1] * 0.6 + 0.2, tb[2] + side[2] * 0.6 + dir[2] * 0.6], 0.22, 0.16), 0.25);
+  return d;
+}
 const R_HIP: V3 = [-2.0, 18.7, 0.2], L_HIP: V3 = [2.7, 18.5, 0];
 const R_KN: V3 = [-3.7, 9.9, 2.6], L_KN: V3 = [3.3, 9.1, 0.4];
 const R_AN: V3 = [-3.2, 1.5, -0.4], L_AN: V3 = [2.5, 1.5, -0.2];
-const HEAD: V3 = [-3.1, 34.7, 1.5];
 
 function body(x: number, y: number, z: number) {
   // Torso: ribcage leaning toward her right, waist, and the swung-out pelvis
@@ -97,26 +145,9 @@ function body(x: number, y: number, z: number) {
   // Shoulders and a neck bent hard toward her right
   d = smin(d, cone(x, y, z, R_SH, L_SH, 1.2, 1.2), 1.6);
   for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.2), 1.3);
-  d = smin(d, cone(x, y, z, [-0.8, 30.9, -0.3], [-2.4, 33.3, 0.9], 1.0, 0.9), 1.2);
+  d = smin(d, cone(x, y, z, [-0.4, 30.8, -0.2], [0.0, 33.4, 0.3], 1.05, 0.92), 1.2);
   // Head bowed forward and sideways, buried in the crook of the arms
-  d = smin(d, ell(x, y, z, HEAD, [1.6, 2.1, 1.8], 0.8, 0.5), 0.9);
-  // Hair (or a veil) heaped over the head and falling over her left shoulder
-  // and down her back in a long thick swathe
-  const hair: [V3, number][] = [
-    [[-3.2, 35.6, 0.6], 2.0], [[-0.8, 35.4, -0.4], 1.9], [[2.2, 34.2, -0.8], 1.7],
-    [[3.9, 32.6, -1.2], 1.3],
-  ];
-  // the heavy mass of hair or veil heaped on the bowed head, spilling over the forearms
-  // In the photograph it is a broad cap, nearly as wide as her shoulders,
-  // spilling forward over both forearms and down past her left cheek
-  const hp = 0.16 * crease(2.0 * x + 1.3 * z + 0.4 * noise3(x * 0.5, y * 0.5, z * 0.5)) + 0.06 * crease(4.1 * x - 2.3 * y);
-  d = smin(d, ell(x, y, z, [-1.8, 36.3, 1.0], [4.3, 2.0, 2.9], 0.3, 0.3) + hp, 1.0);
-  d = smin(d, ell(x, y, z, [1.4, 34.6, 1.6], [2.0, 2.3, 1.9], 0.2, -0.4) + hp, 0.9);
-  d = smin(d, ell(x, y, z, [-4.6, 35.4, 2.0], [1.7, 1.5, 1.7], 0.3, 0.6) + hp, 0.8);
-  for (let i = 0; i < hair.length - 1; i++) {
-    const [a, ra] = hair[i], [b, rb] = hair[i + 1];
-    d = smin(d, cone(x, y, z, a, b, ra, rb), 1.0);
-  }
+  d = smin(d, head(x, y, z), 0.6);
   // Arms: a rounded upper arm swelling at the biceps, a sharp elbow, and a
   // forearm that thins to a slender wrist
   for (const [sh, el, ha] of [[R_SH, R_EL, R_HA], [L_SH, L_EL, L_HA]] as const) {
@@ -128,18 +159,14 @@ function body(x: number, y: number, z: number) {
     const fm: V3 = [el[0] * 0.7 + ha[0] * 0.3, el[1] * 0.7 + ha[1] * 0.3, el[2] * 0.7 + ha[2] * 0.3];
     d = smin(d, cone(x, y, z, el, fm, 0.68, 0.66), 0.6);
     d = smin(d, cone(x, y, z, fm, ha, 0.66, 0.44), 0.6);
-    // a flat hand laid over the head, its fingers spread into the hair
-    const dir = [HEAD[0] - ha[0], HEAD[1] + 0.8 - ha[1], HEAD[2] - ha[2]];
-    const len = Math.hypot(dir[0], dir[1], dir[2]);
-    const u = [dir[0] / len, dir[1] / len, dir[2] / len];
-    const palm: V3 = [ha[0] + u[0] * 0.7, ha[1] + u[1] * 0.7, ha[2] + u[2] * 0.7];
-    d = smin(d, ell(x, y, z, palm, [0.6, 0.6, 0.6]), 0.45);
-    for (let f = -1.5; f <= 1.5; f += 1) {
-      const side: V3 = [palm[0] + f * 0.28 * u[2], palm[1] + f * 0.3, palm[2] - f * 0.28 * u[0]];
-      const tip: V3 = [side[0] + u[0] * 1.5, side[1] + u[1] * 1.5 + 0.2, side[2] + u[2] * 1.5];
-      d = smin(d, cone(x, y, z, side, tip, 0.22, 0.16), 0.3);
-    }
   }
+  // the right hand open and palm up at the end of the outflung arm
+  {
+    const dir = norm([R_HA[0] - R_EL[0], R_HA[1] - R_EL[1], R_HA[2] - R_EL[2]]);
+    d = smin(d, hand(x, y, z, R_HA, dir, [0, 0, 1]), 0.35);
+  }
+  // the left hand raised beside her head, fingers curled toward the hair
+  d = smin(d, hand(x, y, z, L_HA, norm([-0.3, 0.6, -0.4]), [0, 0, 1]), 0.35);
   // collarbones, and the soft modelling of the belly and navel
   for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.26, 0.22), 0.6);
   d = smin(d, ell(x, y, z, [0.8, 21.4, 0.75], [2.1, 1.6, 1.35]), 1.4);
@@ -247,7 +274,7 @@ function figureGeometry(res: number) {
       for (let i0 = 1; i0 < n - 1; i0 += B) {
         const i1 = Math.min(i0 + B, n - 1), j1 = Math.min(j0 + B, n - 1), k1 = Math.min(k0 + B, n - 1);
         const xc = co((i0 + i1 - 1) / 2), yc = co((j0 + j1 - 1) / 2) + cy, zc = co((k0 + k1 - 1) / 2);
-        if (xc < -12.5 || xc > 10.5 || yc < -1.5 || yc > 40.5 || zc < -8 || zc > 8.5) continue;
+        if (xc < -18 || xc > 10.5 || yc < -1.5 || yc > 40.5 || zc < -8 || zc > 8.5) continue;
         const dc = figureSDF(xc, yc, zc);
         if (dc > skip) continue; // outside: the field already holds -1
         for (let k = k0; k < k1; k++) {
