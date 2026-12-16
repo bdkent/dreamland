@@ -18,6 +18,8 @@ export class Player {
   /** Point the player is walking to after a double-tap, or null. */
   target: THREE.Vector2 | null = null;
   private stuck = 0;
+  /** Called when the player is moved to a new place (a jump, a viewpoint): ends a ride. */
+  onJump: (() => void) | null = null;
 
   constructor(private world: World, private camera: THREE.PerspectiveCamera) {}
 
@@ -27,6 +29,7 @@ export class Player {
   }
 
   teleport(x: number, y: number, z: number, yaw: number) {
+    this.onJump?.();
     this.target = null;
     this.pos.set(x, y, z);
     this.yaw = yaw;
@@ -48,6 +51,7 @@ export class Player {
         if (!floors.length) continue;
         const f = Math.min(...floors);
         if (this.blocked(cx, f, cz)) continue;
+        this.onJump?.();
         this.target = null;
         this.pos.set(cx, f, cz);
         return true;

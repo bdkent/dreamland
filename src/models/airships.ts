@@ -3,6 +3,7 @@ import { ridersMesh } from '../look/crowd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildCtx, mat } from '../kit';
 import { AIRSHIP, STAFF_WHITE } from '../siteplan';
+import { eye, registerRide } from '../rides';
 
 // The Air Ships (Maxim's captive flying machines, 1905), read from the
 // souvenir plate "The Air Ships" (p.56) and Staley's Views (1908) p.19:
@@ -285,6 +286,18 @@ export function buildAirships(ctx: BuildCtx) {
   for (const c of cars) placeCar(c, 0);
 
   let t = 0;
+  // The visitor rides car 0 (see src/rides.ts), sitting in the open cockpit on top of the hull.
+  const seat = eye(cars[0].car, 0, 4.9, 1.2);
+  registerRide({
+    id: 'airships',
+    name: 'The Air Ships',
+    note: 'Swinging out on the booms about 70 ft over the park.',
+    board: [{ x, y: 0, z, r: R_ST + 16 }, { x, y: DECK, z, r: R_ST + 4 }],
+    stand: { x: x + R_ST + 10, y: 0, z, yaw: Math.PI / 2 },
+    exit: { x: x + R_ST + 10, y: 0, z: z + 6, yaw: Math.PI / 2 },
+    begin() { t = 0; },
+    seat: () => (t % 120 < 100 ? seat : null),
+  });
   return {
     update(dt: number) {
       t += dt;

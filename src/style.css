@@ -49,3 +49,6 @@ body.touch #joystick { display: block; }
   #bigmap { flex-direction: column; }
   #bigmap .bm-side { width: auto; max-height: 34vh; overflow: auto; }
 }
+#ride-veil { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 5; }
+#ride-btn.hidden { display: none; }
+#ride-btn { background: rgba(120, 30, 20, 0.85); }

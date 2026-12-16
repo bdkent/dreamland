@@ -7,6 +7,7 @@ import { buildAngel } from './angel';
 import { flameMesh, tickFire } from './fire';
 import { rockGeometry, stalactiteGeometry } from './carving';
 import type { Block } from '../siteplan';
+import { eye, registerRide } from '../rides';
 
 // Hell Gate (1905-1911), on the west promenade.
 //
@@ -354,7 +355,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     swirl.rotation = -t * 0.35;
     swirl.center.set(0.5, 0.5);
     for (let i = 0; i < boats.length; i++) {
-      const s = ((t / 24 + i / boats.length) % 1 + 1) % 1;
+      const s = (((t + (i ? 0 : off0)) / 24 + i / boats.length) % 1 + 1) % 1;
       const r = POOL_R - 2 - (POOL_R - 6) * s;
       const a = s * turns * Math.PI * 2;
       const bt = boats[i];
@@ -370,6 +371,32 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     const m = o as THREE.Mesh;
     if (m.isMesh && m.material === rubble) feetUV(m);
   });
+  // The visitor's trip (see src/rides.ts): boat 0 circles down the whirlpool,
+  // then, under the rim, the boat in the caverns carries them along the channel.
+  let off0 = 0, leg = 0;
+  const seat0 = eye(boats[0], 0, 5.2, 2.6, Math.PI - 0.45); // turned a little toward the centre
+  // world spots from the front's local frame (g sits straight under the root)
+  const wp = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyMatrix4(g.matrix);
+  const front = wp(fx, 12), out = wp(fx + 14, 16), facade = wp(fx, 0);
+  const yawOut = Math.atan2(front.x - facade.x, front.z - facade.z); // facing the front
+  registerRide({
+    id: 'hellgate',
+    name: 'Hell Gate',
+    note: 'Round and down the whirlpool and under its rim into the caverns.',
+    board: [{ x: front.x, y: 0, z: front.z, r: 22 }],
+    stand: { x: front.x, y: 0, z: front.z, yaw: yawOut },
+    exit: { x: out.x, y: 0, z: out.z, yaw: yawOut },
+    begin() { off0 = -t; leg = 0; },
+    seat() {
+      if (leg === 0) {
+        if ((t + off0) / 24 < 0.96) return seat0;
+        leg = 1;
+        caverns.restart();
+      }
+      return caverns.riding() ? caverns.seat : null;
+    },
+  });
+
   update(0);
   return { update };
 }
@@ -838,14 +865,20 @@ function hellCaverns(
   boat.position.set(fx, 1.2, cz0 - 4);
   add(boat);
 
-  let t = 0;
+  let t = 0, off = 0;
   return {
+    /** The visitor's eye in this boat, looking the way it drifts (see src/rides.ts). */
+    seat: eye(boat, 0, 3.3, -3.2),
+    /** Start the boat at the head of the channel. */
+    restart() { off = -t; },
+    /** Still on the first run along the channel since restart(). */
+    riding: () => (t + off) * 2.2 < clen - 8.5,
     update(dt: number) {
       t += dt;
       // the angel slides to and fro along her wire
       angel.position.x = fx + Math.sin(t * 0.4) * (ledgeIn + 2);
       // the boat drifts back along the channel, slowly, and starts again
-      const u = ((t * 2.2) % (clen - 8)) / (clen - 8);
+      const u = (((((t + off) * 2.2) % (clen - 8)) + clen - 8) % (clen - 8)) / (clen - 8);
       boat.position.z = cz0 - 4 - u * (clen - 8);
     },
   };

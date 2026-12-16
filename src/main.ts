@@ -9,6 +9,9 @@ import { LEVELS, saveLevel, savedLevel, type Level } from './look/quality';
 import { createPhotoViewer } from './sources/viewer';
 import { createMaps } from './mapview';
 import { placardNear, PLACARDS, INTERPRETED_LINE } from './interiors';
+import { RIDES } from './rides';
+import { createRideView } from './rideview';
+import { FRONTS, INSIDE, type Place } from './goto';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -101,7 +104,15 @@ document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement === canvas || dragging) player.look(e.movementX, e.movementY);
 });
 
+// --- Rides: walk up to one and press R (or Ride) to board; see src/rideview.ts --------
+const rideBtn = document.getElementById('ride-btn')!;
+const rides = createRideView(player, camera, say, () => { lastInfo = '\u0000'; });
+function toggleRide() {
+  if (!rides.toggle()) say('Walk up to a ride (the Chutes, the Air Ships, the Miniature Railway, Hell Gate or Creation) to board it');
+}
+
 function useElevator() {
+  if (rides.riding) return;
   const nearBase = Math.abs(player.pos.x - TOWER.x) < 40 && Math.abs(player.pos.z - TOWER.z) < 40 && player.pos.y < 1;
   const onDeck = player.pos.y > TOWER.deckY - 1;
   if (onDeck) {
@@ -122,11 +133,17 @@ function goViewpoint(i: number) {
   say(v.name);
 }
 
+function goPlace(p: Place) {
+  player.teleport(p.x, p.y, p.z, p.yaw);
+  say(p.name);
+}
+
 document.addEventListener('keydown', (e) => {
   player.keys.add(e.code);
   if (e.code === 'KeyN') nextTime();
   if (e.code === 'KeyL') setLabels(!labelsOn);
   if (e.code === 'KeyE') useElevator();
+  if (e.code === 'KeyR') toggleRide();
   if (/^Digit[1-9]$/.test(e.code)) goViewpoint(Number(e.code.slice(5)) - 1);
 });
 document.addEventListener('keyup', (e) => player.keys.delete(e.code));
@@ -135,13 +152,29 @@ window.addEventListener('blur', () => player.keys.clear());
 document.getElementById('time-btn')!.addEventListener('click', nextTime);
 document.getElementById('label-btn')!.addEventListener('click', () => setLabels(!labelsOn));
 document.getElementById('lift-btn')!.addEventListener('click', useElevator);
+rideBtn.addEventListener('click', toggleRide);
+// Go To: viewpoints (keys 1-9), rides (boards at once), attraction fronts, interiors.
 const vpSelect = document.getElementById('viewpoints') as HTMLSelectElement;
-VIEWPOINTS.forEach((v, i) => {
-  const o = document.createElement('option');
-  o.value = String(i);
-  o.textContent = `${i + 1}. ${v.name}`;
-  vpSelect.appendChild(o);
-});
+const goActions: (() => void)[] = [];
+function group(label: string, items: { name: string; act: () => void }[]) {
+  const g = document.createElement('optgroup');
+  g.label = label;
+  for (const it of items) {
+    const o = document.createElement('option');
+    o.value = String(goActions.length);
+    o.textContent = it.name;
+    goActions.push(it.act);
+    g.appendChild(o);
+  }
+  vpSelect.appendChild(g);
+}
+group('Viewpoints', VIEWPOINTS.map((v, i) => ({ name: `${i + 1}. ${v.name}`, act: () => goViewpoint(i) })));
+group('Rides', RIDES.map((r) => ({
+  name: `Ride ${r.name.replace(/^The /, 'the ')}`,
+  act: () => { player.teleport(r.stand.x, r.stand.y, r.stand.z, r.stand.yaw); rides.board(r); },
+})).concat([{ name: 'Ride the tower elevator', act: () => goViewpoint(VIEWPOINTS.findIndex((v) => v.name.startsWith('Tower'))) }]));
+group('Attractions', FRONTS.map((p) => ({ name: p.name, act: () => goPlace(p) })));
+group('Inside', INSIDE.map((p) => ({ name: p.name, act: () => goPlace(p) })));
 // --- Graphics quality: Auto picks low or medium; the choice is remembered and applied by reloading.
 const qSelect = document.getElementById('quality') as HTMLSelectElement;
 const LEVEL_NAME: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
@@ -171,7 +204,7 @@ qSelect.addEventListener('change', () => {
 });
 
 vpSelect.addEventListener('change', () => {
-  if (vpSelect.value !== '') goViewpoint(Number(vpSelect.value));
+  if (vpSelect.value !== '') goActions[Number(vpSelect.value)]();
   vpSelect.value = '';
   vpSelect.blur();
 });
@@ -208,7 +241,7 @@ function walkToScreen(clientX: number, clientY: number) {
 }
 
 canvas.addEventListener('dblclick', (e) => {
-  if (!player.enabled) return;
+  if (!player.enabled || rides.riding) return;
   if (document.pointerLockElement === canvas) walkToScreen(innerWidth / 2, innerHeight / 2);
   else walkToScreen(e.clientX, e.clientY);
 });
@@ -248,7 +281,7 @@ if (isTouch) {
       const now = performance.now();
       const isTap = now - tapTime < 250 && tapStart.distanceTo(new THREE.Vector2(t.clientX, t.clientY)) < 12;
       if (!isTap) continue;
-      if (now - lastTap.t < 350 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40) {
+      if (now - lastTap.t < 350 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40 && !rides.riding) {
         walkToScreen(t.clientX, t.clientY);
         lastTap.t = 0;
       } else {
@@ -311,7 +344,16 @@ function updateInfo() {
   }
   let html = '';
   const pl = placardNear(player.pos.x, player.pos.z);
-  if (pl) {
+  const here = rides.near();
+  const rideKey = isTouch ? 'Tap <b>Ride</b>' : 'Press <b>R</b> (or <b>Ride</b>)';
+  rideBtn.classList.toggle('hidden', !here && !rides.riding);
+  rideBtn.textContent = rides.riding ? 'Get off' : 'Ride';
+  if (rides.riding) {
+    const r = rides.riding;
+    html = `<h3>${r.name}</h3><p>${r.note}</p><small>${isTouch ? 'Tap <b>Get off</b>' : 'Press <b>R</b>'} to get off. Look around with the ${isTouch ? 'finger' : 'mouse'}.</small>`;
+  } else if (here) {
+    html = `<h3>${here.name}</h3><p>${here.note}</p><small>${rideKey} to board.</small>`;
+  } else if (pl) {
     const n = pl.note;
     html = `<h3>${n.title}</h3><p><em>No imaging of the inside remains.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
   } else if (best) {
@@ -337,9 +379,12 @@ addEventListener('resize', resize);
 
 const timer = new THREE.Timer();
 function frame(dt: number) {
-  if (player.enabled) player.update(dt);
-  else player.update(0);
+  if (!rides.riding) {
+    if (player.enabled) player.update(dt);
+    else player.update(0);
+  }
   world.update(dt);
+  rides.update(dt);
   look.update(dt, camera.position);
   if (marker.visible) {
     const m = marker.material as THREE.MeshBasicMaterial;
@@ -363,6 +408,14 @@ if (params.has('static')) {
     player,
     photos,
     placards: PLACARDS,
+    rides,
+    rideList: RIDES,
+    goto: { fronts: FRONTS, inside: INSIDE },
+    /** Run the park for `seconds` with the camera riding (call after rides.board). */
+    ride(seconds: number) {
+      for (let t = 0; t < seconds; t += 1 / 30) { world.update(1 / 30); rides.update(1 / 30); look.update(1 / 30, camera.position); }
+      frame(0);
+    },
     /** Resolves once deferred work (LOD copies, painted textures) is done; render scripts can await it. */
     settle: () => look.settle(),
     view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {

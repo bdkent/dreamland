@@ -1,4 +1,5 @@
-import { BLOCKS, CHUTES, LAGOON, PARK, PIER, TOWER } from './siteplan';
+import { AIRSHIP, BLOCKS, CHUTES, LAGOON, PARK, PIER, TOWER } from './siteplan';
+import { MINIRAIL } from './models/minirail';
 import type { Player } from './player';
 
 // The park plan, drawn twice: the small corner minimap (click to jump) and a
@@ -34,8 +35,20 @@ const PLACES: Place[] = [
     x: LAGOON.x, z: LAGOON.z, w: LAGOON.w, d: LAGOON.d, color: '#4f8c8f',
   },
   {
-    name: 'Shoot-the-Chutes', note: 'Twin slides from a tower on the beach. Boats were hauled up, then shot down into the lagoon. The top deck is walkable.',
+    name: 'Shoot-the-Chutes', note: 'Twin slides from a tower on the beach. Boats were hauled up, then shot down into the lagoon. The top deck is walkable; press R there to ride a boat down.',
     x: 0, z: (CHUTES.z0 + CHUTES.z1 + 35) / 2, w: 64, d: CHUTES.z1 + 35 - CHUTES.z0, color: '#e9e3d3',
+  },
+  {
+    name: 'The Air Ships', note: "Maxim's captive flying machines: cars hung from turning booms swing out about 70 ft over the park. Walk up to the station and press R to ride.",
+    x: AIRSHIP.x, z: AIRSHIP.z, w: 56, d: 56, color: '#d9d4c6',
+  },
+  {
+    name: 'Miniature Railway', note: 'A live-steam miniature train on a loop down the east walk. Board at the station by the water column (press R).',
+    x: (MINIRAIL.xEast + MINIRAIL.xWest) / 2, z: (MINIRAIL.z0 + MINIRAIL.z1) / 2, w: MINIRAIL.xEast - MINIRAIL.xWest + 4, d: MINIRAIL.z1 - MINIRAIL.z0 + 16, color: '#5a2626',
+  },
+  {
+    name: 'Palm Garden', note: 'A café of small round tables and bentwood chairs among palms in tubs, between the east walk and the Air Ships.',
+    x: 47, z: 366, w: 34, d: 60, color: '#6f8a5a',
   },
   {
     name: 'Dreamland Pier', note: 'The long steamboat pier, with the restaurant and ballroom built out over the sea.',
