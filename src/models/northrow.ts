@@ -31,7 +31,10 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   // the arena drum behind the front range
   const r = Math.min(W, D) / 2 - 2;
   const dz = -fd / 2 + 2;
-  f.cyl(r, r, 40, mat('#ece5d5'), 0, 0, dz, 48);
+  // the drum wall, open at the front where the passage from the doors comes in (bostockArena)
+  const gapA = 7 / r;
+  f.mesh(new THREE.CylinderGeometry(r, r, 40, 48, 1, true, gapA, Math.PI * 2 - gapA * 2), mat('#ece5d5'), 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(r, r, 30, 6, 1, true, -gapA, gapA * 2), mat('#ece5d5'), 0, 25, dz);
   f.mesh(new THREE.ConeGeometry(r + 2, 22, 48), mat('#8f8676'), 0, 51, dz);
   f.cyl(6, 6, 6, white(), 0, 60, dz, 16);
   f.mesh(new THREE.SphereGeometry(6.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white(), 0, 66, dz);
@@ -43,6 +46,7 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   }
   // pilasters round the drum
   for (let i = 0; i < 32; i++) {
+    if (i === 8) continue; // the passage
     const a = (i / 32) * Math.PI * 2;
     f.box(2, 38, 1, cream, Math.cos(a) * (r + 0.3), 0, dz + Math.sin(a) * (r + 0.3), -a + Math.PI / 2);
   }
@@ -178,6 +182,146 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   f.finish();
 }
 
+/**
+ * The incubator hall, from Armbruster's 1904 photographs (CBH V1974.022.5.116–118):
+ * glass-fronted cabinet incubators on legs in a row along the walls, each with a
+ * vent pipe up to a duct under the ceiling; a pipe-rail barrier keeping visitors
+ * a few feet back; hanging lamps, plain walls and a leaded stained-glass window
+ * at the far end. In a side room, a nurse bathes a baby in a tub on a stand under
+ * a panelled staircase, with a basin, a scale, a stove and a checked floor.
+ */
+function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, brick: THREE.Material) {
+  const x0 = -bw / 2 + 1, x1 = bw / 2 - 1, zb = z - fd + 1, zf = z - 1;
+  const plaster = mat('#e6dcc6', { roughness: 0.95 });
+  // walls: brick outside, plaster within; the front wall has the door from the bay
+  const wall = (w: number, d: number, x: number, zz: number, y0 = 0, h = H1) => {
+    f.box(w, h, d, brick, x, y0, zz);
+    if (y0 === 0) f.solid(x, zz, w, d, 0, h + 10);
+  };
+  wall(bw, 1, 0, z - fd + 0.5);
+  for (const sx of [-1, 1]) wall(1, fd, sx * (bw / 2 - 0.5), z - fd / 2);
+  const dw = 7, dh = 9.5;
+  for (const sx of [-1, 1]) wall((bw - dw) / 2, 1, sx * (bw + dw) / 4, z - 0.5);
+  wall(dw, 1, 0, z - 0.5, dh, H1 - dh);
+  // plaster linings, floor and ceiling
+  f.box(x1 - x0, H1, 0.1, plaster, 0, 0, zb + 0.05);
+  for (const sx of [-1, 1]) f.box((x1 - x0 - dw) / 2, H1, 0.1, plaster, sx * (dw / 2 + (x1 - x0 - dw) / 4), 0, zf - 0.05);
+  f.box(dw, H1 - dh, 0.1, plaster, 0, dh, zf - 0.05);
+  for (const sx of [-1, 1]) f.box(0.1, H1, zf - zb, plaster, sx * (x1 - 0.05), 0, (zf + zb) / 2);
+  f.box(x1 - x0, 0.12, zf - zb, mat('#cdbf9f', { roughness: 0.9 }), 0, 0, (zf + zb) / 2);
+  f.box(x1 - x0, 0.2, zf - zb, mat('#eee7d6', { emissive: '#eee7d6', emissiveIntensity: 0.25 }), 0, H1 - 0.2, (zf + zb) / 2);
+  f.box(x1 - x0, 0.6, 0.15, mat('#8a7a62'), 0, 3.2, zb + 0.15); // dado rail
+  // light from the arched front windows
+  const glow = mat('#f4ecd4', { emissive: '#f4ecd4', emissiveIntensity: 0.5 });
+  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) f.box(3.4, 6.4, 0.05, glow, x, 2.8, zf - 0.12);
+
+  // the side room at the +x end, behind a partition with a doorway
+  const px = x1 - 18;
+  f.box(0.6, H1, zf - zb - 10, plaster, px, 0, zb + (zf - zb - 10) / 2);
+  f.solid(px, zb + (zf - zb - 10) / 2, 0.6, zf - zb - 10, 0, H1);
+  f.box(0.6, H1 - 8, 6, plaster, px, 8, zf - 7);
+  f.box(0.6, H1, 4, plaster, px, 0, zf - 2);
+  f.solid(px, zf - 2, 0.6, 4, 0, H1);
+
+  // incubators along the back wall and the -x end, a rail in front
+  const cab = mat('#e9e2cc', { roughness: 0.5, metalness: 0.25 });
+  const glass = mat('#2f3a3c', { roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.55 });
+  const blanket = mat('#f6f2e8', { roughness: 1 });
+  const metal = mat('#55534e', { metalness: 0.5, roughness: 0.5 });
+  const brass = mat('#b49556', { metalness: 0.6, roughness: 0.4 });
+  const incubator = (x: number, zz: number, ry: number, k: number) => {
+    const g = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, px2: number, py: number, pz: number) => { const o = new THREE.Mesh(geo, m); o.position.set(px2, py, pz); g.add(o); return o; };
+    for (const lx of [-1.4, 1.4]) for (const lz of [-0.9, 0.9]) add(new THREE.CylinderGeometry(0.08, 0.08, 1.9, 5), metal, lx, 0.95, lz);
+    add(new THREE.BoxGeometry(3.2, 3.8, 2.2), cab, 0, 3.8, 0);
+    add(new THREE.BoxGeometry(3.3, 0.25, 2.3), cab, 0, 5.8, 0);
+    for (const dx of [-0.75, 0.75]) {
+      add(new THREE.BoxGeometry(1.3, 1.9, 0.05), glass, dx, 4.2, 1.13);
+      add(new THREE.BoxGeometry(1.0, 0.04, 1.4), metal, dx, 3.45, 0.2); // the wire tray
+      if ((k + (dx > 0 ? 1 : 0)) % 3 !== 2) add(new THREE.SphereGeometry(0.42, 8, 6), blanket, dx, 3.7, 0.3).scale.set(1.1, 0.6, 1.4);
+    }
+    add(new THREE.BoxGeometry(0.1, 1.9, 0.08), metal, 0, 4.2, 1.15);
+    add(new THREE.BoxGeometry(0.7, 0.35, 0.05), brass, 0, 2.5, 1.13); // maker's plate
+    add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 5), mat('#c8d0d4'), -1.2, 4.6, 1.0); // thermometer inside
+    add(new THREE.CylinderGeometry(0.22, 0.22, H1 - 6.6, 8), metal, 1.1, 5.9 + (H1 - 6.6) / 2 - 0.1, -0.5); // vent pipe
+    g.position.set(x, 0, zz);
+    g.rotation.y = ry;
+    f.add(g);
+  };
+  const railM = mat('#3a3633', { metalness: 0.5, roughness: 0.5 });
+  const rail = (xa: number, za: number, xb: number, zb2: number) => {
+    const len = Math.hypot(xb - xa, zb2 - za), ang = -Math.atan2(zb2 - za, xb - xa);
+    for (const y of [1.5, 3.1]) f.box(len, 0.16, 0.16, railM, (xa + xb) / 2, y, (za + zb2) / 2, ang);
+    const n = Math.max(1, Math.round(len / 8));
+    for (let i = 0; i <= n; i++) f.cyl(0.1, 0.12, 3.2, railM, xa + ((xb - xa) * i) / n, 0, za + ((zb2 - za) * i) / n, 6);
+    f.solid((xa + xb) / 2, (za + zb2) / 2, Math.max(0.4, Math.abs(xb - xa)), Math.max(0.4, Math.abs(zb2 - za)), 0, 4);
+  };
+  let k = 0;
+  for (let x = x0 + 9; x < px - 3; x += 4.6) incubator(x, zb + 1.4, 0, k++);
+  for (let zz = zb + 6; zz < zf - 6; zz += 4.6) incubator(x0 + 1.4, zz, Math.PI / 2, k++);
+  rail(x0 + 5.5, zb + 5.6, px - 1, zb + 5.6);
+  rail(x0 + 5.6, zb + 5.6, x0 + 5.6, zf - 4);
+  // the duct under the ceiling the vent pipes run up to
+  f.box(px - x0 - 6, 0.9, 0.9, metal, (x0 + 6 + px) / 2, H1 - 1.3, zb + 0.9);
+  f.box(0.9, 0.9, zf - zb - 8, metal, x0 + 0.9, H1 - 1.3, (zf + zb) / 2 - 2);
+  // water urns here and there beside the cabinets
+  for (const x of [x0 + 16, x0 + 34, x0 + 52]) { f.cyl(0.6, 0.7, 1.8, brass, x, 2, zb + 2.6, 10); f.box(0.6, 2, 0.6, metal, x, 0, zb + 2.6); }
+  // hanging lamps
+  for (let x = x0 + 10; x < px - 3; x += 12) for (const zz of [zb + 9, zf - 10]) {
+    f.cyl(0.03, 0.03, 3, metal, x, H1 - 3, zz, 4);
+    f.mesh(new THREE.ConeGeometry(0.9, 0.7, 10, 1, true), mat('#e8e2d0', { side: THREE.DoubleSide }), x, H1 - 3.3, zz);
+    f.sphere(0.25, mat('#fff1c8', { emissive: '#ffe2a0', emissiveIntensity: 1 }), x, H1 - 3.6, zz, 8);
+  }
+  // the stained-glass window at the far (-x) end, framed in dark wood
+  {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 160;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#2a241e'; g.fillRect(0, 0, 64, 160);
+    const cols = ['#c94a3a', '#e8c25a', '#4a7ab0', '#5a9a5a', '#e8e0c8', '#8a4aa0'];
+    for (let j = 0; j < 10; j++) for (let i = 0; i < 4; i++) { g.fillStyle = cols[(i * 3 + j * 5) % cols.length]; g.fillRect(3 + i * 15, 3 + j * 15.6, 12, 12.6); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 8.5), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.7 }));
+    sg.position.set(x0 + 0.32, 5.6, zf - 3.5); sg.rotation.y = Math.PI / 2;
+    f.add(sg);
+    f.box(0.3, 9.3, 4.2, mat('#3d2c20'), x0 + 0.1, 1.0, zf - 3.5);
+  }
+  // nurses in white, and a few visitors at the rail
+  const white2 = mat('#f4f1ea', { roughness: 0.9 });
+  for (const [x, zz, ry] of [[x0 + 20, zb + 3.6, 0], [x0 + 3.6, zb + 20, Math.PI / 2]] as const) f.mesh(statue(5.4), white2, x, 0, zz, ry);
+  const visitors = ['#2f3a4a', '#5a4a3c', '#3b3a40', '#7a3b34'].map((c2) => mat(c2));
+  for (let i = 0; i < 5; i++) f.mesh(figure(5.6), visitors[i % 4], x0 + 14 + i * 9, 0, zb + 7.2, Math.PI);
+
+  // the side room: checked floor, staircase, the bath, basin, scale, stove, cabinet
+  {
+    const rx0 = px + 0.3, rw = x1 - rx0;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { g.fillStyle = (i + j) % 2 ? '#2a2826' : '#e6e0d2'; g.fillRect(i * 8, j * 8, 8, 8); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rw / 4, (zf - zb) / 4);
+    f.box(rw, 0.14, zf - zb, new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), rx0 + rw / 2, 0, (zf + zb) / 2);
+    const wood = mat('#6a4a30', { roughness: 0.7 });
+    for (let i = 0; i < 12; i++) f.box(3.4, 0.9 * (i + 1), 1.1, wood, x1 - 1.7, 0, zb + 1 + i * 1.1); // stair, panelled underneath
+    f.solid(x1 - 1.7, zb + 7.6, 3.4, 13.2, 0, 11);
+    const bx = x1 - 8, bz = zb + 7;
+    f.box(0.15, 2.6, 0.15, metal, bx - 1.4, 0, bz); f.box(0.15, 2.6, 0.15, metal, bx + 1.4, 0, bz);
+    const tub = f.mesh(new THREE.CylinderGeometry(1.5, 1.1, 0.9, 16, 1, true), mat('#d8d8d4', { metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }), bx, 3, bz);
+    tub.scale.z = 0.6;
+    f.sphere(0.35, mat('#e8c8a8'), bx, 3.3, bz, 8);
+    f.mesh(statue(5.2), white2, bx, 0, bz + 1.8, Math.PI);
+    f.solid(bx, bz + 0.6, 4, 4, 0, 5);
+    f.box(2.4, 2.8, 1.6, wood, px + 3, 0, zb + 2); // basin stand
+    f.cyl(0.8, 0.6, 0.4, mat('#f0eee8'), px + 3, 2.8, zb + 2, 12);
+    f.box(2.2, 6.5, 1.4, wood, px + 8, 0, zb + 1.2); // cabinet
+    f.box(2.6, 3, 2, mat('#222020', { metalness: 0.4 }), px + 3, 0, zf - 9); // stove
+    f.cyl(0.25, 0.25, H1 - 3, mat('#222020'), px + 3, 3, zf - 9, 8);
+    f.cyl(0.08, 0.08, 3.4, metal, px + 6.5, 0, zf - 9.5, 6); // clock scale
+    const dial = f.mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.15, 16), mat('#f4f0e4'), px + 6.5, 3.8, zf - 9.5); dial.rotation.x = Math.PI / 2;
+    f.box(1.6, 0.1, 1, brass, px + 6.5, 3.4, zf - 9.5);
+    for (const [cx2, cz2, cw, cd] of [[px + 3, zb + 2, 2.4, 1.6], [px + 8, zb + 1.2, 2.2, 1.4], [px + 3, zf - 9, 2.6, 2]] as const) f.solid(cx2, cz2, cw, cd, 0, 6);
+  }
+}
+
 let winGrid: THREE.Material | null = null;
 /** Big many-paned windows (4a12425, right wing). */
 function windowGrid() {
@@ -213,7 +357,9 @@ function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number
   const wallIn = r - 1;
   const plaster = mat('#e4dccb', { side: THREE.BackSide });
   // inner face of the drum and the underside of the roof
-  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true), plaster, 0, 20, dz);
+  const gapIn = 7 / wallIn;
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true, gapIn, Math.PI * 2 - gapIn * 2), plaster, 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 30, 6, 1, true, -gapIn, gapIn * 2), plaster, 0, 25, dz);
   f.mesh(new THREE.CylinderGeometry(6, wallIn, 20, 64, 1, true), mat('#cfc4ae', { side: THREE.BackSide }), 0, 50, dz);
   // radiating roof timbers under the cone
   for (let i = 0; i < 24; i++) {
@@ -377,8 +523,8 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   const timber = tiled('timber', [bw / 9, 1]);
   const shingle = tiled('shingle', [bw / 8, 3]);
   const stone = mat('#d9d0bc');
-  // front range
-  f.box(bw, H1, fd, brick, 0, 0, z - fd / 2);
+  // front range: a brick ground floor, hollow (the incubator hall), under the timbered upper floor
+  incubatorHall(f, bw, fd, H1, z, brick);
   f.box(bw + 1.2, H2 - H1, fd + 1.2, timber, 0, H1, z - fd / 2);
   f.mesh(gableRoof(bw + 4, fd + 5, rh), shingle, 0, H2, z - fd / 2);
   for (const sx of [-1, 1]) {
@@ -391,7 +537,7 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   // the rest of the lot behind: a lower wing
   f.box(bw, H2 - 2, D - fd, mat('#8a5a46'), 0, 0, (z - fd - D / 2) / 2);
   f.box(bw + 1, 0.6, D - fd + 1, mat('#5c4a3e'), 0, H2 - 2, (z - fd - D / 2) / 2);
-  f.solid(0, 0, bw, D, 0, H2 + rh);
+  f.solid(0, (z - fd - D / 2) / 2, bw, D - fd, 0, H2 + rh);
   // ground floor: round-arched windows with stone surrounds
   for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) {
     f.mesh(solidShapeArch(3.8, 7), mat('#262a2e', { roughness: 0.3, metalness: 0.2 }), x, 2.6, z + 0.15);
@@ -412,7 +558,22 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   }
   // central gabled bay
   const bayW = 24, bayP = 4, bh = 15;
-  f.box(bayW, H1, bayP + 2, brick, 0, 0, z + bayP / 2 - 1);
+  { // the bay's brick front with the pointed doorway through it, and its sides
+    const shp = new THREE.Shape([new THREE.Vector2(-bayW / 2, 0), new THREE.Vector2(bayW / 2, 0), new THREE.Vector2(bayW / 2, H1), new THREE.Vector2(-bayW / 2, H1)]);
+    shp.holes.push(new THREE.Path(pointedArch(6.5, 10.5, 0, 0.4).reverse()));
+    const g = new THREE.ExtrudeGeometry(shp, { depth: 1, bevelEnabled: false });
+    const uv = g.attributes.uv, pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 4, pos.getY(i) / 4);
+    f.mesh(g, brick, 0, 0, z + bayP - 1);
+    for (const sx of [-1, 1]) {
+      f.box(1, H1, bayP + 1, brick, sx * (bayW / 2 - 0.5), 0, z + (bayP - 1) / 2);
+      f.solid(sx * (bayW / 4 + 2), z + bayP - 0.5, bayW / 2 - 4, 1, 0, H1);
+      f.solid(sx * (bayW / 2 - 0.5), z + (bayP - 1) / 2, 1, bayP + 1, 0, H1);
+    }
+    f.solid(0, z + bayP - 0.5, 8, 1, 10, H1);
+    f.box(bayW - 2, 0.12, bayP + 1, mat('#cdbf9f'), 0, 0, z + (bayP - 1) / 2);
+    f.box(bayW - 2, 0.2, bayP + 1, mat('#e9e1cf'), 0, H1 - 0.2, z + (bayP - 1) / 2);
+  }
   f.box(bayW + 1, H2 - H1, bayP + 3, timber, 0, H1, z + bayP / 2 - 1);
   f.mesh(gableRoof(fd / 2 + bayP + 2, bayW + 3, bh), shingle, 0, H2, z - fd / 4 + bayP / 2 + 1, Math.PI / 2);
   const gt = new THREE.Shape([new THREE.Vector2(-bayW / 2 - 0.5, 0), new THREE.Vector2(bayW / 2 + 0.5, 0), new THREE.Vector2(0, bh * ((bayW + 1) / (bayW + 3)))]);
@@ -423,7 +584,6 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   f.box(4, 3, 0.3, mat('#2b3036'), 0, H2 + 3, z + bayP + 0.6);
   // pointed doorway with stone trim and garlands
   const door = pointedArch(6.5, 10.5, 0, 0);
-  f.mesh(solidShapePts(door), mat('#2a221c'), 0, 0.4, z + bayP + 0.2);
   f.mesh(archBandPts(door, 0.8), stone, 0, 0.4, z + bayP + 0.4);
   for (let k = 0; k <= 14; k++) {
     const t = k / 14, a = Math.PI - t * Math.PI;

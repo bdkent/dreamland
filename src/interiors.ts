@@ -94,7 +94,6 @@ const DOORS: Door[] = [
   { block: 'end-of-world', note: 'end-of-world', x: -152 * 0.16, y: 0.6, back: 5.9, w: 20, h: 18 },
   { block: 'end-of-world', note: 'end-of-world', x: 152 * 0.2, y: 0.6, back: 5.9, w: 15, h: 13 },
   { block: 'electricity', note: 'electricity', x: 0, y: 0.4, back: -0.12, w: 11, h: 11 },
-  { block: 'incubators', note: 'incubators', x: 0, y: 0.6, back: -4.25, w: 5.6, h: 6.6 },
   { block: 'japanese', note: 'japanese', x: 0, y: 0.6, back: 8.2, w: 13, h: 8 },
   { block: 'boys-in-blue', note: 'boys-in-blue', x: 0, y: 0.6, back: 5.0, w: 11, h: 12 },
   { block: 'pikes-peak', note: 'pikes-peak', x: 0, y: 0.6, back: 7.9, w: 16, h: 14 },
