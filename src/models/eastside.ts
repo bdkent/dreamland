@@ -213,7 +213,7 @@ export function buildShows(ctx: BuildCtx, b: Block) {
 
 function showFront(f: Frame, kind: string, name: string, x: number, w: number, H: number, z: number) {
   const wall = white();
-  const posters = [mat('#b9563f'), mat('#c99a3e'), mat('#466087')];
+  const posters = [0, 1, 2].map((i) => showBill(name, i));
   const entry = (ew: number, eh: number, kindA: 'round' | 'square' = 'round') =>
     arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: ew, archH: eh, z, depth: 2, recess: 5, kind: kindA, wall, back: dark(), bulbs: 1.4 });
   // posters only where there is wall behind them: clear of the opening (half-width `clear`)
@@ -221,6 +221,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
     for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
       const off = w / 2 - 3 - k * 4.4;
       if (off - 1.7 < clear + 0.6) continue;
+      f.box(3.8, 5.4, 0.25, gold(), x + s * off, y - 0.2, z + 0.12);
       f.box(3.4, 5, 0.3, posters[(k + (s > 0 ? 1 : 0)) % 3], x + s * off, y, z + 0.2);
     }
   };
@@ -544,6 +545,35 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
   f.box(W, 0.9, 0.2, mat('#e9e2d2'), 0, 20.6, z - 0.9);
   // steps down to the sand on the seaward end
   for (let k = 0; k < 4; k++) f.box(30, 1, 3, mat('#d8ccb2'), W / 2 + 1.5 + k * 3, 0, 0);
+  // Behind the verandas: the long run of numbered dressing-room doors on the
+  // ground floor, sash windows above, and a central office with the ticket
+  // window and price boards. Suits and towels hang drying over the upper rail.
+  const wz = z - 8 + 0.05, doorM = mat('#3f5a48'), frameM = mat('#efe8d8');
+  const glass = mat('#2d3438', { metalness: 0.3, roughness: 0.25 });
+  for (let x = -W / 2 + 12; x <= W / 2 - 12; x += 4.2) {
+    if (Math.abs(x) < 9) continue;
+    f.box(3, 7, 0.2, frameM, x, 0.8, wz);
+    f.box(2.4, 6.6, 0.25, doorM, x, 0.8, wz + 0.05);
+    for (const dy of [2.5, 4.6]) f.box(2, 0.12, 0.3, mat('#5d7a66'), x, 0.8 + dy, wz + 0.1);
+    f.box(0.6, 0.5, 0.3, frameM, x, 6.2, wz + 0.12);
+    f.box(3, 5.4, 0.2, frameM, x, 13, wz);
+    f.box(2.4, 4.8, 0.25, glass, x, 13.3, wz + 0.05);
+    f.box(2.4, 0.15, 0.3, frameM, x, 15.6, wz + 0.1);
+  }
+  f.box(16, 9, 0.3, frameM, 0, 0.8, wz);
+  f.box(5, 7.4, 0.35, dark(), -4, 0.8, wz + 0.05);
+  f.box(5, 7.4, 0.35, dark(), 4, 0.8, wz + 0.05);
+  f.box(3.2, 2.4, 0.4, glass, 0, 4, wz + 0.05);
+  sign(f, 'BATHS 25c', 7.2, 1.4, 0, 8.2, wz + 0.25, { bg: '#2a3c55', fg: '#f1ebdc', font: 'bold 80px Georgia, serif' });
+  sign(f, 'SUITS AND TOWELS', 10, 1, 0, 6.6, wz + 0.25, { fg: '#2a3c55', font: 'bold 70px Georgia, serif' });
+  const cloth = ['#2a3c66', '#efe8d8', '#7d2f28', '#2a3c66', '#d9cdb0', '#1e2630'].map((c) => mat(c, { roughness: 1 }));
+  let ci = 0;
+  for (let x = -W / 2 + 6; x <= W / 2 - 6; x += 2.3 + ((ci * 7) % 5) * 0.5) {
+    ci++;
+    if (ci % 3 === 0) continue;
+    const tall = ci % 2 ? 2.8 : 2;
+    f.box(1.3, tall, 0.12, cloth[ci % cloth.length], x, 11.8 + 3.2 - tall, z - 0.7);
+  }
   f.finish();
 }
 
@@ -723,4 +753,32 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   f.box(3.4, 2.4, 0.3, dark(), W / 2 - 9, 4, z + 6.6);
   f.solid(W / 2 - 9, z + 4, 6, 5, 0, 10);
   f.finish();
+}
+
+const billCache = new Map<string, THREE.Material>();
+/** A painted show bill for a side-show front: border, the show's name, a vignette. */
+function showBill(name: string, i: number): THREE.Material {
+  const key = name + i;
+  const hit = billCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = 136; c.height = 200;
+  const g = c.getContext('2d')!;
+  const grounds = ['#7d2f28', '#2f4466', '#a77a2c'];
+  g.fillStyle = '#efe5cc'; g.fillRect(0, 0, 136, 200);
+  g.fillStyle = grounds[i % 3]; g.fillRect(6, 6, 124, 188);
+  g.strokeStyle = '#efe5cc'; g.lineWidth = 2; g.strokeRect(11, 11, 114, 178);
+  g.fillStyle = '#f4e8c8'; g.textAlign = 'center';
+  g.font = 'italic 13px Georgia, serif'; g.fillText(['See the', 'Marvel of', 'Now Showing'][i % 3], 68, 32);
+  g.font = 'bold 22px Georgia, serif'; g.fillText(name.toUpperCase(), 68, 172, 110);
+  // vignette: a face, a lady in a gown, or a starburst, in cream on the ground
+  g.fillStyle = '#f1e2bd';
+  if (i % 3 === 0) { g.beginPath(); g.ellipse(68, 92, 24, 30, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = grounds[0]; g.beginPath(); g.arc(59, 86, 4, 0, Math.PI * 2); g.arc(77, 86, 4, 0, Math.PI * 2); g.fill(); g.fillRect(60, 104, 16, 3); }
+  else if (i % 3 === 1) { g.beginPath(); g.arc(68, 62, 10, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(60, 74); g.lineTo(76, 74); g.lineTo(92, 140); g.lineTo(44, 140); g.closePath(); g.fill(); }
+  else { for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; g.beginPath(); g.moveTo(68, 96); g.lineTo(68 + Math.cos(a) * 46, 96 + Math.sin(a) * 46); g.lineTo(68 + Math.cos(a + 0.12) * 46, 96 + Math.sin(a + 0.12) * 46); g.fill(); } }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
+  billCache.set(key, m);
+  return m;
 }
