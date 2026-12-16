@@ -108,11 +108,17 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   // shallow half-dome.
   const shellMat = mat(STAFF_WHITE, { side: THREE.DoubleSide });
   const wallH = 50;
-  const hood = new THREE.Mesh(new THREE.CylinderGeometry(44, 44, wallH, 40, 1, true, -Math.PI / 2, Math.PI), shellMat);
-  hood.position.set(cx, wallH / 2, z0 + faceDepth + 1);
-  hood.scale.z = 0.95;
-  hood.castShadow = hood.receiveShadow = true;
-  root.add(hood);
+  // The passage runs straight through the hood (the 1908 photograph shows the
+  // opening dark and deep, with the crowd walking in), so the hood wall stops
+  // where it meets the vault on either side.
+  const gapA = Math.asin((IN.halfW + 2) / 44);
+  for (const [t0, len] of [[-Math.PI / 2, Math.PI / 2 - gapA], [gapA, Math.PI / 2 - gapA]]) {
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(44, 44, wallH, 20, 1, true, t0, len), shellMat);
+    hood.position.set(cx, wallH / 2, z0 + faceDepth + 1);
+    hood.scale.z = 0.95;
+    hood.castShadow = hood.receiveShadow = true;
+    root.add(hood);
+  }
   const cap = new THREE.Mesh(new THREE.SphereGeometry(44, 40, 10, 0, Math.PI, 0, Math.PI / 2), shellMat);
   cap.position.set(cx, wallH, z0 + faceDepth + 1);
   cap.scale.set(1, 0.42, 0.95);
