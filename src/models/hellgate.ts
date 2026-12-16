@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { ridersMesh } from '../look/crowd';
 import { BuildCtx, box, extraFloors, mat } from '../kit';
-import { figure, statue } from './ornament';
+import { statue } from './ornament';
 import { buildDevil } from './devil';
+import { buildAngel } from './angel';
 import { flameMesh, tickFire } from './fire';
 import { rockGeometry, stalactiteGeometry } from './carving';
 import type { Block } from '../siteplan';
@@ -748,12 +749,13 @@ function hellCaverns(
     solidL(x, z, 7, 9, 0, LY + 12);
   }
   // 2. Demons dragging sinners to the trough (left, the middle)
-  const red = mat('#8e1c12', { roughness: 0.7, emissive: '#2a0402', emissiveIntensity: 0.5 });
-  const horn = new THREE.ConeGeometry(0.22, 0.9, 5);
-  const demon = (x: number, z: number, ry: number) => {
-    const d = add(new THREE.Mesh(figure(5.4), red)) as THREE.Mesh;
-    d.position.set(x, LY, z); d.rotation.y = ry;
-    for (const s of [-1, 1]) { const h = add(new THREE.Mesh(horn, m.bone)); h.position.set(x + s * 0.35, LY + 5.6, z); h.rotation.z = -s * 0.4; }
+  // the demons are small casts of the devil on the front, crouched behind
+  // each sinner with their claws on the sinner's shoulders
+  const demon = (x: number, z: number, ry: number, y: number) => {
+    const sc = 0.13;
+    const d = add(buildDevil(m.devil, m.membrane, m.bone, m.eyes, 58 * sc));
+    d.position.set(x, y + 3.6 - 6.8 * sc, z);
+    d.rotation.y = ry;
   };
   {
     const z = sceneZ(1), x = x0 + 4.5;
@@ -762,19 +764,17 @@ function hellCaverns(
     add(box(4, 1.6, 14, m.darkRock, x - 1.5, top, z));
     const glowPit = add(new THREE.Mesh(new THREE.PlaneGeometry(3, 13), fire)) as THREE.Mesh;
     glowPit.rotation.x = -Math.PI / 2; glowPit.position.set(x - 1.5, top + 1.65, z);
-    const cream = mat('#e9e2d2'), blue = mat('#3f4e6b'), brown = mat('#5a4636');
-    // the girl with her new hat, a mirror in her hand
-    const g1 = add(new THREE.Mesh(figure(5), cream)); g1.position.set(x + 1.6, top, z - 5); g1.rotation.y = -Math.PI / 2;
-    const hat = add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.15, 14), mat('#b8325a'))); hat.position.set(x + 1.6, top + 5.25, z - 5);
-    demon(x + 3.2, z - 6.2, -Math.PI / 2);
-    // the man with his whiskey
-    const g2 = add(new THREE.Mesh(figure(5.8), brown)); g2.position.set(x + 1.6, top, z); g2.rotation.y = -Math.PI / 2;
-    const bottle = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.9, 6), mat('#3a5a2a', { roughness: 0.2 }))); bottle.position.set(x + 2.4, top + 4.4, z);
-    demon(x + 3.2, z + 1.2, -Math.PI / 2);
-    // the girl stealing from a purse
-    const g3 = add(new THREE.Mesh(figure(5), blue)); g3.position.set(x + 1.6, top, z + 5); g3.rotation.y = -Math.PI / 2;
-    const purse = add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.3), mat('#2b1d14'))); purse.position.set(x + 2.3, top + 2.9, z + 5);
-    demon(x + 3.2, z + 6.2, -Math.PI / 2);
+    // three sinners, dressed like the crowd outside: the girl admiring her new
+    // hat, the man with his whiskey, the girl stealing from a purse
+    add(ridersMesh([
+      { x: x + 1.6, y: top, z: z - 5, ry: -Math.PI / 2, standing: true },
+      { x: x + 1.6, y: top, z, ry: -Math.PI / 2, standing: true, scale: 1.06 },
+      { x: x + 1.6, y: top, z: z + 5, ry: -Math.PI / 2, standing: true },
+    ], 41));
+    const mirror = add(new THREE.Mesh(new THREE.CircleGeometry(0.35, 12), mat('#d9e1e6', { metalness: 0.9, roughness: 0.1 }))); mirror.position.set(x + 0.9, top + 4.4, z - 5); mirror.rotation.y = -Math.PI / 2;
+    const bottle = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.9, 6), mat('#3a5a2a', { roughness: 0.2 }))); bottle.position.set(x + 0.9, top + 3.9, z + 0.6);
+    const purse = add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.3), mat('#2b1d14'))); purse.position.set(x + 0.9, top + 2.9, z + 5.6);
+    for (const dz of [-5, 0, 5]) demon(x + 3.4, z + dz, -Math.PI / 2, top);
     solidL(x, z, 8, 18, 0, LY + 8);
   }
   // 3. Steam and red paper fire, across the back of the caverns
@@ -820,13 +820,13 @@ function hellCaverns(
     // the wire across, and the angel hung from it
     add(box(x1 - x0, 0.06, 0.06, mat('#cfc8b8', { metalness: 0.8, roughness: 0.3 }), fx, LY + 15, z - 6));
     angel = add(new THREE.Group());
-    const body = new THREE.Mesh(statue(5.2, 'none', 'raised'), mat('#f4efe4', { emissive: '#f4efe4', emissiveIntensity: 0.35 }));
-    angel.add(body);
-    for (const s of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), mat('#f4efe4', { side: THREE.DoubleSide, emissive: '#f4efe4', emissiveIntensity: 0.35 }));
-      wing.position.set(s * 1.8, 4.2, -0.3); wing.rotation.z = s * 0.5;
-      angel.add(wing);
-    }
+    // a small cast of the winged figure from the Surf Avenue arch, lit white
+    const glow = mat('#f4efe4', { emissive: '#f4efe4', emissiveIntensity: 0.35 });
+    glow.userData.sculpt = true;
+    const cast = buildAngel(glow);
+    cast.scale.setScalar(0.14);
+    cast.position.y = 0.2;
+    angel.add(cast);
     angel.position.set(fx, LY + 15 - 6.4, z - 6);
     angel.rotation.y = Math.PI / 2;
     angel.userData.dynamic = true;

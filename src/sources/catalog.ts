@@ -76,7 +76,7 @@ export const SOURCES: SourceImage[] = [
     rights: 'Public domain. The Eugene Wemlinger photograph collection is held jointly by the Brooklyn Museum and Brooklyn Public Library; BPL’s Center for Brooklyn History marks its Wemlinger prints “Public domain” (e.g. “Dreamland entrance”, 1909, bklynlibrary.org item 19d4798a).',
     note: 'The pointed arch with the colossal winged figure, the sunburst and DREAMLAND sign on the crown, and Creation’s plain wall with the HUNTER RYE billboard to the right. The model’s entrance, angel and Creation front follow this photograph.',
     near: ['entrance', 'creation'],
-    from: { x: 50, y: 0, z: -60, yaw: 3.68, pitch: 0.18, fov: 62 },
+    from: { x: 50, y: 0, z: -62, yaw: 3.62, pitch: 0.2, fov: 66 },
     topic: 'exteriors',
   },
   {

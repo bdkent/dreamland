@@ -45,6 +45,13 @@ export function buildTower(ctx: BuildCtx) {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   root.add(group);
+  /** A round drum or collar on the tower's axis, bottom at y0. */
+  const cyl = (rTop: number, rBot: number, h: number, m: THREE.Material, y0: number) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 24), m);
+    c.position.y = y0 + h / 2;
+    c.castShadow = true;
+    return c;
+  };
 
   /** Adds a mesh to all four faces: built for the face whose outward normal is +z. */
   const faces = (geo: THREE.BufferGeometry, m: THREE.Material) => {
@@ -221,8 +228,9 @@ export function buildTower(ctx: BuildCtx) {
 
   // Spread eagles on the plain wall beside the panel, three pairs per face
   const eagleGeo = eagleGeometry();
+  const shieldEagle = displayedEagleGeometry();
   for (const fy of [0.285, 0.39, 0.478]) {
-    for (const s of [-1, 1]) gG.add(eagleGeo, [s * W * 0.34, at(fy), hw + 0.8], [0, 0, 0], 4.4);
+    for (const s of [-1, 1]) gG.add(shieldEagle, [s * W * 0.34, at(fy), hw + 0.8], [0, 0, 0], 4.6);
   }
   // Shaft corners and edges in bulbs
   for (const s of [-1, 1]) fbLine(s * (hw + 0.6), 7, s * (hw + 0.6), shaftTop, hw + 0.6, 1.6);
@@ -348,6 +356,25 @@ export function buildTower(ctx: BuildCtx) {
   group.add(box(cw + 4, 1.2, cw + 4, trim, 0, C1, 0));
   balusters.square(root, trim, x, z, cw + 2.6, C1 + 1.2, 1.4);
   bulbs.rect(x, z, cw + 3, cw + 3, C1 + 4.4, 1.3);
+  // LoC 4a12419: each face of this stage has one tall narrow arched window in
+  // a moulded frame under a carved cartouche, and great scrolled consoles
+  // lean in at the corners, each with a finial.
+  {
+    const ah = (C1 - C0) * 0.66, aw = 4.0, ay = C0 + (C1 - C0) * 0.16, an = cw / 2;
+    fbox(gD, 0, ay, an + 0.05, aw, ah - aw / 2, 0.1);
+    gD.add(new THREE.CircleGeometry(aw / 2, 12, 0, Math.PI), [0, ay + ah - aw / 2, an + 0.06]);
+    for (const sd of [-1, 1]) fbox(gT, sd * (aw / 2 + 0.45), ay, an + 0.7, 0.9, ah - aw / 2, 0.9);
+    along(roundArch(aw + 0.9, ah + 0.45, 0, ay, 12).slice(1, -1), 0.5, (p, ang) => gT.add(cube, [p.x, p.y, an + 0.35], [0, 0, ang], [0.6, 0.9, 0.9]));
+    fbox(gT, 0, ay - 1, an + 1.2, aw + 2.6, 1, 1.6); // sill
+    gC.add(rosetteGeometry(10), [0, ay + ah + 1.6, an + 0.4], [0, 0, 0], 1.4);
+    // corner consoles: a big reversed scroll from the stage below up the edge
+    const scroll = new THREE.TorusGeometry(3.2, 1.0, 6, 12, Math.PI * 1.3);
+    for (const sd of [-1, 1]) {
+      gC.add(scroll, [sd * (an - 0.8), C0 + 3.0, an - 0.8], [0, sd * Math.PI / 4, sd > 0 ? -0.6 : Math.PI - 0.9 + 0.6], [1, 1, 1]);
+      gC.add(scroll, [sd * (an - 0.8), C1 - 4.0, an - 0.8], [0, sd * Math.PI / 4, sd > 0 ? Math.PI - 0.3 : 0.3 - 0.9], [0.8, 0.8, 1]);
+      gC.add(new THREE.BoxGeometry(1, 1, 1), [sd * (an - 0.8), (C0 + C1) / 2 - 0.5, an - 0.8], [0, sd * Math.PI / 4, 0], [1.8, C1 - C0 - 11, 2.2]);
+    }
+  }
 
   // --- Cupola: octagonal drum with arched openings, bell roof -----------------
   const D0 = C1 + 1.2, D1 = at(0.9), dr = W * 0.17;
@@ -377,7 +404,12 @@ export function buildTower(ctx: BuildCtx) {
   ocap.rotation.y = Math.PI / 8;
   group.add(ocap);
   const R0 = D1 + 1.6, R1 = at(0.955);
-  const roof = new THREE.Mesh(new THREE.LatheGeometry(bellProfile(dr + 0.6, R1 - R0), 24), white);
+  // In LoC 4a12419 the bell roof narrows to a stout neck carrying an open
+  // crown, and the eagle stands on the crown with its wings spread.
+  const neckR = 3.0;
+  const roofProf = bellProfile(dr + 0.6, R1 - R0).map((p) => new THREE.Vector2(Math.max(neckR, p.x), p.y));
+  roofProf[roofProf.length - 1].set(0.01, R1 - R0);
+  const roof = new THREE.Mesh(new THREE.LatheGeometry(roofProf, 24), white);
   roof.position.y = R0;
   roof.castShadow = true;
   group.add(roof);
@@ -386,21 +418,46 @@ export function buildTower(ctx: BuildCtx) {
     const prof = bellProfile(dr + 0.9, R1 - R0);
     for (let k = 1; k < prof.length - 1; k += 1) {
       const p = prof[k];
+      if (p.x < neckR + 0.6) continue;
       bulbs.add(x + Math.sin(a) * p.x, R0 + p.y, z + Math.cos(a) * p.x);
     }
   }
 
-  // --- Lantern, ball and eagle ---------------------------------------------
-  const lan = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.0, at(0.975) - R1, 8), white);
-  lan.position.y = (R1 + at(0.975)) / 2;
-  group.add(lan);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(2.0, 16, 12), gold);
-  ball.position.y = at(0.975) + 1.8;
+  // --- Crown and eagle ---------------------------------------------------------
+  const K0 = R1, K1 = at(0.975) + 1.5, kr = 4.4;
+  group.add(cyl(neckR + 0.6, neckR + 0.9, 1.0, trim, K0 - 0.2));
+  const crownBase = new THREE.Mesh(new THREE.TorusGeometry(kr, 0.55, 8, 28), carved);
+  crownBase.rotation.x = Math.PI / 2;
+  crownBase.position.y = K0 + 1.2;
+  group.add(crownBase);
+  // a flared cup, then twelve ribs rising to the rim, each tipped with a little ball
+  group.add(cyl(neckR + 0.3, kr - 0.3, 1.2, white, K0 + 0.4));
+  const ribs = new Gather();
+  const ribG = new THREE.BoxGeometry(0.7, K1 - K0 - 1.4, 0.7);
+  const tip = new THREE.SphereGeometry(0.55, 8, 6);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ribs.add(ribG, [Math.sin(a) * kr, (K0 + 1.2 + K1) / 2 - 0.1, Math.cos(a) * kr], [0, a, 0]);
+    ribs.add(tip, [Math.sin(a) * kr, K1 + 0.3, Math.cos(a) * kr]);
+    // jewels between the ribs on the band
+    ribs.add(tip, [Math.sin(a + Math.PI / 12) * (kr + 0.35), K0 + 2.6, Math.cos(a + Math.PI / 12) * (kr + 0.35)], [0, 0, 0], 0.7);
+    bulbs.add(x + Math.sin(a) * (kr + 0.9), K0 + 2.6, z + Math.cos(a) * (kr + 0.9));
+  }
+  group.add(ribs.mesh(carved));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(kr, 0.4, 6, 28), carved);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = K1 - 0.3;
+  group.add(rim);
+  // a gilt cushion inside the crown for the eagle to stand on
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), gold);
+  ball.position.y = K1 - 0.8;
+  ball.scale.y = 0.7;
   group.add(ball);
   const top = new THREE.Mesh(eagleGeo, bronze);
-  top.scale.setScalar(9);
-  top.position.set(0, at(0.975) + 3.8 + 4, 0);
-  top.rotation.y = Math.PI / 2;
+  top.scale.setScalar(11);
+  top.position.set(0, K1 + 4.0, 0);
+  // turned on the diagonal so its spread wings read from every walk
+  top.rotation.y = Math.PI / 4;
   group.add(top);
 
   // Merge per-face ornament and put it on all four faces
@@ -586,6 +643,38 @@ function eagleGeometry() {
     }
   }
   for (let i = -2; i <= 2; i++) g.add(feather, [i * 0.04, -0.3, 0.02], [0, 0, Math.PI + i * 0.25], [0.45, 0.45, 0.4]);
+  return g.geometry();
+}
+
+/**
+ * The heraldic eagles on the shaft, as LoC 4a12419 shows them: displayed,
+ * the body upright, head turned to one side, both wings raised in a tall V
+ * with the long feathers pointing up and out, legs spread, and a fanned tail.
+ * About 1.4 units tall, centred on the breast.
+ */
+function displayedEagleGeometry() {
+  const g = new Gather();
+  const sphere = new THREE.SphereGeometry(1, 10, 8);
+  g.add(sphere, [0, -0.02, 0.06], [0, 0, 0], [0.17, 0.34, 0.14]); // breast and body
+  g.add(sphere, [0, 0.33, 0.08], [0, 0, 0], [0.1, 0.11, 0.1]); // head
+  g.add(new THREE.ConeGeometry(0.045, 0.16, 6), [0.13, 0.32, 0.1], [0, 0, -Math.PI / 2 - 0.4]); // hooked beak, turned right
+  const feather = leafGeometry(0.35, 1, 0.15);
+  for (const s of [-1, 1]) {
+    // shoulder of the wing, then the feathers fanning from it
+    g.add(sphere, [s * 0.2, 0.17, 0.04], [0, 0, -s * 0.5], [0.15, 0.09, 0.08]);
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const ang = s * (0.12 + t * 0.95 + row * 0.06);
+        const len = (0.95 - t * 0.38) * (1 - row * 0.3);
+        g.add(feather, [s * (0.22 + t * 0.2), 0.2 + t * 0.04 + row * 0.03, 0.03 + row * 0.025], [0, 0, -ang], [0.8, len, 0.5]);
+      }
+    }
+    // legs spread, with talons
+    g.add(new THREE.CylinderGeometry(0.035, 0.05, 0.28, 6), [s * 0.11, -0.4, 0.07], [0, 0, s * 0.45]);
+    for (let k = -1; k <= 1; k++) g.add(new THREE.ConeGeometry(0.022, 0.1, 5), [s * 0.18 + k * 0.03, -0.55, 0.09], [0, 0, Math.PI + k * 0.4]);
+  }
+  for (let i = -3; i <= 3; i++) g.add(feather, [i * 0.03, -0.32, 0.02], [0, 0, Math.PI + i * 0.16], [0.45, 0.5, 0.4]);
   return g.geometry();
 }
 
