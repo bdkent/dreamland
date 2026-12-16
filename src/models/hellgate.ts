@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh } from '../look/crowd';
 import { BuildCtx, box, extraFloors, mat } from '../kit';
 import { figure, statue } from './ornament';
 import { buildDevil } from './devil';
@@ -517,16 +518,8 @@ function smallBoat(i: number) {
   bow.scale.set(1, 1, 0.5);
   bow.position.set(0, 0.2, -6.4);
   g.add(bow);
-  const clothes = ['#f1ede4', '#2b2a2e', '#3c4a63', '#e8e1d2', '#7d5b5b'];
-  for (let k = 0; k < 4; k++) {
-    const x = k % 2 ? 1.1 : -1.1, z = k < 2 ? -1.8 : 1.8;
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2, 6), mat(clothes[(i * 3 + k) % clothes.length]));
-    p.position.set(x, 1.8, z);
-    g.add(p);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), mat('#d8b08c'));
-    h.position.set(x, 3.1, z);
-    g.add(h);
-  }
+  // Four riders on two benches, facing the bow (-z)
+  g.add(ridersMesh([0, 1, 2, 3].map((k) => ({ x: k % 2 ? 1.1 : -1.1, y: 1.0, z: (k < 2 ? -1.8 : 1.8) + 0.3, ry: Math.PI, scale: 0.9 })), i + 31));
   // Boats travel along +x in their own frame after rotation.y = -a; turn the bow to match
   const wrap = new THREE.Group();
   g.rotation.y = Math.PI;

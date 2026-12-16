@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh } from '../look/crowd';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
@@ -127,7 +128,7 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
     const cx = -9 + k * 7.2;
     f.box(6.4, 2.6, 4.4, mat(k === 1 ? '#2f4b6b' : '#7b2f25'), cx, 1.4, tz);
     f.box(6.6, 0.4, 4.6, gold(), cx, 4, tz);
-    for (const dx of [-1.6, 1.6]) f.mesh(figure(3.6), mat(['#2c2a2a', '#d9d2c4', '#4a3a2c'][(k + (dx > 0 ? 1 : 0)) % 3]), cx + dx, 2.4, tz, Math.PI);
+    f.add(ridersMesh([-1.6, 1.6].map((dx) => ({ x: cx + dx, y: 2.9, z: tz + 0.4, ry: Math.PI, scale: 0.9 })), k + 91), true);
   }
   // rail fence across the stage (p.63)
   for (let x = -ow / 2 + 1; x <= ow / 2 - 1; x += 2.4) f.box(0.25, 3.4, 0.25, mat('#3c2f24'), x, 0.6, tz + 4);

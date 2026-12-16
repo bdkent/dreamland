@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh } from '../look/crowd';
 import { BuildCtx, extraFloors, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
@@ -397,11 +398,12 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
       if (q1 - q0 < 2) continue;
       f.box(1.3, 1.5, q1 - q0, benchM, x, 0, (q0 + q1) / 2);
       f.box(0.25, 1.6, q1 - q0, benchM, x + 0.55, 1.5, (q0 + q1) / 2);
+      const seats = [];
       for (let z = q0 + 1; z < q1 - 0.5; z += 2) {
         if (rnd() < 0.4) continue;
-        const p = f.mesh(figure(4.3), folk[Math.floor(rnd() * folk.length)], x - 0.1, 0.9, z);
-        p.rotation.y = -Math.PI / 2;
+        seats.push({ x: x + 0.25, y: 1.5, z, ry: -Math.PI / 2, scale: 0.92 });
       }
+      if (seats.length) f.add(ridersMesh(seats, Math.floor(x * 13 + q0)), true);
       f.solid(x, (q0 + q1) / 2, 2, q1 - q0, 0, 6);
     }
   }
@@ -444,16 +446,8 @@ function lowBoat(i: number) {
   bow.scale.set(1, 1, 0.45);
   bow.position.set(0, 0.4, 5.6);
   g.add(bow);
-  const clothes = ['#f1ede4', '#2b2a2e', '#3c4a63', '#e8e1d2', '#7d5b5b'];
-  for (let k = 0; k < 6; k++) {
-    const x = k % 2 ? 0.9 : -0.9, z = -2.6 + Math.floor(k / 2) * 2.4;
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.3, 6), mat(clothes[(i * 3 + k) % clothes.length]));
-    p.position.set(x, 1.4, z);
-    g.add(p);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), mat('#d8b08c'));
-    hd.position.set(x, 2.35, z);
-    g.add(hd);
-  }
+  // Six riders sitting low in the boat, facing the bow (+z), small enough to clear the bridge
+  g.add(ridersMesh([0, 1, 2, 3, 4, 5].map((k) => ({ x: k % 2 ? 0.9 : -0.9, y: 0.55, z: -2.9 + Math.floor(k / 2) * 2.4, ry: 0, scale: 0.78 })), i + 61));
   return g;
 }
 
