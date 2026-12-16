@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { ridersMesh } from '../look/crowd';
 import { band, dark, facingFor, gold, white } from './common';
 import { archBand, cuspedOgee, pierced, pointedArch, quatrefoil, reliefText, solidShape, tiled, turned, veniceBackdrop } from './ornament';
 
@@ -211,8 +212,9 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   f.mesh(new THREE.SphereGeometry(1.6, 10, 8), gold(), -W / 2 - 5, 25.6, z + 8);
   f.solid(-W / 2 - 5, z + 8, 3, 3, 0, 26);
 
-  buildCanalHall(f, hallW, hallZ0, hallZ1);
+  const update = buildCanalHall(f, hallW, hallZ0, hallZ1);
   f.finish();
+  return { update };
 }
 
 /** The canal inside: quays, house fronts with balconies, gondolas, a bridge, the painted vista. */
@@ -298,11 +300,40 @@ function buildCanalHall(f: Frame, hallW: number, z0: number, z1: number) {
     const rg = new THREE.ExtrudeGeometry(rail, { depth: 0.6, bevelEnabled: false, curveSegments: 10 });
     f.mesh(rg, mat('#e2d8c3'), 0, 0.4, bz + s * 3.2 - 0.3);
   }
-  // gondolas moored and under way
-  for (const [gx, gz, ry] of [[-4, zc + 20, 0.02], [4.5, zc - 18, -0.04], [-5, z1 - 14, 0.03]] as const) gondola(f, gx, gz, ry);
+  // Gondolas: one moored at the quay; two under way, each poled by a gondolier
+  // with a pair of passengers, gliding the length of the canal and turning at
+  // the ends (they pass each other in opposite lanes).
+  const moored = gondola(false, 0);
+  moored.position.set(-5, 0, z1 - 14);
+  moored.rotation.y = 0.03;
+  f.add(moored, true);
+  const lo = z0 + 44, hi = z1 - 34; // clear of the footbridge at z0 + 26 and the moored boat
+  const boats = [0, 1].map((i) => {
+    const g = gondola(true, i);
+    g.name = `venice-gondola-${i}`; // the rides code can find it by name to ride along
+    f.add(g, true);
+    return { g, s: i * (hi - lo) * 1.1, lane: i ? 4.2 : -3.4 };
+  });
+  let t = 0;
+  return (dt: number) => {
+    t += dt;
+    const span = hi - lo;
+    for (const b of boats) {
+      b.s = (b.s + dt * 2.2) % (span * 2);
+      const fwd = b.s < span; // northward (-z) on the way out, back on the other lane
+      const zz = fwd ? hi - b.s : lo + (b.s - span);
+      b.g.position.set(fwd ? b.lane : -b.lane, 0.05 + Math.sin(t * 1.3 + b.lane) * 0.06, zz);
+      b.g.rotation.y = fwd ? 0 : Math.PI;
+      b.g.rotation.z = Math.sin(t * 0.9 + b.lane) * 0.015;
+    }
+  };
 }
 
-function gondola(f: Frame, x: number, z: number, ry: number) {
+/** A gondola at the origin, bow toward -z; with crew, a standing gondolier and two passengers. */
+function gondola(crew: boolean, seed: number) {
+  const g = new THREE.Group();
+  const at = (m: THREE.Mesh, x: number, y: number, z: number, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+  const x = 0, z = 0, ry = 0;
   const black = mat('#101012', { roughness: 0.4 });
   const len = 30, beam = 4.2;
   const pts: THREE.Vector2[] = [];
@@ -317,10 +348,22 @@ function gondola(f: Frame, x: number, z: number, ry: number) {
   const p = hull.attributes.position;
   for (let i = 0; i < p.count; i++) { const k = 1 - Math.pow(Math.abs(p.getX(i)) / (len / 2), 2) * 0.85; p.setZ(i, p.getZ(i) * k); }
   hull.computeVertexNormals();
-  f.mesh(hull, black, x, 0.1, z, Math.PI / 2 + ry);
+  at(new THREE.Mesh(hull, black), x, 0.1, z, Math.PI / 2 + ry);
   // the ferro on the bow and a seat
-  f.box(0.25, 2.2, 1.1, mat('#c9c4b8', { metalness: 0.7, roughness: 0.3 }), x, 3.4, z - Math.cos(ry) * (len / 2 - 0.6));
-  f.box(2.6, 0.6, 3.4, mat('#7a2b24'), x, 1.2, z + 2);
+  at(new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 1.1).translate(0, 1.1, 0), mat('#c9c4b8', { metalness: 0.7, roughness: 0.3 })), x, 3.4, z - (len / 2 - 0.6));
+  at(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 3.4).translate(0, 0.3, 0), mat('#7a2b24')), x, 1.2, z + 2);
+  if (crew) {
+    // the oar: a long pole from the gondolier's hands into the water
+    const oar = at(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 9, 5), mat('#8a6a44')), 1.6, 3.2, len / 2 - 5.5);
+    oar.rotation.z = 0.5;
+    g.add(ridersMesh([
+      { x: -0.6, y: 1.8, z: 2.4, ry: Math.PI, scale: 0.95 },
+      { x: 0.6, y: 1.8, z: 2.4, ry: Math.PI, scale: 0.95 },
+      { x: 0, y: 1.6, z: len / 2 - 4.5, ry: Math.PI, standing: true },
+    ], 140 + seed));
+  }
+  g.traverse((o) => { o.userData.dynamic = true; });
+  return g;
 }
 
 function shieldPts(r: number) {

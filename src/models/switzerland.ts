@@ -136,12 +136,40 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   // the loading platform, track and a train of three open cars with riders
   const tz = sz0 + 17;
   f.box(ow, 0.3, 1.6, mat('#3b3a37'), 0, 0.6, tz);
+  // The train is one group that moves: it waits at the platform while riders
+  // board, then pulls off to the right into the mountain (the stage's side wall)
+  // and comes back in from the left for the next load.
+  const train = new THREE.Group();
+  const cars: { g: THREE.Group; cx: number }[] = [];
   for (let k = 0; k < 3; k++) {
     const cx = -9 + k * 7.2;
-    f.box(6.4, 2.6, 4.4, mat(k === 1 ? '#2f4b6b' : '#7b2f25'), cx, 1.4, tz);
-    f.box(6.6, 0.4, 4.6, gold(), cx, 4, tz);
-    f.add(ridersMesh([-1.6, 1.6].map((dx) => ({ x: cx + dx, y: 2.9, z: tz + 0.4, ry: Math.PI, scale: 0.9 })), k + 91), true);
+    const car = new THREE.Group();
+    cars.push({ g: car, cx });
+    train.add(car);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.6, 4.4).translate(0, 1.3, 0), mat(k === 1 ? '#2f4b6b' : '#7b2f25'));
+    body.position.set(cx, 1.4, 0);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.4, 4.6).translate(0, 0.2, 0), gold());
+    rim.position.set(cx, 4, 0);
+    for (const dx of [-2.2, 2.2]) for (const dz of [-1.9, 1.9]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.3, 10).rotateX(Math.PI / 2), mat('#2a2622', { metalness: 0.5 }));
+      wheel.position.set(cx + dx, 1.2, dz);
+      car.add(wheel);
+    }
+    car.add(body, rim, ridersMesh([-1.6, 1.6].map((dx) => ({ x: cx + dx, y: 2.9, z: 0.4, ry: Math.PI, scale: 0.9 })), k + 91));
   }
+  train.position.z = tz;
+  train.name = 'switzerland-train'; // the rides code can find it by name to ride along
+  train.traverse((o) => { o.userData.dynamic = true; if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  f.add(train, true);
+  // tunnel mouths in the rock at both ends of the stage track; a car that has
+  // gone into one is hidden
+  const mouth = ow / 2 - 3;
+  for (const s of [-1, 1]) {
+    f.box(1.2, 7, 6.4, dark(), s * (mouth + 0.6), 0.6, tz);
+    addRock(f, rockMass(4, 10, 5, 70 + s, { snow: 0.3 }), s * (mouth + 3.2), 0.6, tz - 1.5);
+  }
+  const exitX = mouth + 12, enterX = -mouth - 9;
+  let tx = 0, wait = 10;
   // rail fence across the stage (p.63)
   for (let x = -ow / 2 + 1; x <= ow / 2 - 1; x += 2.4) f.box(0.25, 3.4, 0.25, mat('#3c2f24'), x, 0.6, tz + 4);
   for (const y of [2.2, 3.8]) f.box(ow - 2, 0.25, 0.2, mat('#3c2f24'), 0, y, tz + 4);
@@ -170,6 +198,18 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   const peaks: [number, number, number, number][] = [[-8, -D * 0.05, 22, 46], [10, -D * 0.22, 18, 38], [-4, -D * 0.38, 16, 30]];
   for (const [mx, mz, r, h] of peaks) mountain(f, r, h, mx, H - 6, mz);
   f.finish();
+  return {
+    update(dt: number) {
+      if (wait > 0) { wait -= dt; return; }
+      const v = tx < 0 ? Math.max(1.2, Math.min(7, -tx * 0.6)) : Math.min(7, 1.5 + tx * 0.5); // ease into and out of the platform
+      const before = tx;
+      tx += v * dt;
+      if (before < 0 && tx >= 0) { tx = 0; wait = 12; }
+      if (tx > exitX) { tx = enterX; wait = 4; }
+      train.position.x = tx;
+      for (const c of cars) c.g.visible = Math.abs(c.cx + tx) < mouth - 2.6;
+    },
+  };
 }
 
 /** Painted rock mountain over the scenic railway shed, craggy like the Great Divide's. */
