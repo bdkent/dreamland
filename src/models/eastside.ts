@@ -300,17 +300,23 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
         f.box(1.4, 3, 0.3, dark(), tx, 18, z + 1.2);
       }
       // the mast, its yards and the square sail
-      const mx = x, mz = z + 1.2, mTop = H + 18;
-      f.cyl(0.35, 0.5, mTop - 12, mat('#d9cfbb'), mx, 12, mz - 0.6, 8);
-      const sailGeo = new THREE.PlaneGeometry(15, 15, 6, 6);
+      const mx = x, mz = z + 1.6, mTop = H + 22;
+      f.cyl(0.35, 0.5, mTop - 12, mat('#d9cfbb'), mx, 12, mz - 1.2, 8);
+      const sailGeo = new THREE.PlaneGeometry(1, 1, 8, 8);
       const sp = sailGeo.attributes.position;
-      for (let i = 0; i < sp.count; i++) sp.setZ(i, 1.4 * Math.cos((sp.getX(i) / 15) * Math.PI) * (0.6 + 0.4 * Math.cos((sp.getY(i) / 15) * Math.PI)));
+      for (let i = 0; i < sp.count; i++) {
+        const u = sp.getX(i), v = sp.getY(i); // -0.5..0.5
+        const wv = 17 - (v + 0.5) * 6; // tapers toward the head
+        sp.setX(i, u * wv);
+        sp.setY(i, v * 17);
+        sp.setZ(i, 2.4 * Math.cos(u * Math.PI) * (0.5 + 0.5 * Math.cos(v * Math.PI)));
+      }
       sailGeo.computeVertexNormals();
-      f.mesh(sailGeo, new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), mx, H + 2, mz);
-      for (const y of [H - 5.8, H + 9.8]) {
-        const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 17, 6), mat('#d9cfbb'));
+      f.mesh(sailGeo, new THREE.MeshStandardMaterial({ color: '#e6dfcd', roughness: 0.95, side: THREE.DoubleSide }), mx, H + 4, mz);
+      for (const [y, l] of [[H - 4.5, 18], [H + 12.5, 12.5]] as [number, number][]) {
+        const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, l, 6), mat('#d9cfbb'));
         yard.rotation.z = Math.PI / 2;
-        yard.position.set(mx, y, mz - 0.3);
+        yard.position.set(mx, y, mz - 0.4);
         f.add(yard);
       }
       // rigging from the masthead to the cupolas
@@ -324,7 +330,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       }
       flag(f, mx, mTop, mz - 0.6, 5);
       f.mesh(cartouche(6, 4.4, 0.7), wall, x, 15.2, z + 0.4);
-      for (let k = 1; k < 4; k++) f.box(14, 0.12, 0.1, mat('#b9b0a0'), x, H + 2 - 7.5 + k * 3.75, mz + 1.5); // reef bands on the sail
+      for (let k = 1; k < 4; k++) f.box(16 - k * 1.5, 0.14, 0.1, mat('#a89f8f'), x, H + 4 - 8.5 + k * 4.25, mz + 2.4 * (0.5 + 0.5 * Math.cos((k * 4.25 - 8.5) / 17 * Math.PI)) + 0.1); // reef bands on the sail
       f.solid(x, z - 3, w, 8, 0, mTop);
       break;
     }
