@@ -10,7 +10,7 @@ import type { World } from '../world';
 import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
 import { createAdaptive } from './adaptive';
-import { flushIdle, later } from './idle';
+import { flushIdle, idleTick, later } from './idle';
 import { lodReady, makeLod } from './lod';
 import { buildCrowd } from './crowd';
 import { buildFlags } from './flags';
@@ -181,7 +181,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       });
     },
     update(dt, viewer) {
-      if (dt > 0) adaptive.tick();
+      if (dt > 0) { adaptive.tick(); idleTick(); }
       atm.update(dt, viewer);
       water.update(dt);
       crowd.update(dt, viewer);

@@ -213,14 +213,15 @@ function alpsPanorama() {
   panoTex.colorSpace = THREE.SRGBColorSpace;
   panoTex.anisotropy = 4;
   const tex = panoTex;
-  // Shading the ranges pixel by pixel takes a while: paint after the first frame.
+  const sky = g.createLinearGradient(0, 0, 0, Ht * 0.7);
+  sky.addColorStop(0, '#9fb7cf'); sky.addColorStop(1, '#e9eef0');
+  g.fillStyle = sky; g.fillRect(0, 0, Wd, Ht);
+  // soft clouds
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 457) % Wd, 60 + ((i * 97) % 120), 120, 22, 0, 0, Math.PI * 2); g.fill(); }
+  // Shading the ranges pixel by pixel takes a while: paint them after the first
+  // frame (the sky above shows until then, never a black canvas).
   later(function* () {
-    const sky = g.createLinearGradient(0, 0, 0, Ht * 0.7);
-    sky.addColorStop(0, '#9fb7cf'); sky.addColorStop(1, '#e9eef0');
-    g.fillStyle = sky; g.fillRect(0, 0, Wd, Ht);
-    // soft clouds
-    g.fillStyle = 'rgba(255,255,255,0.55)';
-    for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 457) % Wd, 60 + ((i * 97) % 120), 120, 22, 0, 0, Math.PI * 2); g.fill(); }
     // Two ranges shaded pixel by pixel from a noise terrain: lit west faces,
     // shadowed east faces, snow lying on the gentler, higher ground, blue haze
     // on the far range.
@@ -240,7 +241,7 @@ function alpsPanorama() {
     ];
     for (const L of layers) {
       for (let x = 0; x < Wd; x++) {
-        if (x % 48 === 47) yield;
+        if (x % 16 === 15) yield;
         const ridge = L.base - L.amp * Math.pow(fbm(x * L.fx, L.seed), 1.6) * 1.9;
         for (let y = Math.max(0, Math.floor(ridge)); y < Ht; y++) {
           const t = (y - ridge) / L.amp;

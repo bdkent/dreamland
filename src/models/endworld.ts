@@ -536,10 +536,13 @@ function stormMural() {
   mural.colorSpace = THREE.SRGBColorSpace;
   const tex = mural;
   // Painted after the first frame, a few rows at a time.
+  // Until it is painted, a plain storm grey rather than a black canvas.
+  g.fillStyle = '#c8c4bc';
+  g.fillRect(0, 0, Wd, Ht);
   later(function* () {
     const img = g.createImageData(Wd, Ht);
     for (let y = 0; y < Ht; y++) {
-      if (y % 24 === 23) yield;
+      if (y % 8 === 7) yield;
       for (let x = 0; x < Wd; x++) {
         const n = fbm(x / 70, y / 45);
         const lit = Math.max(0, fbm(x / 70 + 0.15, y / 45 - 0.2) - n) * 6;

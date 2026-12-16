@@ -37,6 +37,16 @@ export function later(job: () => Generator<unknown, void, unknown>) {
   schedule();
 }
 
+/**
+ * Give queued jobs a slice of this frame (called from the render loop). Idle
+ * callbacks alone come only every 200 ms while the scene animates, which left
+ * jobs half done for many seconds.
+ */
+export function idleTick(ms = 3) {
+  const end = performance.now() + ms;
+  while (jobs.length && performance.now() < end) if (jobs[0].next().done) jobs.shift();
+}
+
 /** Run every queued job to the end now. */
 export function flushIdle() {
   while (jobs.length) if (jobs[0].next().done) jobs.shift();
