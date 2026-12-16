@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
-import { figure, gableRoof, hipRoof, roundArch, scenery, spire, tiled, windowsMat } from './ornament';
+import { figure, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, spire, tiled, turned, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
 // building, the park office and the Scenic Railway shed.
@@ -52,7 +52,7 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
   let x = -W / 2;
   const widths = [16, 13, 18, 12, 15, 14];
   let k = 0;
-  const pavW = 46; // the domed pavilion takes the north end of the front
+  const pavW = 66; // the Orient's arch and small dome take the north end of the front
   const frontEnd = W / 2 - pavW;
   while (x < frontEnd - 4) {
     const w = Math.min(widths[k % widths.length], frontEnd - x);
@@ -101,20 +101,21 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
   f.solid(sx, z - 7, 12, 12, 0, 64);
   flag(f, sx, 70, z - 7, 6, '#c9a23a');
   // --- Domed pavilion at the north end of the front -----------------------------
-  // The 1907 panorama from the Chutes (pan.6a12012) and "The West Walk and
-  // Hippodrome" (3b47618, 1908) show, at the south end of the west walk next to
-  // End of the World, a square pavilion opening to the walk in one great round
-  // arch with a deeply ribbed archivolt and a painted scene inside, under a
-  // ribbed dome on a drum with a lantern and finial; a smaller dome stands
-  // behind it. What show it housed is not known; it is modeled as part of
+  // Ellis' Orient (1907), from the 1907 panorama from the Chutes (pan.6a12012),
+  // "The West Walk and Hippodrome" (3b47618, 1908) and the sharper Staley's
+  // Views (1908) page of the same view, which reads the signs: a front opening
+  // to the walk in one great round arch with a broad studded archivolt and a
+  // painted Eastern scene inside, under a fluted dome with a big urn finial;
+  // north of it a low front under a small fluted dome lettered ELLIS' ORIENT,
+  // then a tall obelisk before End of the World. Modeled on the north end of
   // Lilliputia's walk front.
   {
-    const cx = W / 2 - pavW / 2, pd = 30, ph = 40, R = 16, sy = 20;
+    const aw = 44, cx = W / 2 - aw + aw / 2, pd = 30, ph = 36, R = 19, sy = 14;
     const staff = white();
     const back = z - pd;
-    f.box(pavW, ph, pd - 5, staff, cx, 0, back + (pd - 5) / 2); // body behind the arch recess
+    f.box(aw, ph, pd - 5, staff, cx, 0, back + (pd - 5) / 2); // body behind the arch recess
     for (const s of [-1, 1]) {
-      f.box(pavW / 2 - R, ph, 5, staff, cx + s * (R + (pavW / 2 - R) / 2), 0, z - 2.5); // piers
+      f.box(aw / 2 - R, ph, 5, staff, cx + s * (R + (aw / 2 - R) / 2), 0, z - 2.5); // piers
       f.box(1, sy, 5, staff, cx + s * (R - 0.5), 0, z - 2.5); // recess jambs
     }
     const span = new THREE.Shape();
@@ -124,13 +125,22 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     span.lineTo(-R, ph - sy);
     span.closePath();
     f.mesh(new THREE.ExtrudeGeometry(span, { depth: 5, bevelEnabled: false, curveSegments: 24 }), staff, cx, sy, z - 5);
-    // ribbed archivolt: stepped half-rings running down the jambs
-    for (let k = 0; k < 4; k++) {
-      const r = R + 0.5 + k * 1.1;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.5, 6, 36, Math.PI), trim());
-      ring.position.set(cx, sy, z + 0.2 + k * 0.15);
-      f.add(ring);
-      for (const s of [-1, 1]) f.box(1, sy, 1, trim(), cx + s * r, 0, z - 0.3 + k * 0.15);
+    // broad archivolt: a flat band of staff studded with bulb sockets, a moulding each side
+    {
+      const band = new THREE.Shape();
+      band.moveTo(-R - 3.4, 0);
+      band.absarc(0, 0, R + 3.4, Math.PI, 0, true);
+      band.lineTo(R + 0.2, 0);
+      band.absarc(0, 0, R + 0.2, 0, Math.PI, false);
+      band.closePath();
+      f.mesh(new THREE.ExtrudeGeometry(band, { depth: 1, bevelEnabled: false, curveSegments: 32 }), trim(), cx, sy, z);
+      for (const s of [-1, 1]) f.box(3.2, sy, 1, trim(), cx + s * (R + 1.8), 0, z + 0.5);
+      for (const r of [R + 0.2, R + 3.4]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.35, 5, 40, Math.PI), trim());
+        ring.position.set(cx, sy, z + 1);
+        f.add(ring);
+      }
+      for (let i = 0; i <= 30; i++) { const a = (i / 30) * Math.PI; f.sphere(0.32, mat('#d8cfbd'), cx + Math.cos(a) * (R + 1.8), sy + Math.sin(a) * (R + 1.8), z + 1.1, 6); }
     }
     // painted scene in the recess, the doorway below it
     const sceneM = new THREE.MeshStandardMaterial({ map: scenery('street'), roughness: 0.9 });
@@ -141,12 +151,12 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     sc2.position.set(cx, 9 + (sy - 9) / 2, z - 4.9);
     f.add(sc2);
     f.box(2 * R - 1, 9, 0.3, dark(), cx, 0, z - 4.85);
-    f.bulbPath(Array.from({ length: 25 }, (_, i) => ({ x: cx + Math.cos(Math.PI - (i / 24) * Math.PI) * (R + 4.4), y: sy + Math.sin(Math.PI - (i / 24) * Math.PI) * (R + 4.4) })), z + 0.9, 1.4);
+    f.bulbPath(Array.from({ length: 25 }, (_, i) => ({ x: cx + Math.cos(Math.PI - (i / 24) * Math.PI) * (R + 1.8), y: sy + Math.sin(Math.PI - (i / 24) * Math.PI) * (R + 1.8) })), z + 1.5, 1.4);
     // cornice, corner finials
-    f.box(pavW + 1.5, 1.6, pd + 1.5, trim(), cx, ph, back + pd / 2);
+    f.box(aw + 1.5, 1.6, pd + 1.5, trim(), cx, ph, back + pd / 2);
     for (const sx2 of [-1, 1]) for (const sz of [z - 1, back + 1]) {
-      f.cyl(1, 1.3, 4, staff, cx + sx2 * (pavW / 2 - 1), ph + 1.6, sz, 10);
-      f.sphere(1.3, staff, cx + sx2 * (pavW / 2 - 1), ph + 6.6, sz, 10);
+      f.cyl(1, 1.3, 4, staff, cx + sx2 * (aw / 2 - 1), ph + 1.6, sz, 10);
+      f.sphere(1.3, staff, cx + sx2 * (aw / 2 - 1), ph + 6.6, sz, 10);
     }
     // drum, ribbed dome, lantern and finial
     const dz = back + pd / 2, dr = 13;
@@ -166,21 +176,27 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
       f.add(rib);
     }
     const ly = domeY + dr * 1.2 - 0.5;
-    f.cyl(2.6, 2.6, 5, staff, cx, ly, dz, 12);
-    f.mesh(new THREE.SphereGeometry(3, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), trim(), cx, ly + 5, dz);
-    f.cyl(0.6, 1.2, 4, gold(), cx, ly + 7.5, dz, 8);
-    f.sphere(1.1, gold(), cx, ly + 12, dz, 8);
-    for (let a = 0; a < 28; a++) f.bulb(cx + Math.cos((a / 28) * Math.PI * 2) * (dr + 0.9), ph + 2.6, dz + Math.sin((a / 28) * Math.PI * 2) * (dr + 0.9));
-    f.solid(cx, back + pd / 2, pavW, pd, 0, ly + 13);
-    // the smaller dome behind
-    const sx3 = W / 2 - 12, sz3 = back - 14;
-    f.box(20, 24, 20, staff, sx3, 0, sz3);
-    f.box(21, 1.2, 21, trim(), sx3, 24, sz3);
-    const d2 = new THREE.Mesh(new THREE.SphereGeometry(8.5, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e8e2d4'));
-    d2.position.set(sx3, 25.2, sz3);
+    f.mesh(turned([[0.01, 0], [2.2, 0], [2.6, 1], [1.4, 2.2], [1.2, 3], [2.8, 4.6], [3.2, 6.4], [2.6, 8.2], [1.2, 9], [0.6, 10.4], [1, 11.4], [0.01, 12]], 14), staff, cx, ly - 0.5, dz);
+    f.solid(cx, back + pd / 2, aw, pd, 0, ly + 12);
+    // the ELLIS' ORIENT front under its small fluted dome
+    const ox = W / 2 - 11, ow = 21, oh = 20;
+    f.box(ow, oh, 14, staff, ox, 0, z - 7);
+    f.box(ow + 1, 1, 15, trim(), ox, oh, z - 7);
+    f.box(9, 9, 0.3, dark(), ox, 0, z + 0.05);
+    sign(f, "ELLIS' ORIENT", ow - 4, 2, ox, oh - 4.5, z + 0.1, { bg: '#2d2620', fg: '#f2e2b0', font: 'italic bold 80px Georgia, serif' });
+    f.cyl(7.5, 7.5, 2, staff, ox, oh + 1, z - 7, 24);
+    const d2 = new THREE.Mesh(ribbedGlobe(7.4, 16), mat('#e8e2d4'));
+    d2.scale.y = 0.9;
+    d2.position.set(ox, oh + 3, z - 7);
     f.add(d2);
-    f.sphere(0.9, gold(), sx3, 34.4, sz3, 8);
-    f.solid(sx3, sz3, 20, 20, 0, 35);
+    f.cyl(0.4, 1, 4, gold(), ox, oh + 9, z - 7, 8);
+    f.solid(ox, z - 7, ow, 14, 0, oh + 12);
+    // the obelisk between the Orient and End of the World
+    const obx = W / 2 + 6.5;
+    f.box(6, 3, 6, staff, obx, 0, z - 4);
+    f.mesh(new THREE.CylinderGeometry(1.6 * Math.SQRT2, 2.6 * Math.SQRT2, 44, 4, 1).rotateY(Math.PI / 4), staff, obx, 25, z - 4);
+    f.mesh(new THREE.ConeGeometry(1.6 * Math.SQRT2, 4, 4).rotateY(Math.PI / 4), staff, obx, 49, z - 4);
+    f.solid(obx, z - 4, 6, 6, 0, 51);
   }
 
   // --- The village inside: lanes, a square and a town hall ---------------------
