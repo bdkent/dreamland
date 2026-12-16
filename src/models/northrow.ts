@@ -31,7 +31,10 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   // the arena drum behind the front range
   const r = Math.min(W, D) / 2 - 2;
   const dz = -fd / 2 + 2;
-  f.cyl(r, r, 40, mat('#ece5d5'), 0, 0, dz, 48);
+  // the drum wall, open at the front where the passage from the doors comes in (bostockArena)
+  const gapA = 7 / r;
+  f.mesh(new THREE.CylinderGeometry(r, r, 40, 48, 1, true, gapA, Math.PI * 2 - gapA * 2), mat('#ece5d5'), 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(r, r, 30, 6, 1, true, -gapA, gapA * 2), mat('#ece5d5'), 0, 25, dz);
   f.mesh(new THREE.ConeGeometry(r + 2, 22, 48), mat('#8f8676'), 0, 51, dz);
   f.cyl(6, 6, 6, white(), 0, 60, dz, 16);
   f.mesh(new THREE.SphereGeometry(6.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white(), 0, 66, dz);
@@ -43,6 +46,7 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   }
   // pilasters round the drum
   for (let i = 0; i < 32; i++) {
+    if (i === 8) continue; // the passage
     const a = (i / 32) * Math.PI * 2;
     f.box(2, 38, 1, cream, Math.cos(a) * (r + 0.3), 0, dz + Math.sin(a) * (r + 0.3), -a + Math.PI / 2);
   }
@@ -213,7 +217,9 @@ function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number
   const wallIn = r - 1;
   const plaster = mat('#e4dccb', { side: THREE.BackSide });
   // inner face of the drum and the underside of the roof
-  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true), plaster, 0, 20, dz);
+  const gapIn = 7 / wallIn;
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 40, 64, 1, true, gapIn, Math.PI * 2 - gapIn * 2), plaster, 0, 20, dz);
+  f.mesh(new THREE.CylinderGeometry(wallIn, wallIn, 30, 6, 1, true, -gapIn, gapIn * 2), plaster, 0, 25, dz);
   f.mesh(new THREE.CylinderGeometry(6, wallIn, 20, 64, 1, true), mat('#cfc4ae', { side: THREE.BackSide }), 0, 50, dz);
   // radiating roof timbers under the cone
   for (let i = 0; i < 24; i++) {
