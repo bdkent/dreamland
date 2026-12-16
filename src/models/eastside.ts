@@ -109,7 +109,13 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
     const niche = mat('#c4baa6');
     f.box(w - 5, h - 22, 0.6, niche, x, 18, z + 1.05);
     f.mesh(new THREE.CircleGeometry((w - 5) / 2, 16, 0, Math.PI), niche, x, h - 4, z + 1.06);
-    for (let y = 24; y < h - 8; y += 9) f.box(w - 8, 4.5, 0.3, dark(), x, y, z + 1.4);
+    // p.68: a pair of small arched windows low in the niche, a tall open arched bay near the top with a sill
+    const archG = (aw: number, ah: number, ax: number, ay: number) => new THREE.ShapeGeometry(new THREE.Shape(roundArch(aw, ah, ax, ay)));
+    for (const s of [-1, 1]) f.mesh(archG(1.8, 4.6, x + s * 1.6, 25), dark(), 0, 0, z + 1.4);
+    f.mesh(archG(w - 9, Math.min(18, h - 46), x, h - 6 - Math.min(18, h - 46)), dark(), 0, 0, z + 1.4);
+    f.box(w - 8, 1.6, 1.6, trim(), x, h - 6 - Math.min(18, h - 46), z + 1.6);
+    for (let k = 0; k < 6; k++) f.mesh(turned([[0.3, 0], [0.45, 0.6], [0.25, 1.2], [0.4, 1.8], [0.01, 2]], 6), trim(), x - (w - 10) / 2 + k * (w - 10) / 5, h - 4.4 - Math.min(18, h - 46), z + 1.9);
+    f.box(w - 8, 0.4, 0.8, trim(), x, h - 2.4 - Math.min(18, h - 46), z + 1.9);
     f.box(w + 1.6, 1.2, w + 1.6, trim(), x, h - 4 + (w - 5) / 2 + 1, z - w / 2 + 1);
     const top = h - 4 + (w - 5) / 2 + 2.2;
     if (twin) {

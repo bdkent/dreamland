@@ -409,7 +409,7 @@ export function bulbText(text: string, height: number, spacing = 1.3, maxWidth =
  * back at z = 0). Centered on x = 0, baseline at y = 0, cap height `height`.
  */
 export function reliefText(text: string, height: number, depth = 0.5, opts: { font?: string; maxWidth?: number; res?: number } = {}) {
-  const res = opts.res ?? Math.max(0.12, height / 22); // feet per cell
+  const res = opts.res ?? Math.max(0.08, height / 40); // feet per cell
   const px = 1 / res;
   const family = opts.font ?? 'bold {S}px Georgia, "Times New Roman", serif';
   const size = Math.round(height * px * 1.38);
