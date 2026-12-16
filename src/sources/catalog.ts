@@ -10,6 +10,8 @@
 //   3. Add an entry below. `near` ties it to BLOCKS ids in src/siteplan.ts (or the
 //      landmarks 'tower', 'lagoon', 'chutes'); `from` is where the camera stood, as
 //      best we can tell, for "Stand where it was taken". Leave `from` out if unknown.
+//      Check a spot against its photo with tools/photo-spots.cjs (all spots were re-fitted
+//      to the model on 2026-12-16; re-run it when buildings move).
 // The viewer (src/sources/viewer.ts) picks entries up automatically.
 
 export type SourceKind = 'photograph' | 'stereograph' | 'print' | 'postcard' | 'map' | 'drawing';
@@ -74,7 +76,7 @@ export const SOURCES: SourceImage[] = [
     rights: 'Public domain. The Eugene Wemlinger photograph collection is held jointly by the Brooklyn Museum and Brooklyn Public Library; BPL’s Center for Brooklyn History marks its Wemlinger prints “Public domain” (e.g. “Dreamland entrance”, 1909, bklynlibrary.org item 19d4798a).',
     note: 'The pointed arch with the colossal winged figure, the sunburst and DREAMLAND sign on the crown, and Creation’s plain wall with the HUNTER RYE billboard to the right. The model’s entrance, angel and Creation front follow this photograph.',
     near: ['entrance', 'creation'],
-    from: { x: 30, y: 0, z: -38, yaw: S + 0.62, pitch: 0.12, fov: 52 },
+    from: { x: 50, y: 0, z: -60, yaw: 3.68, pitch: 0.18, fov: 62 },
     topic: 'exteriors',
   },
   {
@@ -89,7 +91,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The first entrance (1904): a proscenium-like frontispiece with columns and a sculpture group on top, before the winged Creation arch replaced it in 1905. Title supplied here; the negative carries none.',
     near: ['entrance'],
-    from: { x: 95, y: 0, z: -40, yaw: S, pitch: 0.1, fov: 50 },
+    from: { x: 95, y: 0, z: -62, yaw: S, pitch: 0.15, fov: 60 },
     topic: 'exteriors',
   },
   {
@@ -104,7 +106,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'Bostock’s animal show: a triumphal-arch front with a deep coffered half-dome, lion groups on top and elephants at the door. The model’s arena front is read from this view.',
     near: ['bostock'],
-    from: { x: -17, y: 0, z: 285, yaw: N, pitch: 0.12, fov: 55 },
+    from: { x: -55, y: 0, z: 300, yaw: -0.4, pitch: 0.22, fov: 58 },
     topic: 'exteriors',
   },
 
@@ -121,7 +123,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'From the top of the Chutes looking north: the slides in the foreground, the lake, the footbridge, the Beacon Tower, the airship tower to its right and the Japanese pagoda on the right. The best single view of the park’s layout.',
     near: ['chutes', 'lagoon', 'tower'],
-    from: { x: 0, y: 96, z: 1112, yaw: N, pitch: -0.12, fov: 45 },
+    from: { x: 25, y: 96, z: 1115, yaw: N, pitch: -0.12, fov: 56 },
     topic: 'exteriors',
   },
   {
@@ -136,7 +138,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'Another view from the Chutes: the slide track runs down to the lake, with the tower beyond. The Pompeii colonnade and the bathing pavilion are at the edges.',
     near: ['chutes', 'lagoon', 'tower', 'pompeii', 'bathing'],
-    from: { x: 10, y: 80, z: 1060, yaw: N, pitch: -0.18, fov: 45 },
+    from: { x: 22, y: 90, z: 1100, yaw: 0.04, pitch: -0.2, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -151,7 +153,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'Looking south from high on the tower in the first season: the lake, the Chutes running out over the beach, the pier with the ballroom, and the circus ring at the head of the lake.',
     near: ['tower', 'lagoon', 'chutes', 'ballroom'],
-    from: { x: 0, y: 260, z: 446, yaw: S, pitch: -0.45, fov: 40 },
+    from: { x: 40, y: 120, z: 470, yaw: 2.85, pitch: -0.4, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -166,7 +168,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The west walk looking north to the Beacon Tower, with Lilliputia’s steep roofs on the left and the lakeside balustrade and globe lamps on the right.',
     near: ['tower', 'lilliputia', 'lagoon'],
-    from: { x: -86, y: 0, z: 780, yaw: -0.2, pitch: 0.16, fov: 55 },
+    from: { x: -75, y: 12, z: 770, yaw: -0.2, pitch: 0.1, fov: 58 },
     topic: 'exteriors',
   },
   {
@@ -181,7 +183,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'A wider view up the west walk to the tower: Lilliputia on the left, a carved lion on its ball at the right, and the Venice and Switzerland fronts far across the lake.',
     near: ['tower', 'lilliputia', 'venice', 'switzerland'],
-    from: { x: -80, y: 0, z: 730, yaw: -0.22, pitch: 0.1, fov: 50 },
+    from: { x: -75, y: 12, z: 760, yaw: -0.17, pitch: 0.08, fov: 54 },
     topic: 'exteriors',
   },
   {
@@ -196,7 +198,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'The first season seen from the same walk: the tower, Lilliputia’s towers on the left and a lion on a globe at the balustrade.',
     near: ['tower', 'lilliputia'],
-    from: { x: -75, y: 0, z: 700, yaw: -0.2, pitch: 0.12, fov: 50 },
+    from: { x: -78, y: 10, z: 775, yaw: -0.2, pitch: 0.06, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -211,7 +213,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The Beacon Tower outlined in bulbs and reflected in the lake. The night mode’s bulb lines and mirror lake are tuned against this exposure.',
     near: ['tower', 'lagoon'],
-    from: { x: 0, y: 14, z: 730, yaw: N, pitch: 0.22, fov: 58 },
+    from: { x: 0, y: 12, z: 750, yaw: N, pitch: 0.15, fov: 57 },
     topic: 'exteriors',
   },
   {
@@ -226,7 +228,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The tower and the long lit fronts of the west side at night, seen across the lake.',
     near: ['tower', 'lagoon'],
-    from: { x: 45, y: 0, z: 760, yaw: 0.35, pitch: 0.12, fov: 50 },
+    from: { x: 55, y: 12, z: 752, yaw: 0.36, pitch: 0.12, fov: 60 },
     topic: 'exteriors',
   },
   {
@@ -241,7 +243,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'Tables and parasols at the foot of the Beacon Tower, with the open-air stage. Shows how close the café crowd sat to the tower base.',
     near: ['tower'],
-    from: { x: 30, y: 0, z: 510, yaw: 0.3, pitch: 0.2, fov: 55 },
+    from: { x: 75, y: 0, z: 330, yaw: 2.6, pitch: 0.22, fov: 55 },
     topic: 'exteriors',
   },
 
@@ -271,7 +273,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'Opening season, from the top of the Chutes: a boat on the slide in front, the lake with its balustrade and lamp columns, the tower, the airship tower and the Japanese pagoda on the right, and the west side’s low gabled buildings on the left.',
     near: ['chutes', 'lagoon', 'tower', 'japanese'],
-    from: { x: 0, y: 96, z: 1112, yaw: N, pitch: -0.15, fov: 50 },
+    from: { x: 28, y: 96, z: 1115, yaw: 0.03, pitch: -0.15, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -286,7 +288,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'Left half of the card. The tower straight ahead over the lake, boats waiting at the top of the slide in the foreground, the Bostock arena and Surf Avenue hotels beyond.',
     near: ['chutes', 'lagoon', 'tower'],
-    from: { x: 0, y: 96, z: 1100, yaw: N, pitch: -0.12, fov: 40 },
+    from: { x: 6, y: 98, z: 1118, yaw: -0.03, pitch: -0.14, fov: 34 },
     topic: 'exteriors',
   },
   {
@@ -345,7 +347,7 @@ export const SOURCES: SourceImage[] = [
     rights: 'Public domain. The Eugene Wemlinger photograph collection is held jointly by the Brooklyn Museum and Brooklyn Public Library; BPL marks its Wemlinger prints “Public domain”.',
     note: 'The museum catalogues it as Luna Park, but it is the Dreamland tower seen from the lake: the eagle reliefs and latticed windows up the shaft, the crowning eagle, the arched base with statues in the spandrels, the colonnade of globe-topped columns either side, and Hell Gate’s lighthouse-like spire at far left. The sharpest close view of the tower’s ornament.',
     near: ['tower', 'lagoon', 'hellgate'],
-    from: { x: 12, y: 12, z: 540, yaw: N, pitch: 0.3, fov: 45 },
+    from: { x: 5, y: 12, z: 680, yaw: N, pitch: 0.36, fov: 48 },
     topic: 'exteriors',
   },
 
@@ -362,7 +364,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'A boat hitting the water under the footbridge, the double slide behind and the landing stage in the foreground.',
     near: ['chutes', 'lagoon'],
-    from: { x: 8, y: 0, z: 640, yaw: S, pitch: 0.05, fov: 45 },
+    from: { x: -5, y: 0, z: 600, yaw: S, pitch: 0.08, fov: 45 },
     topic: 'exteriors',
   },
   {
@@ -377,7 +379,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The same view a moment apart: the pagoda on the left, the slide and the footbridge with its column lamps.',
     near: ['chutes', 'lagoon', 'japanese'],
-    from: { x: 8, y: 0, z: 640, yaw: S, pitch: 0.05, fov: 45 },
+    from: { x: -5, y: 0, z: 600, yaw: S, pitch: 0.08, fov: 45 },
     topic: 'exteriors',
   },
 
@@ -393,7 +395,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'Left half. A boatman with his pole on the landing stage, facing the foot of the slide: the twin chutes, the arched footbridge with its lamp columns, and the iron lattice mast.',
     near: ['chutes', 'lagoon'],
-    from: { x: 8, y: 0, z: 660, yaw: S, pitch: 0.08, fov: 40 },
+    from: { x: 5, y: 0, z: 600, yaw: S, pitch: 0.1, fov: 42 },
     topic: 'exteriors',
   },
 
@@ -410,7 +412,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The east walk’s small shows: a castle front, a Moorish front with onion domes and an open stage, with the airship tower rising behind.',
     near: ['shows', 'boys-in-blue', 'bostock'],
-    from: { x: 75, y: 0, z: 400, yaw: N + 0.35, pitch: 0.1, fov: 55 },
+    from: { x: 75, y: 0, z: 520, yaw: 0.45, pitch: 0.12, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -425,7 +427,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'A halftone looking south down the east walk: show fronts on the left, the lake’s walk and the Chutes on the right, the pagoda and the sea beyond.',
     near: ['shows', 'flames', 'japanese', 'chutes'],
-    from: { x: 105, y: 30, z: 450, yaw: S + 0.25, pitch: -0.15, fov: 50 },
+    from: { x: 70, y: 35, z: 480, yaw: 3.24, pitch: -0.25, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -440,7 +442,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'Looking along the Fighting the Flames front from the footbridge: FLAMES in bulb letters, the globe-topped towers and awnings, with the lake on the left.',
     near: ['flames', 'lagoon'],
-    from: { x: 50, y: 14, z: 730, yaw: -0.45, pitch: 0.05, fov: 50 },
+    from: { x: 62, y: 12, z: 700, yaw: -0.4, pitch: 0.05, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -469,7 +471,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The five-tier Japanese pagoda over the AIR SHIP entrance, with the south tower of Fighting the Flames at the left edge. This is why the model puts the Japanese building just south of Flames.',
     near: ['skating', 'japanese', 'flames'],
-    from: { x: 35, y: 0, z: 716, yaw: E, pitch: 0.18, fov: 58 },
+    from: { x: 35, y: 12, z: 705, yaw: E, pitch: 0.18, fov: 62 },
     topic: 'exteriors',
   },
 
@@ -485,7 +487,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'A halftone looking north up the east walk from high up, with the tower on the left: the long boardwalk, the lake walk’s railing and the show fronts running toward Surf Avenue.',
     near: ['venice', 'switzerland', 'tower'],
-    from: { x: 95, y: 40, z: 700, yaw: N + 0.1, pitch: -0.25, fov: 45 },
+    from: { x: 85, y: 40, z: 690, yaw: 0.2, pitch: -0.3, fov: 45 },
     topic: 'exteriors',
   },
   {
@@ -530,7 +532,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'The 1904 Submarine Boat ride, built like a warship with turrets and guns. Hell Gate took over this spot in 1905, so the model shows Hell Gate here instead.',
     near: ['hellgate'],
-    from: { x: -60, y: 0, z: 330, yaw: W, pitch: 0.12, fov: 55 },
+    from: { x: -50, y: 12, z: 330, yaw: W, pitch: 0.1, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -545,7 +547,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'The End of the World front: a wall painted with storm clouds, a carved arch with an angel, and two grotto entrances. The caption describes the show inside, after Danté and Doré.',
     near: ['end-of-world'],
-    from: { x: -70, y: 0, z: 470, yaw: W + 0.4, pitch: 0.1, fov: 50 },
+    from: { x: -25, y: 12, z: 585, yaw: 0.85, pitch: 0.08, fov: 55 },
     topic: 'exteriors',
   },
 
@@ -561,7 +563,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'The rarest view: the west walk seen across the lake. The hippodrome track with riders in front, the arcaded lake walk, then the west fronts: a huge round arch under a ribbed dome on the left, a small dome signed ELLIS’ ORIENT, an obelisk, framed panels, and the winged arch of ELLIS’ END OF THE WORLD in the middle (the signs read clearly in the high-resolution copy in *Staley’s Views of Coney Island*, 1908), with the Steeplechase Ferris wheel behind.',
     near: ['end-of-world', 'lilliputia', 'lagoon'],
-    from: { x: 70, y: 30, z: 560, yaw: W, pitch: -0.12, fov: 50 },
+    from: { x: 100, y: 40, z: 560, yaw: W, pitch: -0.18, fov: 45 },
     topic: 'exteriors',
   },
   {
@@ -576,7 +578,7 @@ export const SOURCES: SourceImage[] = [
     rights: PUBLISHED_PD,
     note: 'Looking north up the crowded west walk beside the tower (the eagles on its shaft at right) toward the BOSTOCK sign: a kiosk with a round canopy, a covered pergola along the lake side, and on the left a thatched roof, an Egyptian obelisk and a domed front.',
     near: ['hellgate', 'office', 'bostock', 'tower'],
-    from: { x: -55, y: 18, z: 480, yaw: N - 0.1, pitch: -0.2, fov: 45 },
+    from: { x: -80, y: 18, z: 560, yaw: -0.35, pitch: -0.3, fov: 45 },
     topic: 'exteriors',
   },
 
@@ -663,7 +665,7 @@ export const SOURCES: SourceImage[] = [
     rights: CBH_PD,
     note: 'From high up north of the tower, looking south at night: the tower outlined in bulbs, the café tables on the plaza, the lion on the balustrade, the footbridge and the Chutes light beyond (the verso reads "Lighthouse on the chutes"), FIGHTING THE FLAMES at left, and on the right the domed drum with its spire, which matches Hell Gate.',
     near: ['tower', 'hellgate', 'flames'],
-    from: { x: 0, y: 50, z: 230, yaw: S, pitch: -0.2, fov: 45 },
+    from: { x: -40, y: 100, z: 60, yaw: 3.0, pitch: 0.05, fov: 52 },
     topic: 'exteriors',
   },
 
@@ -680,7 +682,7 @@ export const SOURCES: SourceImage[] = [
     rights: LOC_DET_RIGHTS,
     note: 'Inside the pier ballroom by day: arcades along each side carrying a balcony, a beamed ceiling studded with bulbs, and the orchestra shell at the far end. The walkable ballroom interior follows it.',
     near: ['ballroom'],
-    from: { x: -238, y: 15, z: 1180, yaw: S + 0.12, pitch: 0.12, fov: 55 },
+    from: { x: -180, y: 15, z: 1175, yaw: 3.0, pitch: 0.1, fov: 55 },
     topic: 'interiors',
   },
   {
