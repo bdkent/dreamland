@@ -106,13 +106,32 @@ function body(x: number, y: number, z: number) {
     const [a, ra] = hair[i], [b, rb] = hair[i + 1];
     d = smin(d, cone(x, y, z, a, b, ra, rb), 0.7);
   }
-  // Arms
-  d = smin(d, cone(x, y, z, R_SH, R_EL, 1.2, 0.9), 0.6);
-  d = smin(d, cone(x, y, z, R_EL, R_HA, 0.9, 0.62), 0.4);
-  d = smin(d, cone(x, y, z, L_SH, L_EL, 1.2, 0.9), 0.6);
-  d = smin(d, cone(x, y, z, L_EL, L_HA, 0.9, 0.62), 0.4);
-  d = smin(d, ell(x, y, z, R_HA, [0.95, 0.5, 0.8]), 0.3);
-  d = smin(d, ell(x, y, z, L_HA, [0.8, 0.95, 0.5]), 0.3);
+  // Arms: a rounded upper arm swelling at the biceps, a sharp elbow, and a
+  // forearm that thins to a slender wrist
+  for (const [sh, el, ha] of [[R_SH, R_EL, R_HA], [L_SH, L_EL, L_HA]] as const) {
+    d = smin(d, cone(x, y, z, sh, el, 1.1, 0.72), 0.6);
+    const mid: V3 = [(sh[0] * 0.55 + el[0] * 0.45), (sh[1] * 0.55 + el[1] * 0.45), (sh[2] * 0.55 + el[2] * 0.45) + 0.15];
+    d = smin(d, sph(x, y, z, mid, 0.98), 0.7);
+    d = smin(d, sph(x, y, z, el, 0.66), 0.3);
+    const fm: V3 = [(el[0] * 0.7 + ha[0] * 0.3), (el[1] * 0.7 + ha[1] * 0.3), (el[2] * 0.7 + ha[2] * 0.3)];
+    d = smin(d, cone(x, y, z, el, fm, 0.7, 0.68), 0.3);
+    d = smin(d, cone(x, y, z, fm, ha, 0.68, 0.42), 0.3);
+    // a flat hand laid over the head, its fingers spread into the hair
+    const dir = [HEAD[0] - ha[0], HEAD[1] + 0.8 - ha[1], HEAD[2] - ha[2]];
+    const len = Math.hypot(dir[0], dir[1], dir[2]);
+    const u = [dir[0] / len, dir[1] / len, dir[2] / len];
+    const palm: V3 = [ha[0] + u[0] * 0.7, ha[1] + u[1] * 0.7, ha[2] + u[2] * 0.7];
+    d = smin(d, ell(x, y, z, palm, [0.62, 0.62, 0.62]), 0.3);
+    for (let f = -1.5; f <= 1.5; f += 1) {
+      const side: V3 = [palm[0] + f * 0.28 * u[2], palm[1] + f * 0.3, palm[2] - f * 0.28 * u[0]];
+      const tip: V3 = [side[0] + u[0] * 1.5, side[1] + u[1] * 1.5 + 0.2, side[2] + u[2] * 1.5];
+      d = smin(d, cone(x, y, z, side, tip, 0.2, 0.14), 0.15);
+    }
+  }
+  // collarbones, and the soft modelling of the belly and navel
+  for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.28, 0.24), 0.35);
+  d = smin(d, ell(x, y, z, [0.8, 21.6, 1.0], [2.3, 1.7, 1.6]), 0.9);
+  d = smax(d, -sph(x, y, z, [0.75, 22.4, 2.55], 0.22), 0.15);
   return d;
 }
 
