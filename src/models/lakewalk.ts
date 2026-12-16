@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildCtx, mat } from '../kit';
 import { CHUTES, LAGOON, LAKE_WALK, STAFF_WHITE } from '../siteplan';
+import { lionGeometry } from './lion';
 
 // The raised walkway round the lake.
 //
@@ -105,6 +106,8 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
   // Chutes" and the souvenir plate "Chutes and Bridge".
   const balEdge = laneEdge + 5;
   const lampGlobe = mat('#f3f0e6', { roughness: 0.2 });
+  const lionMat = mat(STAFF_WHITE, { roughness: 0.83 });
+  lionMat.userData.sculpt = true;
   {
     const zc = loopPoint(0).z;
     for (const side of [-1, 1]) {
@@ -126,6 +129,23 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
         put(lampGlobe, new THREE.SphereGeometry(1.7, 16, 12), new THREE.Matrix4().makeTranslation(cx, deckY + 29.2, z));
         bulbs.add(cx, deckY + 29.2, z);
         solid(cx, z, 3.2, 3.2, deckY, deckY + 30);
+      }
+      // Staff lions rearing on great balls at the ends of the bridge, with
+      // shields (LoC 4a12421), and the stone balustrade carried out to them
+      for (const sx of [-1, 1]) {
+        const lx = LAGOON.x + sx * balEdge * 1.45;
+        const from = LAGOON.x + sx * (balEdge + 1.6);
+        ctx.balusters.run(ctx.root, white, Math.min(from, lx - sx * 1.6), z, Math.max(from, lx - sx * 1.6), z, deckY, 1.3);
+        boxAt(white, 3.0, 4.2, 3.0, lx, deckY + 2.1, z, 0);
+        boxAt(trim, 3.5, 0.5, 3.5, lx, deckY + 4.45, z, 0);
+        put(white, new THREE.SphereGeometry(1.6, 18, 12), new THREE.Matrix4().makeTranslation(lx, deckY + 6.2, z));
+        const lion = new THREE.Mesh(lionGeometry(), lionMat);
+        lion.position.set(lx, deckY + 7.55, z);
+        lion.rotation.y = side < 0 ? Math.PI : 0;
+        lion.scale.setScalar(0.95);
+        lion.castShadow = lion.receiveShadow = true;
+        ctx.root.add(lion);
+        solid(lx, z, 3, 3, deckY, deckY + 14);
       }
     }
   }
