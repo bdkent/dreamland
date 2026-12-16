@@ -3,6 +3,7 @@ import { ridersMesh } from '../look/crowd';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { eye, registerRide } from '../rides';
 import { later } from '../look/idle';
 import { band, body, dark, facingFor, gold, trim, white } from './common';
 import { addRock, figure, gableRoof, reliefText, rockMass, solidShape, turned } from './ornament';
@@ -197,6 +198,27 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   // Alpine peaks built up over the long shed behind
   const peaks: [number, number, number, number][] = [[-8, -D * 0.05, 22, 46], [10, -D * 0.22, 18, 38], [-4, -D * 0.38, 16, 30]];
   for (const [mx, mz, r, h] of peaks) mountain(f, r, h, mx, H - 6, mz);
+  // The visitor's seat (see src/rides.ts): the front of the leading car, looking
+  // ahead and half out over the stage, as its riders face. The trip ends as that car goes into the right-hand
+  // tunnel; the scenic railway beyond it is not modeled.
+  let trip = false;
+  const seat = eye(train, cars[2].cx + 3.0, 5.1, 0.4, -0.75 * Math.PI); // at the front of the car, ahead of its riders, half turned out to the stage front like them
+  {
+    // stand out on the walk, looking in at the platform through the proscenium
+    const stand = f.w(-6, 0, z + 12), look = f.w(-6, 0, tz);
+    const yaw = Math.atan2(stand.x - look.x, stand.z - look.z); // facing the train
+    registerRide({
+      id: 'switzerland',
+      name: 'Coasting Through Switzerland',
+      note: 'Out of the mountain, across the Alpine stage past the chalet, and back in.',
+      board: [{ x: stand.x, y: f.base, z: stand.z, r: 16 }],
+      stand: { x: stand.x, y: f.base, z: stand.z, yaw },
+      exit: { x: stand.x, y: f.base, z: stand.z, yaw },
+      // in from the left-hand tunnel, a stop at the platform, then off into the right-hand one
+      begin() { tx = -mouth - cars[2].cx - 2; wait = 1; trip = true; train.position.x = tx; },
+      seat: () => (trip ? seat : null),
+    });
+  }
   f.finish();
   return {
     update(dt: number) {
@@ -206,6 +228,7 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
       tx += v * dt;
       if (before < 0 && tx >= 0) { tx = 0; wait = 12; }
       if (tx > exitX) { tx = enterX; wait = 4; }
+      if (tx > 0 && cars[2].cx + 3 + tx > mouth + 1) trip = false;
       train.position.x = tx;
       for (const c of cars) c.g.visible = Math.abs(c.cx + tx) < mouth - 2.6;
     },

@@ -31,7 +31,7 @@ npm run perf       # draw-call and triangle budget check (docs/performance.md)
 | L | Building labels |
 | M | Map |
 | E | Ride the Beacon Tower elevator (stand at the tower's foot) |
-| R | Ride the attraction you are standing at (Chutes top deck, Air Ships station, Miniature Railway station, Hell Gate front, Creation doorway); R again to get off. Go To → Rides boards from anywhere |
+| R | Ride the attraction you are standing at (Chutes top deck, Air Ships station, Miniature Railway station, Hell Gate front, Creation doorway, Venice moorings inside the canal hall, Switzerland front); R again to get off. Go To → Rides boards from anywhere |
 | 1–6 | Jump to a viewpoint |
 
 On a phone or tablet: double-tap any spot to walk there, drag to look around, or steer with the joystick in the bottom-left corner.

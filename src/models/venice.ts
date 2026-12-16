@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { eye, registerRide } from '../rides';
 import { ridersMesh } from '../look/crowd';
 import { band, dark, facingFor, gold, white } from './common';
 import { archBand, cuspedOgee, pierced, pointedArch, quatrefoil, reliefText, solidShape, tiled, turned, veniceBackdrop } from './ornament';
@@ -314,15 +315,35 @@ function buildCanalHall(f: Frame, hallW: number, z0: number, z1: number) {
     f.add(g, true);
     return { g, s: i * (hi - lo) * 1.1, lane: i ? 4.2 : -3.4 };
   });
-  let t = 0;
+  // The visitor rides gondola 0 (see src/rides.ts), seated ahead of its two
+  // passengers: up the canal from the moorings and back again.
+  let t = 0, trip = -1;
+  const seat = eye(boats[0].g, 0, 4.2, 0.2);
+  {
+    const quayX = -(canalW / 2 + 3);
+    const at = f.w(quayX, 0, hi + 4), ahead = f.w(quayX, 0, hi - 10);
+    const yaw = Math.atan2(at.x - ahead.x, at.z - ahead.z); // looking up the canal
+    registerRide({
+      id: 'venice',
+      name: 'Canals of Venice',
+      note: 'By gondola up the canal under the balconies, and back.',
+      board: [{ x: at.x, y: f.base, z: at.z, r: 14 }],
+      stand: { x: at.x, y: f.base, z: at.z, yaw },
+      exit: { x: at.x, y: f.base, z: at.z, yaw },
+      begin() { boats[0].s = 0; trip = 0; },
+      seat: () => (trip >= 0 && trip < (hi - lo) * 2 - 1 ? seat : null),
+    });
+  }
   return (dt: number) => {
     t += dt;
+    if (trip >= 0) trip += dt * 2.2;
     const span = hi - lo;
     for (const b of boats) {
       b.s = (b.s + dt * 2.2) % (span * 2);
       const fwd = b.s < span; // northward (-z) on the way out, back on the other lane
       const zz = fwd ? hi - b.s : lo + (b.s - span);
-      b.g.position.set(fwd ? b.lane : -b.lane, 0.05 + Math.sin(t * 1.3 + b.lane) * 0.06, zz);
+      b.g.position.set(fwd ? -Math.abs(b.lane) : Math.abs(b.lane), // up one side, back down the other, so they pass in opposite lanes
+         0.05 + Math.sin(t * 1.3 + b.lane) * 0.06, zz);
       b.g.rotation.y = fwd ? 0 : Math.PI;
       b.g.rotation.z = Math.sin(t * 0.9 + b.lane) * 0.015;
     }
