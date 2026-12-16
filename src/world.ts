@@ -3,6 +3,7 @@ import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, m
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
+import { buildAirships } from './models/airships';
 import { buildPlacards } from './interiors';
 import { buildChutes } from './models/chutes';
 import { seatedLion } from './models/ornament';
@@ -275,41 +276,9 @@ export function buildWorld(): World {
   // --- Beacon Tower ---------------------------------------------------------
   labels.push({ sprite: buildTower(ctx), block: null });
 
-  // --- Maxim's captive airships (1905), just north of the tower -------------
-  const airships = new THREE.Group();
-  airships.userData.dynamic = true; // turned in update(); see src/look/batch.ts
-  {
-    const { x, z } = AIRSHIP;
-    const steel = mat('#5d5a55', { metalness: 0.5, roughness: 0.6 });
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 152, 6), steel);
-      leg.position.set(x + sx * 8, 75, z + sz * 8);
-      leg.rotation.set(sz * -0.04, 0, sx * 0.04);
-      leg.castShadow = true;
-      root.add(leg);
-      solid(x + sx * 10, z + sz * 10, 2.5, 2.5, 0, 150);
-    }
-    for (let y = 25; y <= 150; y += 25) {
-      const k = 1 - (y / 150) * 0.35;
-      root.add(box(17 * k, 1, 17 * k, steel, x, y, z));
-    }
-    root.add(box(20, 1.5, 20, white, x, 150, z));
-    bulbs.line({ x, y: 0, z: z - 4.3 }, { x, y: 150, z: z - 2.6 }, 2);
-    airships.position.set(x, 120, z);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(60, 0.6, 0.6), mat('#555'));
-      arm.position.set(Math.cos(a) * 30, 25, Math.sin(a) * 30);
-      arm.rotation.y = -a;
-      airships.add(arm);
-      const ship = new THREE.Mesh(new THREE.CapsuleGeometry(2.5, 12, 4, 10), mat('#c9c2ae'));
-      ship.rotation.z = Math.PI / 2;
-      ship.rotation.y = -a + Math.PI / 2;
-      ship.position.set(Math.cos(a) * 58, -10, Math.sin(a) * 58);
-      airships.add(ship);
-    }
-    root.add(airships);
-  }
+  // --- The Air Ships (1905), just north of the tower: src/models/airships.ts
+  const airships = buildAirships(ctx);
+  animated.push(airships.update);
 
   // --- Shoot-the-Chutes -----------------------------------------------------
   const chutes = buildChutes(ctx);
@@ -463,6 +432,7 @@ export function buildWorld(): World {
     beam.visible = night;
     sun.visible = !night;
     for (const l of nightLights) l.visible = night;
+    airships.setNight(night);
     for (const m of nightTinted) {
       if (m === gold || noGlow.has(m)) continue;
       m.emissive.copy(night ? nightEmissive : new THREE.Color(0));
@@ -486,7 +456,6 @@ export function buildWorld(): World {
   function update(dt: number) {
     t += dt;
     beamPivot.rotation.y = t * 0.35;
-    airships.rotation.y = t * 0.25;
     for (const fn of animated) fn(dt);
   }
 
