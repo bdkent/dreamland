@@ -615,6 +615,7 @@ export const SOURCES: SourceImage[] = [
     rights: CBH_PD,
     note: 'The incubator building’s front: a brick ground floor with round-arched windows and a pointed-arch door lettered INFANT INCUBATORS WITH LIVING INFANTS, a half-timbered upper storey with tiled roofs, a steep central gable with a stork and a baby in a niche, a chimney, and a big hanging INFANT INCUBATORS sign. Nurses and staff stand at the door beside a ticket box.',
     near: ['incubators'],
+    from: { x: -215, y: 0, z: 300, yaw: 0.25, pitch: 0.18, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -720,6 +721,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The tower close up in its first season: eagle finial, open belvedere, three tiers of tall grilled windows with spread-eagle badges, and the arched passage at its foot. The colonnade and lion pedestals of the lake front run off to the right; a pagoda-roofed kiosk stands at left.',
     near: ['tower'],
+    from: { x: 0, y: 12, z: 750, yaw: N, pitch: 0.33, fov: 60 },
     topic: 'exteriors',
   },
   {
@@ -734,6 +736,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The east promenade looking south along the Fighting the Flames front: FIGHTING and FLAMES in big letters, a row of fireman statues on brackets above an open colonnade, a tall arched entrance tower with ball finials, and fire-helmet ornaments along the cresting. The balustraded ramp down to the lake walk is in the foreground, and the Japanese pagoda rises beyond. "Seeing Coney Island" (1904) gives the front as 250 ft long, 50 ft deep, fourteen booths between Ionic columns, each column topped by a fireman, with a gilt-ball pylon at each end.',
     near: ['flames', 'japanese', 'lagoon'],
+    from: { x: 75, y: 10, z: 490, yaw: 3.35, pitch: 0.1, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -748,6 +751,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Pompeiian Building in 1904: a plain Greek front with a deep porch of tall Ionic columns, and a painted panorama of the Bay of Naples (by Charles S. Shean, per "Seeing Coney Island") on the back wall of the porch. A file of incubator nurses walks past. At the right edge is an ornate arch like the Electric Plant front, which suggests the west promenade; the exact plot is not certain.',
     near: ['electricity', 'end-of-world'],
+    from: { x: -95, y: 0, z: 430, yaw: 2.89, pitch: 0.05, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -762,6 +766,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'Bostock\'s arena from the front: a great round-headed arch in a tall attic block crowned by a lion chariot group, curved two-storey wings with paired windows and a balustrade, statues along the terrace, and flagpoles all round the roof.',
     near: ['bostock'],
+    from: { x: -75, y: 5, z: 345, yaw: -0.35, pitch: 0.06, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -790,6 +795,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'A heavily retouched view (partly drawn) of the double Chutes from the boat landing: flat-bottomed boats at the landing, the central stair, the arched footbridge with ball-topped columns, the twin slides and the pagoda-roofed top station. Good for the landing and stair layout; treat details as an artist\'s.',
     near: ['chutes', 'lagoon'],
+    from: { x: 0, y: 20, z: 640, yaw: S, pitch: -0.2, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -804,6 +810,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The pier ballroom empty, looking down its length: a coffered ceiling on deep beams, arcades of round arches down both sides with a gallery and balconies above, and a big round window or mirror in the far end wall. Probably retouched. The text gives 25,000 sq ft of floor and 10,000 lights; "Seeing Coney Island" calls it French Renaissance, 240 by 100 ft, for 8,000 dancers.',
     near: ['ballroom'],
+    from: { x: -210, y: 15, z: 1175, yaw: S, pitch: 0.05, fov: 55 },
     topic: 'interiors',
   },
   {
@@ -818,6 +825,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Doge\'s Palace front of the Canals of Venice: pointed upper windows, quatrefoil arcade and open ground arcade, a broad stair down to the lake walk with café tables, and a round turret at left. The edge of the COASTING (Switzerland) front shows at right. The text: 54,000 sq ft of painted canvas, gondolas, moonlight effect.',
     near: ['venice', 'switzerland'],
+    from: { x: 50, y: 8, z: 330, yaw: -2.0, pitch: 0.08, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -832,6 +840,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'Top of the 1904 Submarine Boat building, made up like a warship: a big arched opening, guns, ventilators and a funnel along the roof, and a dome topped by a lighthouse-like mast. The domed drum with a spire in later views of Hell Gate may be this building reused; not confirmed.',
     near: ['hellgate'],
+    from: { x: -60, y: 30, z: 330, yaw: W, pitch: 0.15, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -860,6 +869,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'Bostock\'s front lit up at night, seen from across a terrace of café tables with a curving balustraded stair at left.',
     near: ['bostock'],
+    from: { x: -50, y: 25, z: 395, yaw: -0.19, pitch: -0.05, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -874,6 +884,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'From beside the tower\'s ornate base, looking south across the lake: ball-topped columns and a balustraded stair down to the water, the footbridge and the Chutes at left, and the long arcaded lake front beyond.',
     near: ['tower', 'lagoon', 'chutes'],
+    from: { x: 40, y: 12, z: 490, yaw: 3.0, pitch: -0.05, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -888,6 +899,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Boys in Blue show front: a round crenellated tower with corbelled battlements, a pointed turret, OUR BOYS IN BLUE CO. lettered on the wall, pointed doorways. The text calls it a medieval castle and fortress with towers and overhanging balconies.',
     near: ['boys-in-blue'],
+    from: { x: -115, y: 0, z: 245, yaw: 1.06, pitch: 0.3, fov: 60 },
     topic: 'exteriors',
   },
   {
@@ -902,6 +914,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Doge\'s Palace front from its corner: spiky cresting, pointed windows, the quatrefoil gallery and the ground arcade turning the corner. Shows how the side return was finished.',
     near: ['venice'],
+    from: { x: 78, y: 0, z: 458, yaw: -0.95, pitch: 0.2, fov: 58 },
     topic: 'exteriors',
   },
   {
@@ -916,6 +929,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The whole Submarine building front: SUBMARINE BOAT MOCCASIN on the arch, a ship painted in the arch, the warship roof with funnel, dome and mast, a stair down to rows of café tables, and the wheel-like front of a neighbouring show at left.',
     near: ['hellgate'],
+    from: { x: -40, y: 10, z: 330, yaw: W, pitch: 0.08, fov: 50 },
     topic: 'exteriors',
   },
   {
@@ -930,6 +944,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Electricity Building front: a deep horseshoe arch of concentric ribbed bands with a fan of rays above, between two square towers with scrolled tops, and a crest over the arch. Smith\'s (1905) says visitors walked from Hell Gate "through the electric lighting plant".',
     near: ['electricity'],
+    from: { x: -70, y: 0, z: 404, yaw: W, pitch: 0.25, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -944,6 +959,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'Inside the Midget City: steep gabled half-timbered houses, a small spire and a big painted sign on the theatre at left. The text: a 15th-century German town, theatre at one end, circus at the other, shops on the east side, band stand and May pole in the plaza.',
     near: ['lilliputia'],
+    from: { x: -180, y: 0, z: 640, yaw: S, pitch: 0.1, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -958,6 +974,7 @@ export const SOURCES: SourceImage[] = [
     rights: BOOK1904_PD,
     note: 'The Infant Incubator front: brick ground floor with a pointed door, half-timbered gable with crossed braces, tiled roofs and a tall chimney. The text adds "the traditional stork overlooking a nest of cherubs" on the gable.',
     near: ['incubators'],
+    from: { x: -215, y: 0, z: 300, yaw: 0.25, pitch: 0.18, fov: 55 },
     topic: 'exteriors',
   },
   {
@@ -986,6 +1003,7 @@ export const SOURCES: SourceImage[] = [
     rights: MAG1905_PD,
     note: 'Inside Fighting the Flames: the street set seen from the stands, a tall hotel with a ladder against it, lower buildings either side, one lettered WORLD. Microfilm copy, very dark. The 1904 guide describes the show: a city square with a hotel in the foreground, four engines, a water tower, an extension ladder and an ambulance.',
     near: ['flames'],
+    from: { x: 176, y: 25, z: 650, yaw: -0.6, pitch: 0, fov: 55 },
     topic: 'interiors',
   },
   {
@@ -1000,6 +1018,7 @@ export const SOURCES: SourceImage[] = [
     rights: MAG1905_PD,
     note: 'The incubator front in 1905 with an INFANT INCUBATORS sign hung on the half-timbered gable, the stork group above, and nurses at the door. Microfilm copy, dark.',
     near: ['incubators'],
+    from: { x: -215, y: 0, z: 300, yaw: 0.25, pitch: 0.18, fov: 50 },
     topic: 'exteriors',
   },
 
