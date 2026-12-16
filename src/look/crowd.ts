@@ -485,7 +485,8 @@ export function buildCrowd(world: World, q: Quality): Crowd {
   function write() {
     // From high up (the tower, the Chutes) the near ring widens a little.
     const lift = 1 + Math.max(0, eye.y - 20) / 300;
-    const near2 = (NEAR * lift) ** 2, mid2 = (MID * lift) ** 2, far2 = FAR * FAR;
+    const k = lift * q.detailDistance;
+    const near2 = (NEAR * k) ** 2, mid2 = (MID * k) ** 2, far2 = (FAR * Math.max(1, q.detailDistance * 0.7)) ** 2;
     byMesh.forEach((list, i) => {
       const n = [0, 0, 0];
       for (const p of list) {

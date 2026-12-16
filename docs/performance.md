@@ -14,7 +14,10 @@ npm run perf        # builds, then runs tools/perf.cjs
 `tools/perf.cjs` opens the built site in headless Chromium, renders six
 viewpoints by day and by night, and prints draw calls and triangles per frame,
 split by pass (sun shadow map, lake reflection, main scene, AO normals, post).
-It exits with an error if any view goes over `tools/perf-budget.json`:
+It exits with an error if any view goes over `tools/perf-budget.json`. The
+budget is for the default (medium) level; high and ultra are meant to go over
+it (`node tools/perf.cjs --query quality=ultra` to see by how much: about 18 M
+triangles at the busiest view).
 
 | Budget | Limit | Typical now (Dec 2026) |
 |---|---|---|
@@ -62,7 +65,7 @@ render passes.** If you go over, look at which pass grew.
 | `src/look/water.ts` | The lake mirror is drawn once per frame (not again in the AO pass), and only objects whose mirror image can fall on the lagoon from where you stand are drawn into it. Its resolution is capped near one texel per CSS pixel. |
 | `src/look/index.ts` | The sun's shadow map is drawn once per frame (three.js would otherwise redraw it for the AO pass). |
 | `src/look/adaptive.ts` | Adaptive resolution: under ~48 fps it lowers the pixel ratio, at 1x it turns off AO, and below that it goes down to 0.65x; it creeps back up when there is headroom. `?fps` shows frame time and resolution; `?res=fixed` turns it off. |
-| `src/look/quality.ts` | Phone tier (`?quality=low`): smaller shadow map, fewer people, cheaper reflection, no AO. |
+| `src/look/quality.ts` | Four graphics levels, chosen in the toolbar's Graphics menu and remembered in localStorage (or `?quality=low|medium|high|ultra`). Auto picks low on phones, medium on computers. High and ultra raise shadow resolution and area, AO samples and buffer size, reflection resolution, texture size, crowd size and the LOD switch distances; ultra also supersamples. |
 | `src/main.ts` | Shaders are compiled with `compileAsync` (parallel where the browser allows) before the first frame. |
 
 ## Profiling tips

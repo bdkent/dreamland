@@ -176,7 +176,7 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
   const normals = waterNormals(q.tier === 'low' ? 256 : 512);
   // The ripples blur the mirror anyway, so it never needs more than about one
   // texel per CSS pixel, even on high-DPI screens.
-  const res = (pixelRatio: number) => Math.min(pixelRatio, 1.25) * q.reflectionScale;
+  const res = (pixelRatio: number) => Math.min(pixelRatio, q.reflectionMaxRatio) * q.reflectionScale;
   const pr = res(q.pixelRatio);
 
   // --- Lagoon ------------------------------------------------------------------
@@ -185,7 +185,7 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
     textureWidth: Math.round(innerWidth * pr),
     textureHeight: Math.round(innerHeight * pr),
     clipBias: 0.002,
-    multisample: q.tier === 'low' ? 0 : 2,
+    multisample: q.reflectionMsaa,
     shader: {
       name: 'DreamlandLagoon',
       uniforms: {

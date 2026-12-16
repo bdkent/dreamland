@@ -4,6 +4,7 @@ import { auditLog } from './models/frame';
 import { Player } from './player';
 import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
+import { LEVELS, saveLevel, savedLevel, type Level } from './look/quality';
 import { createPhotoViewer } from './sources/viewer';
 import { createMaps } from './mapview';
 import { placardNear, PLACARDS, INTERPRETED_LINE } from './interiors';
@@ -140,6 +141,34 @@ VIEWPOINTS.forEach((v, i) => {
   o.textContent = `${i + 1}. ${v.name}`;
   vpSelect.appendChild(o);
 });
+// --- Graphics quality: Auto picks low or medium; the choice is remembered and applied by reloading.
+const qSelect = document.getElementById('quality') as HTMLSelectElement;
+const LEVEL_NAME: Record<Level, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
+{
+  const saved = savedLevel();
+  const auto = document.createElement('option');
+  auto.value = '';
+  auto.textContent = saved ? 'Graphics: Auto' : `Graphics: Auto (${LEVEL_NAME[look.quality.level]})`;
+  qSelect.appendChild(auto);
+  for (const l of LEVELS) {
+    const o = document.createElement('option');
+    o.value = l;
+    o.textContent = `Graphics: ${LEVEL_NAME[l]}`;
+    qSelect.appendChild(o);
+  }
+  qSelect.value = params.has('quality') ? look.quality.level : saved ?? '';
+}
+qSelect.addEventListener('change', () => {
+  const level = (qSelect.value || null) as Level | null;
+  const stored = saveLevel(level);
+  say('Applying graphics setting…');
+  const url = new URL(location.href);
+  url.searchParams.delete('quality');
+  // Storage blocked: carry the choice in the address for this visit instead.
+  if (!stored && level) url.searchParams.set('quality', level);
+  setTimeout(() => location.replace(url.toString()), 50);
+});
+
 vpSelect.addEventListener('change', () => {
   if (vpSelect.value !== '') goViewpoint(Number(vpSelect.value));
   vpSelect.value = '';

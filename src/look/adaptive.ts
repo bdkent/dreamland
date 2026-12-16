@@ -21,9 +21,11 @@ export function createAdaptive(opts: {
   /** Drop the next most expensive effect; returns false when nothing is left to drop. */
   shed(): boolean;
   enabled: boolean;
+  /** Lowest pixel ratio to go to (default 0.65). */
+  floor?: number;
 }): Adaptive {
   // Never go below ~0.65 device pixels per CSS pixel; it gets too soft.
-  const minScale = Math.min(1, 0.65 / opts.basePixelRatio);
+  const minScale = Math.min(1, (opts.floor ?? 0.65) / opts.basePixelRatio);
   // Where to stop and shed effects first.
   const shedAt = Math.min(1, Math.max(minScale, 1 / opts.basePixelRatio));
   let scale = 1;

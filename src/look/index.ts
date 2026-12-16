@@ -99,7 +99,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const lods = lodReady().then(() => new Promise<void>((done) => {
     later(function* () {
       let saved = 0;
-      for (const m of batched) { saved += makeLod(m); yield; }
+      for (const m of batched) { saved += makeLod(m, q.detailDistance); yield; }
       console.info(`[dreamland] LOD: up to ${Math.round(saved / 1000)}k fewer triangles far off`);
       done();
     });
@@ -116,12 +116,12 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   let ao: GTAOPass | null = null;
   if (q.ao) {
     ao = new GTAOPass(scene, camera, 1, 1);
-    ao.updateGtaoMaterial({ radius: 7, distanceExponent: 1.6, thickness: 6, scale: 1.15, samples: 16, distanceFallOff: 1 });
+    ao.updateGtaoMaterial({ radius: 7, distanceExponent: 1.6, thickness: 6, scale: 1.15, samples: q.aoSamples, distanceFallOff: 1 });
     ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     const aoSetSize = ao.setSize.bind(ao);
     // Keep the AO buffers near two megapixels on high-DPI screens.
     ao.setSize = (w: number, h: number) => {
-      const k = Math.min(1, Math.sqrt(2.2e6 / Math.max(1, w * h)));
+      const k = Math.min(1, Math.sqrt(q.aoPixels / Math.max(1, w * h)));
       aoSetSize(Math.round(w * k), Math.round(h * k));
     };
     // GTAOPass hides points and lines from its normal pass; hide the sky layers too.
@@ -214,12 +214,15 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       renderer.setPixelRatio(pr);
       look.setSize(innerWidth, innerHeight);
     },
+    // Someone who picked high or ultra keeps every effect, at 1x at worst.
+    floor: q.auto ? undefined : 1,
     shed() {
+      if (!q.auto) return false;
       if (ao && ao.enabled) { ao.enabled = false; console.info('[dreamland] slow frames: ambient occlusion off'); return true; }
       return false;
     },
   });
   look.setSize(innerWidth, innerHeight);
-  console.info(`[dreamland] quality ${q.tier}`);
+  console.info(`[dreamland] quality ${q.level}${q.auto ? ' (auto)' : ''}`);
   return look;
 }

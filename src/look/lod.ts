@@ -24,7 +24,7 @@ let ready = false;
 const whenReady = MeshoptSimplifier.ready.then(() => { ready = true; });
 
 /** Make an LOD for one merged mesh, if it is worth it. Returns the number of triangles saved at the coarsest level. */
-export function makeLod(mesh: THREE.Mesh): number {
+export function makeLod(mesh: THREE.Mesh, distanceScale = 1): number {
   if (!ready || !mesh.parent) return 0;
   const src = mesh.geometry;
   const tris = (src.index ? src.index.count : src.attributes.position.count) / 3;
@@ -58,7 +58,7 @@ export function makeLod(mesh: THREE.Mesh): number {
     const m = new THREE.Mesh(g, mesh.material);
     copyFlags(mesh, m, center);
     // Switch when the error would show as about PIXEL_ERROR pixels at the cell's near edge.
-    lod.addLevel(m, (err * focal) / PIXEL_ERROR + radius * 0.6);
+    lod.addLevel(m, ((err * focal) / PIXEL_ERROR) * distanceScale + radius * 0.6);
     last = n;
   }
   if (last === tris) return 0;
