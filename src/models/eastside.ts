@@ -70,12 +70,18 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   }
   band(f, W + 1, 14, z, trim(), 1.2, 2);
   f.bulbLine(-W / 2, 15.4, z + 1.8, W / 2, 15.4, z + 1.8, 1.6);
-  // Lettering in raised staff capitals (4a12422), with bulbs tracing it at night
+  // Lettering. For 1906 the show became the San Francisco Earthquake, and the
+  // c.1906-07 souvenir plate (p.68) shows the same front painted SAN FRANCISCO
+  // and EARTHQUAKE. in big dark capitals either side of the centre tower; the
+  // 1905 photographs (4a12422) had FIGHTING ... FLAMES in raised staff.
   const half = W / 2 - 10;
-  bulbWord(f, 'FIGHTING', 7, -10 - half / 2, 27, z + 1.1, half - 8);
-  bulbWord(f, 'FLAMES', 8, 10 + (half - 8) / 2, 27, z + 1.1, half - 18);
-  f.mesh(reliefText('FIGHTING', 7.5, 0.7, { maxWidth: half - 8 }), cream, -10 - half / 2, 26.6, z);
-  f.mesh(reliefText('FLAMES', 8.5, 0.7, { maxWidth: half - 18 }), cream, 10 + (half - 8) / 2, 26.6, z);
+  const ink = mat('#2a2520', { roughness: 0.8 });
+  f.mesh(reliefText('SAN FRANCISCO', 6.5, 0.4, { maxWidth: half - 16, font: 'bold {S}px Arial, Helvetica, sans-serif' }), ink, -10 - half / 2 + 3, 25.5, z + 0.2);
+  f.mesh(reliefText('EARTHQUAKE.', 8, 0.4, { maxWidth: half - 14, font: 'bold {S}px Arial, Helvetica, sans-serif' }), ink, 10 + (half - 8) / 2, 25.5, z + 0.2);
+  f.bulbLine(-W / 2 + 2, 24.2, z + 1.1, -11, 24.2, z + 1.1, 1.6);
+  f.bulbLine(11, 24.2, z + 1.1, W / 2 - 2, 24.2, z + 1.1, 1.6);
+  f.bulbLine(-W / 2 + 2, 34.6, z + 1.1, -11, 34.6, z + 1.1, 1.6);
+  f.bulbLine(11, 34.6, z + 1.1, W / 2 - 2, 34.6, z + 1.1, 1.6);
   // helmeted firemen on scrolled brackets between the pilasters
   const fireman = statue(6.4, 'fireman', 'axe');
   const bracket = turned([[0.4, 0], [1.2, 0.5], [1.6, 1.3], [1.7, 1.7], [0, 1.7]], 8);
@@ -152,24 +158,31 @@ const SHOP_BOARDS = ['MOWGLI THE MISSING LINK', 'SOUVENIRS', 'CIGARS', 'POST CAR
 // --- The Shows row -------------------------------------------------------------
 // The east walk's small shows, from 4a17574, 4a12422 and 4a17576 (1905) and
 // "Along the walk in Dreamland" (3b47619, 1908): a castle front, a Moorish
-// front with onion domes (ILLUSIONS), an open stage under a pediment, and
-// poster-covered arched fronts. The names are ones legible in those photos.
+// front with onion domes (ILLUSIONS), and poster-covered arched fronts. The
+// open stage of 4a17574 is given the Egyptian front of Roltair's PHARAOHS
+// DAUGHTER from the c.1906-07 souvenir plate p.72. The names are ones legible
+// in those photos.
+/** The Shows row, north to south: name, kind of front, share of the row's length. */
+export const SHOW_FRONTS: [string, 'castle' | 'moorish' | 'stage' | 'egyptian' | 'arched' | 'gabled' | 'swing', number][] = [
+  ['BALTIMORE FIRE', 'castle', 30 / 156],
+  ['ILLUSIONS', 'moorish', 28 / 156],
+  ['PHARAOHS DAUGHTER', 'egyptian', 28 / 156],
+  ['MOWGLI THE MISSING LINK', 'arched', 30 / 156],
+  ['HAUNTED SWING', 'swing', 40 / 156],
+];
+/** Centre of front i along the row's facade, as a fraction of its length from the north end. */
+export const showCentre = (i: number) => SHOW_FRONTS.slice(0, i).reduce((a, q) => a + q[2], 0) + SHOW_FRONTS[i][2] / 2;
+
 export function buildShows(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const H = b.h, z = D / 2;
   body(f, H - 8, mat('#e3dac6'), mat('#9d927f'), 10);
-  const fronts: [string, 'castle' | 'moorish' | 'stage' | 'arched' | 'gabled'][] = [
-    ['BALTIMORE FIRE', 'castle'],
-    ['ILLUSIONS', 'moorish'],
-    ["HOOLIGAN'S DREAM", 'stage'],
-    ['MOWGLI THE MISSING LINK', 'arched'],
-    ['TEMPTATIONS OF ST. ANTHONY', 'gabled'],
-  ];
-  const fw = W / fronts.length;
-  fronts.forEach(([name, kind], i) => {
-    const x = -W / 2 + fw * (i + 0.5);
-    showFront(f, kind, name, x, fw - 1, H, z);
+  let x0 = -W / 2;
+  SHOW_FRONTS.forEach(([name, kind, frac]) => {
+    const fw = W * frac;
+    showFront(f, kind, name, x0 + fw / 2, fw - 1, H, z);
+    x0 += fw;
   });
   f.finish();
 }
@@ -179,8 +192,8 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
   const posters = [mat('#b9563f'), mat('#c99a3e'), mat('#466087')];
   const entry = (ew: number, eh: number, kindA: 'round' | 'square' = 'round') =>
     arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: ew, archH: eh, z, depth: 2, recess: 5, kind: kindA, wall, back: dark(), bulbs: 1.4 });
-  const posterRow = (y: number) => {
-    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) f.box(3.4, 5, 0.3, posters[(k + (s > 0 ? 1 : 0)) % 3], x + s * (w / 2 - 4 - k * 4.6), y, z + 0.2);
+  const posterRow = (y: number, n = 2) => {
+    for (const s of [-1, 1]) for (let k = 0; k < n; k++) f.box(3.4, 5, 0.3, posters[(k + (s > 0 ? 1 : 0)) % 3], x + s * (w / 2 - 4 - k * 4.6), y, z + 0.2);
   };
   switch (kind) {
     case 'castle': {
@@ -213,7 +226,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       const dome = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#d6cdb8', { metalness: 0.3, roughness: 0.5 }));
       dome.position.set(x, H - 6, z - 12);
       f.add(dome);
-      sign(f, name, w - 22, 4, x, H - 10, z + 0.2, { bg: '#5a2a2a', fg: '#f4e3b4', font: 'bold 110px Georgia, serif' });
+      sign(f, name, w - 6, 4, x, H - 10, z + 0.2, { bg: '#5a2a2a', fg: '#f4e3b4', font: 'bold 110px Georgia, serif' });
       posterRow(5);
       break;
     }
@@ -231,19 +244,104 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       for (let k = 0; k < 5; k++) f.mesh(figure(3.2), mat('#c9b18f'), x - 8 + k * 4, 3, z - 9);
       break;
     }
+    case 'egyptian': {
+      // p.72: a flat-topped front in painted plaster, a frieze of Egyptian
+      // figures under a vulture with spread wings, stepped sign panels, two
+      // caryatids holding baskets of fruit beside a dark open stage up three
+      // steps, folding screens and a poster on the stage, small doors each side.
+      const ochre = mat('#b9a27a'), band2 = mat('#8f7a5a'), board = mat('#2b2620');
+      const sw = w * 0.46, sh = 14, sy = 2.4;
+      for (const k of [0, 1, 2]) f.box(w - 2 + (2 - k) * 0, 0.8, 3 - k, mat('#cfc4ae'), x, k * 0.8, z + 1.5 - k); // steps
+      f.box(sw + 2, sy, 9.6, mat('#6e5c46'), x, 0, z - 4.8); // stage floor
+      f.box(sw, sh, 0.3, dark(), x, sy, z - 9.4); // dark curtain at the back
+      for (const s of [-1, 1]) {
+        f.box((w - sw) / 2, H, 3, ochre, x + s * (sw / 2 + (w - sw) / 4), 0, z - 1.5); // piers
+        f.box(1.2, sh + 2, 1.2, mat('#d8cbb0'), x + s * (sw / 2 + 0.6), sy - 1, z + 0.2); // frame
+        f.box(1, sh + sy, 9.6, ochre, x + s * (sw / 2 + 0.5), 0, z - 4.8); // stage side walls
+        // caryatid with a basket on her head, on a pedestal
+        const cx2 = x + s * (sw / 2 + 4.5);
+        f.box(3.6, 4, 3, ochre, cx2, 0, z + 0.9);
+        f.mesh(statue(12, 'none', 'raised'), mat('#9d8a6e'), cx2, 4, z + 1);
+        f.mesh(new THREE.CylinderGeometry(2.6, 1.6, 2.2, 12), mat('#a08c66'), cx2, 17.4, z + 1);
+        for (let k = 0; k < 6; k++) f.sphere(0.7, mat('#b5703d'), cx2 + Math.cos(k) * 1.6, 19.6, z + 1 + Math.sin(k) * 1.2, 6);
+        f.box(3, 7, 0.3, white(), x + s * (w / 2 - 2.5), 0, z + 0.05); // side door
+        f.box(4, 5, 0.6, mat('#ece6d8'), x + s * (sw / 2 - 4), sy, z - 5.5, s * 0.5); // folding screen
+      }
+      f.box(sw + 2, H - sh - sy, 3, ochre, x, sh + sy, z - 1.5); // wall over the stage
+      sign(f, 'PHARAOHS DAUGHTER', sw + 1, 2.6, x, sh + sy + 0.6, z + 0.1, { bg: '#2b2620', fg: '#f1e8d2', font: 'bold 84px Arial, Helvetica, sans-serif' });
+      f.box(sw - 4, 5.6, 0.3, board, x, sh + sy + 4.2, z + 0.05);
+      sign(f, "ROLTAIR'S", 9, 2.2, x, sh + sy + 7.2, z + 0.25, { fg: '#f1e8d2', font: 'italic bold 110px Georgia, serif' });
+      sign(f, 'DRAMATIC ILLUSION', sw - 6, 2.2, x, sh + sy + 4.7, z + 0.25, { fg: '#f1e8d2', font: 'bold 84px Arial, Helvetica, sans-serif' });
+      f.box(1.6, 2.6, 0.2, mat('#efe3c4'), x, sy + 4, z - 9.2); // poster on the stage
+      // frieze, cornice and the vulture
+      f.box(w, 4.4, 0.3, band2, x, H - 5.6, z + 0.05);
+      for (let k = -w / 2 + 2; k < w / 2 - 1; k += 2.6) if (Math.abs(k) > 5) f.mesh(figure(3), mat('#6f5d44'), x + k, H - 5.3, z + 0.3);
+      f.box(w + 1.6, 1.4, 4, mat('#cfc4ae'), x, H - 1.2, z - 1.4);
+      f.sphere(1.2, mat('#5d4a33'), x, H - 2.6, z + 0.6, 10);
+      for (const s of [-1, 1]) {
+        const wingS = new THREE.Shape();
+        wingS.moveTo(0, 0); wingS.quadraticCurveTo(s * 4, 2.6, s * 9, 1.6); wingS.lineTo(s * 8, -0.4); wingS.quadraticCurveTo(s * 4, -1.4, 0, -1.4); wingS.closePath();
+        f.mesh(new THREE.ExtrudeGeometry(wingS, { depth: 0.4, bevelEnabled: false }), mat('#5d4a33'), x + s * 1, H - 2.4, z + 0.3);
+      }
+      break;
+    }
+    case 'swing': {
+      entry(14, 10, 'square');
+      sign(f, name, w - 12, 2, x, 10.3, z + 0.2, { fg: '#3a2f22', font: 'bold 90px Georgia, serif' });
+      f.box(w, 2, 3, wall, x, H - 6, z - 1);
+      for (const s2 of [-1, 1]) {
+        const tx = x + s2 * (w / 2 - 4.5);
+        f.cyl(4.2, 4.2, H + 2, wall, tx, 0, z - 3, 20);
+        f.cyl(4.8, 4.8, 1, trim(), tx, H + 2, z - 3, 20);
+        f.cyl(3.4, 3.4, 3.4, wall, tx, H + 3, z - 3, 16);
+        for (let a = 0; a < 8; a++) f.box(0.9, 2, 0.3, dark(), tx + Math.cos((a / 8) * Math.PI * 2) * 3.45, H + 3.7, z - 3 + Math.sin((a / 8) * Math.PI * 2) * 3.45, -(a / 8) * Math.PI * 2 + Math.PI / 2);
+        f.mesh(new THREE.SphereGeometry(3.7, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wall, tx, H + 6.4, z - 3);
+        f.cyl(0.15, 0.25, 4, gold(), tx, H + 9.8, z - 3, 6);
+        f.box(1.4, 3, 0.3, dark(), tx, 18, z + 1.2);
+      }
+      // the mast, its yards and the square sail
+      const mx = x, mz = z + 1.2, mTop = H + 18;
+      f.cyl(0.35, 0.5, mTop - 12, mat('#d9cfbb'), mx, 12, mz - 0.6, 8);
+      const sailGeo = new THREE.PlaneGeometry(15, 15, 6, 6);
+      const sp = sailGeo.attributes.position;
+      for (let i = 0; i < sp.count; i++) sp.setZ(i, 1.4 * Math.cos((sp.getX(i) / 15) * Math.PI) * (0.6 + 0.4 * Math.cos((sp.getY(i) / 15) * Math.PI)));
+      sailGeo.computeVertexNormals();
+      f.mesh(sailGeo, new THREE.MeshStandardMaterial({ color: '#f1ece0', roughness: 0.9, side: THREE.DoubleSide }), mx, H + 2, mz);
+      for (const y of [H - 5.8, H + 9.8]) {
+        const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 17, 6), mat('#d9cfbb'));
+        yard.rotation.z = Math.PI / 2;
+        yard.position.set(mx, y, mz - 0.3);
+        f.add(yard);
+      }
+      // rigging from the masthead to the cupolas
+      for (const s2 of [-1, 1]) {
+        const a = new THREE.Vector3(mx, mTop, mz - 0.6), b2 = new THREE.Vector3(x + s2 * (w / 2 - 4.5), H + 9, z - 3);
+        const len = a.distanceTo(b2);
+        const line = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 4), mat('#4a4038'));
+        line.position.copy(a).add(b2).multiplyScalar(0.5);
+        line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b2.clone().sub(a).normalize());
+        f.add(line);
+      }
+      flag(f, mx, mTop, mz - 0.6, 5);
+      f.mesh(cartouche(6, 4.4, 0.7), wall, x, 15.2, z + 0.4);
+      for (let k = 1; k < 4; k++) f.box(14, 0.12, 0.1, mat('#b9b0a0'), x, H + 2 - 7.5 + k * 3.75, mz + 1.5); // reef bands on the sail
+      f.solid(x, z - 3, w, 8, 0, mTop);
+      break;
+    }
     case 'arched': {
       entry(16, 20);
       f.mesh(new THREE.TorusGeometry(9.2, 0.7, 8, 20, Math.PI), trim(), x, 11.5, z + 0.2);
-      posterRow(4);
-      posterRow(11);
+      posterRow(4, w > 29 ? 2 : 1);
+      posterRow(11, w > 29 ? 2 : 1);
       sign(f, name, w - 6, 3.4, x, H - 10, z + 0.2, { bg: '#7b2a22', fg: '#f6ecd0', font: 'bold 52px Georgia, serif' });
       break;
     }
     default: {
       entry(12, 15);
       // stepped gable
-      for (let k = 0; k < 4; k++) f.box(w - k * 8, 3, 2, wall, x, H - 6 + k * 3, z - 1);
-      f.mesh(ribbedGlobe(1.6), gold(), x, H + 7.6, z - 1);
+      let steps = 0;
+      for (let k = 0; k < 4 && w - k * 6 > 2; k++, steps++) f.box(w - k * 6, 3, 2, wall, x, H - 6 + k * 3, z - 1);
+      f.mesh(ribbedGlobe(1.6), gold(), x, H - 6 + steps * 3 + 1.4, z - 1);
       sign(f, name, w - 6, 3, x, H - 10.5, z + 0.2, { bg: '#2d2a24', fg: '#f2d78a', font: 'bold 52px Georgia, serif' });
       posterRow(5);
     }
@@ -360,14 +458,16 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
 }
 
 // --- The Japanese Tea Garden (Air Ship) ------------------------------------------
-// At the lake's southeast corner, on the walk by the footbridge: the opening-day
-// view from the Chutes (3a01257, 1904), the 1907 panorama (pan.6a12012) and
-// "Japanese Tea Garden and Great Divide" (3a41442, 1908) all show it there. A
-// two-storey tea house of dark posts with a balcony and railing all round the
-// upper floor, lanterns under deep bell-cast eaves and a gable to the front; a
-// striped awning on its north side; behind it a five-tiered pagoda with a
-// spiral finial, and to the south-east a plain white hall where Santos-Dumont's
-// airship was shown (the AIR SHIP front of 4a17576, 1905).
+// On the walk at the lake's southeast corner, just south of the Flames front:
+// the Detroit print "Japanese building" (Henry Ford THF241379, c.1905; also LoC
+// 4a17576) shows it right beside the Flames end tower, and the view from the
+// Chutes (3a01257, 1904), the 1907 panorama (pan.6a12012) and the 1908 tea
+// garden view (3a41442) agree. A long two-storey front of dark posts, with tall
+// patterned pillars framing a centre bay lettered AIR SHIP, balconies with
+// railings along the upper floor, deep tiled eaves and a gable over the centre;
+// the five-tiered pagoda rises out of the roof behind the centre bay. The
+// south bay housed TEMPTATIONS OF ST. ANTHONY, the north one served tea. A
+// plain white hall behind held Santos-Dumont's airship.
 export function buildJapanese(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
@@ -378,7 +478,7 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   const plaster = mat('#efe6d0');
   const tiles = tiled('tiles', [6, 3]);
   const H1 = 12, H2 = 25;
-  const TW = 56, TD = 36, core = 8; // tea house width, depth, front setback of its walls
+  const TW = 84, TD = 36, core = 8; // tea house width, depth, front setback of its walls
   const zc = z - core - (TD - core) / 2;
   f.box(W - 2, 0.15, D - 2, mat('#b3a68e', { roughness: 1 }), 0, 0, 0); // gravel
   // ground floor: lattice panels behind the posts, the open doorway in the middle
@@ -386,16 +486,25 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   for (let x = -TW / 2 + 8; x <= TW / 2 - 8; x += 4) f.box(0.3, H1 - 1, 0.3, post, x, 0.5, z - core + 0.1);
   for (const y of [3, 7, 10.5]) f.box(TW - 12, 0.3, 0.3, post, 0, y, z - core + 0.1);
   f.box(13, 8, 0.3, dark(), 0, 0, z - core + 0.3);
+  for (const s2 of [-1, 1]) f.box(9, 7.6, 0.3, dark(), s2 * 24, 0, z - core + 0.3); // the tea room and St. Anthony doors
   // balcony slab, posts at its edge and the railing round the upper floor
   f.box(TW, 1, TD, wood, 0, H1, z - TD / 2);
   for (let x = -TW / 2 + 0.6; x <= TW / 2 - 0.5; x += (TW - 1.2) / 8) {
-    f.box(1.2, H2, 1.2, post, x, 0, z - 0.6);
+    if (Math.abs(x) > 3) f.box(1.2, H2, 1.2, post, x, 0, z - 0.6);
     f.box(1.2, H2, 1.2, post, x, 0, z - TD + 0.6);
   }
-  for (const s of [-1, 1]) for (let zz = z - TD + 0.6 + (TD - 1.2) / 4; zz < z - 1; zz += (TD - 1.2) / 4) f.box(1.2, H2, 1.2, post, s * (TW / 2 - 0.6), 0, zz);
+  for (const s of [-1, 1]) for (let zz = z - TD + 0.6 + (TD - 1.2) / 4; zz < z - 1.5; zz += (TD - 1.2) / 4) f.box(1.2, H2, 1.2, post, s * (TW / 2 - 0.6), 0, zz);
   f.balustrade(post, -TW / 2 + 0.6, z - 0.6, TW / 2 - 0.6, z - 0.6, H1 + 1, 3);
   for (const s of [-1, 1]) f.balustrade(post, s * (TW / 2 - 0.6), z - 0.6, s * (TW / 2 - 0.6), z - TD + 0.6, H1 + 1, 3);
-  sign(f, 'JAPANESE TEA GARDEN', 30, 1.5, 0, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 76px Georgia, serif' });
+  sign(f, 'AIR SHIP', 16, 2.4, 0, 8.6, z - core + 0.4, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
+  sign(f, 'JAPANESE TEA GARDEN', 24, 1.5, -24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 76px Georgia, serif' });
+  sign(f, 'TEMPTATIONS OF ST. ANTHONY', 24, 1.5, 24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 64px Georgia, serif' });
+  // the tall patterned pillars framing the centre bay and the ends
+  const pillar = mat('#7c3b26');
+  for (const px2 of [-11, 11, -TW / 2 + 1, TW / 2 - 1]) {
+    f.box(2.4, H2 + 1, 2.4, pillar, px2, 0, z - 0.4);
+    for (let y = 2; y < H2; y += 3) f.box(2.6, 0.5, 2.6, gold(), px2, y, z - 0.4);
+  }
   // upper floor: paper screens between posts
   f.box(TW - 12, H2 - H1 - 1, TD - core, panel, 0, H1 + 1, zc);
   for (let x = -TW / 2 + 8; x <= TW / 2 - 8; x += 3) f.box(0.25, H2 - H1 - 2, 0.25, post, x, H1 + 1.5, z - core + 0.1);
@@ -415,14 +524,8 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   f.bulbLine(-TW / 2 - 5, H2 + 0.2, z + 5, TW / 2 + 5, H2 + 0.2, z + 5, 1.6);
   f.bulbLine(-TW / 2, H1 + 4, z - 0.2, TW / 2, H1 + 4, z - 0.2, 1.6);
   f.solid(0, z - TD / 2, TW, TD, 0, H2 + 12);
-  // the refreshment stand on the north side under a striped awning
-  f.box(12, 10, 16, plaster, -TW / 2 - 7, 0, z - 9);
-  f.box(12.4, 1, 16.4, post, -TW / 2 - 7, 10, z - 9);
-  awning(f, -TW / 2 - 7, 9, z - 1, 12, 6, 2.5);
-  f.box(9, 4, 0.3, dark(), -TW / 2 - 7, 3, z - 0.95);
-  f.solid(-TW / 2 - 7, z - 9, 12, 16, 0, 11);
-  // the five-tiered pagoda behind the tea house
-  const px = -12, pz = z - TD - 12;
+  // the five-tiered pagoda rising out of the roof behind the centre bay
+  const px = 0, pz = z - TD + 6;
   let y = 30, s = 24;
   f.box(s - 6, y, s - 6, plaster, px, 0, pz);
   f.box(4, 7, 0.3, dark(), px, 0, pz + (s - 6) / 2 + 0.05);
@@ -441,12 +544,12 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   for (let k = 0; k < 9; k++) f.mesh(new THREE.TorusGeometry(1.4 - k * 0.1, 0.22, 5, 10), gold(), px, y + 4 + k * 1.3, pz);
   f.bulbLine(px, y + 2, pz + 0.8, px, y + 18, pz + 0.8, 1.2);
   // the airship hall to the south-east
-  const hx = 24, hz0 = z - TD - 2, hz1 = -D / 2 + 2, hh = 36;
-  f.box(40, hh, hz0 - hz1, plaster, hx, 0, (hz0 + hz1) / 2);
-  f.box(41, 1.4, hz0 - hz1 + 1, trim(), hx, hh, (hz0 + hz1) / 2);
-  sign(f, 'AIR SHIP', 26, 4, hx, hh - 5.5, hz0 + 0.05, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
-  f.bulbLine(hx - 20, hh + 1.6, hz0 + 0.6, hx + 20, hh + 1.6, hz0 + 0.6, 1.6);
-  f.solid(hx, (hz0 + hz1) / 2, 40, hz0 - hz1, 0, hh + 2);
+  const hx = 28, hz0 = z - TD - 2, hz1 = -D / 2 + 2, hh = 36;
+  f.box(36, hh, hz0 - hz1, plaster, hx, 0, (hz0 + hz1) / 2);
+  f.box(37, 1.4, hz0 - hz1 + 1, trim(), hx, hh, (hz0 + hz1) / 2);
+  sign(f, 'AIR SHIP', 24, 4, hx, hh - 5.5, hz0 + 0.05, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
+  f.bulbLine(hx - 18, hh + 1.6, hz0 + 0.6, hx + 18, hh + 1.6, hz0 + 0.6, 1.6);
+  f.solid(hx, (hz0 + hz1) / 2, 36, hz0 - hz1, 0, hh + 2);
   flag(f, hx, hh + 1.4, hz0 - 4, 14);
   f.finish();
 }
