@@ -180,6 +180,29 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   const band2 = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.0, R + 1.0, 1.2, N, 1, true), stone);
   band2.position.set(dx, DH - 1.2, dz);
   g.add(band2);
+  // A ring of round portholes between the two bands, glowing at night and
+  // ringed in bulbs (Brooklyn Daily Eagle night photograph, c.1904-05)
+  {
+    const glowWin = new THREE.MeshStandardMaterial({ color: '#3a1a10', emissive: '#ff8a3a', emissiveIntensity: 0.9, roughness: 0.6 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.PI / 32;
+      if (Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.55) continue; // the frontispiece
+      const px = dx + Math.cos(a) * (R + 0.15), pz = dz + Math.sin(a) * (R + 0.15), py = DH - 5;
+      const win = new THREE.Mesh(new THREE.CircleGeometry(1.6, 16), glowWin);
+      win.position.set(px, py, pz);
+      win.lookAt(dx + Math.cos(a) * (R + 10), py, dz + Math.sin(a) * (R + 10));
+      g.add(win);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.4, 6, 16), stone);
+      rim.position.set(dx + Math.cos(a) * (R + 0.4), py, dz + Math.sin(a) * (R + 0.4));
+      rim.lookAt(dx + Math.cos(a) * (R + 10), py, dz + Math.sin(a) * (R + 10));
+      g.add(rim);
+      for (let k = 0; k < 10; k++) {
+        const t = (k / 10) * Math.PI * 2;
+        const ox = -Math.sin(a) * Math.cos(t) * 2.5, oz = Math.cos(a) * Math.cos(t) * 2.5;
+        bulb(dx + Math.cos(a) * (R + 0.9) + ox, py + Math.sin(t) * 2.5, dz + Math.sin(a) * (R + 0.9) + oz);
+      }
+    }
+  }
   const parapet = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 2.4, N, 1, true), rubble);
   parapet.position.set(dx, DH + 1.2, dz);
   g.add(parapet);
