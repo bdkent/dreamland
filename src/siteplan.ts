@@ -163,9 +163,9 @@ export const BLOCKS: Block[] = [
     walkable: true,
   },
   {
-    id: 'scenic', name: 'Scenic Railway', x: -261, z: 522, w: 46, d: 637, h: 30,
+    id: 'scenic', name: 'Scenic Railway', x: -261, z: 553, w: 46, d: 575, h: 30,
     shape: 'box', color: '#e8dfca', confidence: 'measured',
-    note: 'A long scenic railway shed down the whole west edge of the park, ending in a loop by the beach. Named on the atlas.',
+    note: 'A long scenic railway shed down the whole west edge of the park, ending in a loop by the beach. Named on the atlas. Its north end is cut back to z 265 so it no longer covers the Infant Incubators front (1904 photo shows a clear walk in front of it).',
   },
   // --- East side ------------------------------------------------------------
   {
