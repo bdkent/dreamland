@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, mat, nightTinted, plane } from './kit';
+import { Balusters, BuildCtx, Bulbs, box, circleTexture, cornice, labelSprite, mat, nightTinted, plane, extraFloors } from './kit';
 import { buildTower } from './models/tower';
 import { buildEntrance } from './models/entrance';
 import { BUILDERS } from './models/buildings';
@@ -443,6 +443,7 @@ export function buildWorld(): World {
     const inLagoon = inRect(x, z, LAGOON.x - LAGOON.w / 2 - 2, LAGOON.x + LAGOON.w / 2 + 2, LAGOON.z - LAGOON.d / 2, LAGOON.z + LAGOON.d / 2);
     if (x > -800 && x < 900 && z > surfZ(x) - SURF.width - 12 && z < PARK.water && !inLagoon) out.push(0);
     out.push(...lakeWalk.floorsAt(x, z));
+    for (const fl of extraFloors) { const y = fl(x, z); if (y !== null) out.push(y); }
     // Pier ramp and deck
     if (Math.abs(x - PIER.rampX) <= 19 && z >= PIER.rampZ0 && z <= PIER.rampZ1) {
       out.push(((z - PIER.rampZ0) / (PIER.rampZ1 - PIER.rampZ0)) * PIER.deckY);

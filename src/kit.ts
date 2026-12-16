@@ -274,3 +274,9 @@ export interface BuildCtx {
   /** Add a solid box the player can't walk through. */
   solid(cx: number, cz: number, w: number, d: number, y0: number, y1: number): void;
 }
+
+/**
+ * Extra walkable floors that models add for their own interiors (raised
+ * walkways, stairs). Each returns the floor height at world (x, z), or null.
+ */
+export const extraFloors: ((x: number, z: number) => number | null)[] = [];

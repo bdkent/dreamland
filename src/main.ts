@@ -6,7 +6,7 @@ import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
 import { createPhotoViewer } from './sources/viewer';
 import { createMaps } from './mapview';
-import { placardNear, PLACARDS } from './interiors';
+import { placardNear, PLACARDS, INTERPRETED_LINE } from './interiors';
 import './style.css';
 
 const params = new URLSearchParams(location.search);
@@ -283,7 +283,7 @@ function updateInfo() {
   const pl = placardNear(player.pos.x, player.pos.z);
   if (pl) {
     const n = pl.note;
-    html = `<h3>${n.title}</h3><p><em>No imaging of the inside remains.</em> ${n.text || 'No written description of the inside has been found either.'}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
+    html = `<h3>${n.title}</h3><p><em>No imaging of the inside remains.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
   } else if (best) {
     const conf = { measured: 'Size from period sources', described: 'Position described in sources, size estimated', guess: 'Placement is a guess' }[best.confidence];
     html = `<h3>${best.name}</h3><p>${best.note}</p><small>${conf}</small>`;

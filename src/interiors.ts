@@ -20,7 +20,11 @@ export interface InteriorNote {
   text: string;
   /** Where the description comes from. */
   source?: string;
+  /** The interior is modeled anyway, as an interpretation of the written accounts. */
+  interpreted?: boolean;
 }
+
+export const INTERPRETED_LINE = 'What you see here is our interpretation of the written accounts.';
 
 const NOTES: Record<string, InteriorNote> = {
   creation: {
@@ -30,6 +34,7 @@ const NOTES: Record<string, InteriorNote> = {
   },
   hellgate: {
     title: 'The caverns of Hell Gate',
+    interpreted: true,
     text: 'Boats circled down the whirlpool, "a spiral trough made of wood and iron", and slipped under its rim into caverns of red papier-mache with stalactites. Maxim Gorky saw Satan on a rock, demons dragging sinners into a pit (a girl admiring her new hat, a man drinking whiskey, a girl stealing from a purse), red paper flames and steam, a weary sermon, and an angel. The boats then shot back up into a fountain of spray.',
     source: 'Theodore Waters, Harper\'s Weekly, 8 July 1905; Maxim Gorky, The Independent, 1907; The Sun, 28 May 1905',
   },
@@ -72,7 +77,7 @@ const NOTES: Record<string, InteriorNote> = {
  * the facade, y up, `back` = how far behind the front face (z = D/2) the
  * placard stands, w x h its size in feet.
  */
-interface Door { block: string; note: string; x: number; y: number; back: number; w: number; h: number }
+interface Door { block: string; note: string; x: number; y: number; back: number; w: number; h: number; /** turn about y (default: facing out of the front) */ ry?: number }
 
 const showX = (i: number) => {
   const b = BLOCKS.find((k) => k.id === 'shows')!;
@@ -81,7 +86,7 @@ const showX = (i: number) => {
 };
 
 const DOORS: Door[] = [
-  { block: 'hellgate', note: 'hellgate', x: -30, y: 5.2, back: 2.7, w: 16, h: 14.5 },
+  { block: 'hellgate', note: 'hellgate', x: -30 - 12.2, y: 7.5, back: 10, w: 9, h: 9.5, ry: Math.PI / 2 },
   { block: 'end-of-world', note: 'end-of-world', x: -152 * 0.16, y: 0.6, back: 5.9, w: 20, h: 18 },
   { block: 'end-of-world', note: 'end-of-world', x: 152 * 0.2, y: 0.6, back: 5.9, w: 15, h: 13 },
   { block: 'electricity', note: 'electricity', x: 0, y: 0.4, back: -0.12, w: 11, h: 11 },
@@ -132,7 +137,7 @@ function placardTexture(n: InteriorNote, aspect: number) {
   const pad = 80, tw = W - pad * 2;
   g.textAlign = 'center'; g.textBaseline = 'top';
   // Fit the body: shrink the type until the whole placard fits
-  const body = n.text || 'No written description of the inside has been found either.';
+  const body = (n.text || 'No written description of the inside has been found either.') + (n.interpreted ? ' ' + INTERPRETED_LINE : '');
   for (let size = 46; size >= 16; size -= 2) {
     const head = Math.round(size * 1.45), lead = size * 1.32;
     g.font = `bold ${head}px Georgia, serif`;
@@ -192,9 +197,11 @@ export function buildPlacards(ctx: BuildCtx) {
     const p = placard(n, d.w, d.h);
     const z = f.D / 2 - d.back;
     p.position.set(d.x, d.y, z);
+    p.rotation.y = d.ry ?? 0;
     f.add(p, true);
     ctx.root.add(f.g);
-    const wp = f.w(d.x, d.y + d.h / 2, z + 6), w0 = f.w(d.x, 0, z);
+    const nx = Math.sin(d.ry ?? 0) * 6, nz = Math.cos(d.ry ?? 0) * 6;
+    const wp = f.w(d.x + nx, d.y + d.h / 2, z + nz), w0 = f.w(d.x, 0, z);
     PLACARDS.push({ ...wp, yaw: Math.atan2(wp.x - w0.x, wp.z - w0.z), note: n });
   }
   for (const d of WORLD_DOORS) {

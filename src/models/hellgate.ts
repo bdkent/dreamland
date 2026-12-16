@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BuildCtx, box, mat } from '../kit';
+import { BuildCtx, box, extraFloors, mat } from '../kit';
+import { figure, statue } from './ornament';
 import type { Block } from '../siteplan';
 
 // Hell Gate (1905-1911), on the west promenade.
@@ -65,6 +66,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
 
   // --- The winged front on the walk -----------------------------------------
   const FW = 40, FH = 40, FD = 18; // front width, height, depth
+  const archW0 = 26;
   const fx = -W / 2 + FW / 2; // at the south end of the frontage (left, seen from the walk)
   {
     const archW = 26, archH = 32;
@@ -84,10 +86,6 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     g.add(sign);
     // The passage behind, dark, with the steps rising into it
     // (its face shows through the arch, so it is dark like the passage in plate p.55)
-    g.add(box(FW, FH, FD - 3, dark, fx, 0, -3 - (FD - 3) / 2));
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(archW, archH), dark);
-    hole.position.set(fx, archH / 2, -FD + 0.2);
-    g.add(hole);
     for (let k = 0; k < 8; k++) g.add(box(archW + 4 - k * 0.4, 0.6 * (k + 1), 1.3, stone, fx, 0, 9 - k * 1.3));
     g.add(box(archW, 4.8, FD - 3, stone, fx, 0, -3 - (FD - 3) / 2 + 0.1));
     // Parapet and band
@@ -95,7 +93,6 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
     g.add(box(FW + 1, 1.4, FD + 1, stone, fx, FH, -FD / 2));
     solidL(fx - FW / 2 + 3.5, -FD / 2, 7, FD, 0, FH);
     solidL(fx + FW / 2 - 3.5, -FD / 2, 7, FD, 0, FH);
-    solidL(fx, -FD + 2, archW, 4, 0, FH);
     // Bulbs: the arch, the parapet line and the corners
     const hs = horseshoe(archW + 5, archH + 3, 0.15);
     for (let i = 0; i < hs.length; i += 1) if (hs[i].y > 0.5) bulb(fx + hs[i].x, hs[i].y, 1.4);
@@ -267,8 +264,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   // Plain mass filling the rest of the lot behind the front
   const backW = W - FW - 0.5;
   void backW;
-  g.add(box(FW, 30, D - FD - 2, stone, fx, 0, -FD - (D - FD - 2) / 2));
-  solidL(fx, -FD - (D - FD - 2) / 2, FW, D - FD - 2, 0, 30);
+  const caverns = hellCaverns(g, solidL, fx, FW, FD, D, archW0, { rubble, stone, devil, membrane, bone, eyes, cavern, darkRock, ember });
   // A rubble wall linking the winged front to the drum along the walk
   const gap0 = fx + FW / 2, gap1 = dx - R * 0.8;
   if (gap1 > gap0) {
@@ -326,6 +322,7 @@ export function buildHellGate(ctx: BuildCtx, b: Block): HellGate {
   let t = 0;
   function update(dt: number) {
     t += dt;
+    caverns.update(dt);
     swirl.rotation = -t * 0.35;
     swirl.center.set(0.5, 0.5);
     for (let i = 0; i < boats.length; i++) {
@@ -687,4 +684,249 @@ function signTexture(text: string) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/**
+ * The caverns under Hell Gate, an interpretation from the written accounts (no
+ * photograph of them survives): plaster caverns of dark red papier-mache with
+ * stalactites (Waters, Harper's Weekly, 1905), and the scenes Maxim Gorky saw
+ * in 1907, in his order. Visitors walk in through the winged front, up the
+ * steps, and round a rock ledge beside the boats' channel:
+ *   1. Satan on a rock, rubbing his hands;
+ *   2. demons dragging sinners into a trough: a girl admiring her new hat, a man
+ *      drinking whiskey, a girl stealing from a purse;
+ *   3. grey steam and fluttering tongues of red paper fire;
+ *   4. a man lecturing on good behaviour, "monotonously, wearily";
+ *   5. an angel on a wire, and Satan diving after the sinners into the pit.
+ */
+function hellCaverns(
+  g: THREE.Group,
+  solidL: (x: number, z: number, w: number, d: number, y0: number, y1: number) => void,
+  fx: number, FW: number, FD: number, D: number, archW: number,
+  m: Record<'rubble' | 'stone' | 'devil' | 'membrane' | 'bone' | 'eyes' | 'cavern' | 'darkRock' | 'ember', THREE.Material>,
+) {
+  const LY = 4.8; // ledge height: the top of the steps
+  const x0 = fx - FW / 2 + 1.5, x1 = fx + FW / 2 - 1.5; // inside the outer walls
+  const z0 = -FD - 1, z1 = -D + 4; // front and back of the caverns
+  const CH = 26; // cave roof
+  const chW = 14; // channel width
+  const ledgeIn = chW / 2;
+  const add = (o: THREE.Object3D) => { g.add(o); return o; };
+  const rockWall = mat('#4a1912', { roughness: 1, flatShading: true, emissive: '#2a0703', emissiveIntensity: 0.6 });
+  const paper = mat('#7a2216', { roughness: 1, flatShading: true, emissive: '#3a0a04', emissiveIntensity: 0.7 });
+  const water = new THREE.MeshStandardMaterial({ color: '#1a0805', roughness: 0.15, metalness: 0.4, emissive: '#3a0904', emissiveIntensity: 0.5 });
+  const fire = new THREE.MeshStandardMaterial({ color: '#ff6a20', emissive: '#ff3a0a', emissiveIntensity: 2.2, roughness: 0.6, side: THREE.DoubleSide });
+  const steam = new THREE.MeshBasicMaterial({ color: '#b9a9a2', transparent: true, opacity: 0.18, depthWrite: false });
+  let seed = 101;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  // --- Shell: outer walls in rubble outside, rock inside; roof ------------------
+  const len = z0 - z1, zc = (z0 + z1) / 2;
+  add(box(FW, 30, 1.5, m.stone, fx, 0, z1 - 0.75));
+  for (const sx of [-1, 1]) add(box(1.5, 30, len + 2, m.stone, fx + sx * (FW / 2 - 0.75), 0, zc));
+  add(box(FW, 1.5, len + 2, m.stone, fx, 30, zc));
+  solidL(fx, z1 - 0.75, FW, 1.5, 0, 34);
+  for (const sx of [-1, 1]) solidL(fx + sx * (FW / 2 - 0.75), zc, 1.5, len + 2, 0, 34);
+  // inner cave: lumpy rock boulders all along the walls and a ceiling of stalactites
+  const boulder = new THREE.IcosahedronGeometry(1, 1);
+  for (let i = 0; i < 90; i++) {
+    const side = i % 3; // 0 left, 1 right, 2 back
+    const r = 2.5 + rnd() * 3.5;
+    const y = rnd() * (CH - 2);
+    let x: number, z: number;
+    if (side === 2) { x = x0 + rnd() * (x1 - x0); z = z1 + 1 + rnd() * 1.5; }
+    else { x = side === 0 ? x0 + rnd() * 1.6 : x1 - rnd() * 1.6; z = z1 + rnd() * (z0 - z1); }
+    const b = new THREE.Mesh(boulder, rockWall);
+    b.scale.set(r * (0.6 + rnd() * 0.6), r, r * (0.6 + rnd() * 0.6));
+    b.position.set(x, y, z);
+    b.rotation.set(rnd() * 3, rnd() * 3, 0);
+    add(b);
+  }
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, len), rockWall);
+  roof.rotation.x = Math.PI / 2;
+  roof.position.set(fx, CH, zc);
+  add(roof);
+  for (let i = 0; i < 70; i++) {
+    const s = new THREE.Mesh(new THREE.ConeGeometry(0.6 + rnd() * 1.4, 3 + rnd() * 7, 5), paper);
+    s.rotation.x = Math.PI;
+    s.position.set(x0 + rnd() * (x1 - x0), CH - 2 - rnd() * 2, z1 + rnd() * len);
+    add(s);
+  }
+
+  // --- The channel and the ledge ------------------------------------------------
+  const cz0 = z0 - 7, cz1 = z1 + 11; // the channel runs between the landing and the back ledge
+  const clen = cz0 - cz1;
+  const chan = new THREE.Mesh(new THREE.PlaneGeometry(chW, clen), water);
+  chan.rotation.x = -Math.PI / 2;
+  chan.position.set(fx, 1.2, (cz0 + cz1) / 2);
+  add(chan);
+  // ledges: rock-faced blocks with a trodden top
+  const ledgeTop = mat('#5a2a1f', { roughness: 1 });
+  for (const sx of [-1, 1]) {
+    const lw = (x1 - x0) / 2 - ledgeIn;
+    const lx = fx + sx * (ledgeIn + lw / 2);
+    add(box(lw, LY, len, rockWall, lx, 0, zc));
+    add(box(lw, 0.15, len, ledgeTop, lx, LY - 0.05, zc));
+    // a rope rail on iron stanchions along the channel edge
+    for (let z = cz1; z <= cz0; z += 6) add(box(0.25, 3.2, 0.25, m.bone, fx + sx * (ledgeIn + 0.6), LY, z));
+    const rope = add(box(0.12, 0.12, clen, mat('#8a6a3a'), fx + sx * (ledgeIn + 0.6), LY + 3, (cz0 + cz1) / 2));
+    void rope;
+  }
+  add(box(x1 - x0, LY, cz0 - z0 + 7 + 0.1, rockWall, fx, 0, (z0 + cz0) / 2)); // front landing (over the boats' return)
+  add(box(x1 - x0, 0.15, z0 - cz0, ledgeTop, fx, LY - 0.05, (z0 + cz0) / 2));
+  add(box(x1 - x0, LY, cz1 - z1, rockWall, fx, 0, (cz1 + z1) / 2)); // back ledge
+  add(box(x1 - x0, 0.15, cz1 - z1, ledgeTop, fx, LY - 0.05, (cz1 + z1) / 2));
+  // landing rail across the channel head
+  add(box(chW + 1.2, 0.12, 0.12, mat('#8a6a3a'), fx, LY + 3, cz0));
+  add(box(chW + 1.2, 0.12, 0.12, mat('#8a6a3a'), fx, LY + 3, cz1));
+  // passage walls and ceiling, from the arch to the caverns
+  const pz0 = -3, pz1 = z0;
+  for (const sx of [-1, 1]) add(box(FW / 2 - archW / 2, 30, pz0 - pz1, m.rubble, fx + sx * (archW / 2 + (FW / 2 - archW / 2) / 2), 0, (pz0 + pz1) / 2));
+  add(box(archW, 2, pz0 - pz1, rockWall, fx, 30 - 2, (pz0 + pz1) / 2));
+
+  // walkable: the steps in front, the passage, the landing, both ledges and the back ledge
+  g.updateMatrix();
+  const inv = g.matrix.clone().invert();
+  const v = new THREE.Vector3();
+  extraFloors.push((wx, wz) => {
+    v.set(wx, 0, wz).applyMatrix4(inv);
+    const x = v.x, z = v.z;
+    if (x < x0 || x > x1) return null;
+    if (z > 9.6 || z < z1) return null;
+    if (z > -0.7) return Math.abs(x - fx) <= archW / 2 + 2 ? Math.min(LY, Math.max(0, ((9.6 - z) / 10.3) * LY)) : null;
+    if (z > z0) return Math.abs(x - fx) <= archW / 2 - 0.5 ? LY : null;
+    if (z > cz0 || z < cz1) return LY;
+    return Math.abs(x - fx) >= ledgeIn + 0.8 ? LY : null;
+  });
+  // keep the walkers (crowd) out of the caverns: they walk the ground grid only
+  solidL(fx, zc, x1 - x0, len, 0, 3);
+
+  // --- Scenes, down the left ledge and back up the right ------------------------
+  // Scene sites sit on rock shelves across the channel from the ledge... here,
+  // in niches in the outer wall beside the ledge, so they are seen up close.
+  const sceneZ = (k: number) => cz0 - 8 - k * ((clen - 16) / 2);
+  const shelf = (x: number, z: number, w: number, d: number, h: number) => { add(box(w, h, d, rockWall, x, LY, z)); return LY + h; };
+
+  // 1. Satan on a rock, rubbing his hands (left, near the front)
+  {
+    const z = sceneZ(0), x = x0 + 4;
+    const top = shelf(x, z, 7, 9, 3);
+    const sat = buildSatan(m.devil, m.membrane, m.bone, m.eyes, 16);
+    sat.scale.setScalar(0.32);
+    sat.position.set(x + 0.5, top, z);
+    sat.rotation.y = Math.PI / 2;
+    add(sat);
+    solidL(x, z, 7, 9, 0, LY + 12);
+  }
+  // 2. Demons dragging sinners to the trough (left, the middle)
+  const red = mat('#8e1c12', { roughness: 0.7, emissive: '#2a0402', emissiveIntensity: 0.5 });
+  const horn = new THREE.ConeGeometry(0.22, 0.9, 5);
+  const demon = (x: number, z: number, ry: number) => {
+    const d = add(new THREE.Mesh(figure(5.4), red)) as THREE.Mesh;
+    d.position.set(x, LY, z); d.rotation.y = ry;
+    for (const s of [-1, 1]) { const h = add(new THREE.Mesh(horn, m.bone)); h.position.set(x + s * 0.35, LY + 5.6, z); h.rotation.z = -s * 0.4; }
+  };
+  {
+    const z = sceneZ(1), x = x0 + 4.5;
+    const top = shelf(x, z, 8, 18, 0.6);
+    // the trough: a long stone pit glowing from below
+    add(box(4, 1.6, 14, m.darkRock, x - 1.5, top, z));
+    const glowPit = add(new THREE.Mesh(new THREE.PlaneGeometry(3, 13), fire)) as THREE.Mesh;
+    glowPit.rotation.x = -Math.PI / 2; glowPit.position.set(x - 1.5, top + 1.65, z);
+    const cream = mat('#e9e2d2'), blue = mat('#3f4e6b'), brown = mat('#5a4636');
+    // the girl with her new hat, a mirror in her hand
+    const g1 = add(new THREE.Mesh(figure(5), cream)); g1.position.set(x + 1.6, top, z - 5); g1.rotation.y = -Math.PI / 2;
+    const hat = add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.15, 14), mat('#b8325a'))); hat.position.set(x + 1.6, top + 5.25, z - 5);
+    demon(x + 3.2, z - 6.2, -Math.PI / 2);
+    // the man with his whiskey
+    const g2 = add(new THREE.Mesh(figure(5.8), brown)); g2.position.set(x + 1.6, top, z); g2.rotation.y = -Math.PI / 2;
+    const bottle = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.9, 6), mat('#3a5a2a', { roughness: 0.2 }))); bottle.position.set(x + 2.4, top + 4.4, z);
+    demon(x + 3.2, z + 1.2, -Math.PI / 2);
+    // the girl stealing from a purse
+    const g3 = add(new THREE.Mesh(figure(5), blue)); g3.position.set(x + 1.6, top, z + 5); g3.rotation.y = -Math.PI / 2;
+    const purse = add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.3), mat('#2b1d14'))); purse.position.set(x + 2.3, top + 2.9, z + 5);
+    demon(x + 3.2, z + 6.2, -Math.PI / 2);
+    solidL(x, z, 8, 18, 0, LY + 8);
+  }
+  // 3. Steam and red paper fire, across the back of the caverns
+  const tongues: THREE.Mesh[] = [];
+  {
+    const z = z1 + 3;
+    for (let i = 0; i < 26; i++) {
+      const x = x0 + 2 + (i / 25) * (x1 - x0 - 4);
+      const h = 4 + rnd() * 6;
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.9 + rnd() * 0.8, h, 4, 1, true), fire);
+      t.position.set(x, LY + h / 2, z + rnd() * 2);
+      t.userData.dynamic = true;
+      t.userData.h = h;
+      t.userData.p = rnd() * 6;
+      add(t);
+      tongues.push(t);
+    }
+    for (let i = 0; i < 8; i++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(3 + rnd() * 3, 10, 8), steam);
+      s.position.set(x0 + 3 + rnd() * (x1 - x0 - 6), LY + 8 + rnd() * 8, z + 2 + rnd() * 3);
+      s.scale.y = 0.6;
+      add(s);
+    }
+  }
+  // 4. The lecturer on a little rock pulpit (right, toward the back)
+  {
+    const z = sceneZ(1) - 4, x = x1 - 4;
+    const top = shelf(x, z, 6, 6, 2.5);
+    const lect = add(new THREE.Mesh(statue(5.8, 'none', 'rest'), mat('#2a2826'))); lect.position.set(x, top, z); lect.rotation.y = -Math.PI / 2;
+    add(box(1.6, 3.4, 1.4, mat('#6b4a32'), x - 1.8, top, z)); // lectern
+    solidL(x, z, 6, 6, 0, LY + 10);
+  }
+  // 5. The angel on her wire over the channel; Satan diving into the pit (right, near the front)
+  let angel: THREE.Object3D;
+  {
+    const z = sceneZ(0) + 2, x = x1 - 4.5;
+    // the pit: a ragged hole glowing red, with Satan plunging head first
+    const top = shelf(x, z, 8, 10, 0.4);
+    const rim = add(new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.9, 6, 14), m.darkRock)); rim.rotation.x = Math.PI / 2; rim.position.set(x, top + 0.3, z);
+    const hole = add(new THREE.Mesh(new THREE.CircleGeometry(2.4, 14), fire)) as THREE.Mesh; hole.rotation.x = -Math.PI / 2; hole.position.set(x, top + 0.25, z);
+    const diver = buildSatan(m.devil, m.membrane, m.bone, m.eyes, 14);
+    diver.scale.setScalar(0.22);
+    diver.rotation.set(Math.PI * 0.85, Math.PI / 2, 0);
+    diver.position.set(x, top + 6.5, z);
+    add(diver);
+    solidL(x, z, 8, 10, 0, LY + 10);
+    // the wire across, and the angel hung from it
+    add(box(x1 - x0, 0.06, 0.06, mat('#cfc8b8', { metalness: 0.8, roughness: 0.3 }), fx, LY + 15, z - 6));
+    angel = add(new THREE.Group());
+    const body = new THREE.Mesh(statue(5.2, 'none', 'raised'), mat('#f4efe4', { emissive: '#f4efe4', emissiveIntensity: 0.35 }));
+    angel.add(body);
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.6), mat('#f4efe4', { side: THREE.DoubleSide, emissive: '#f4efe4', emissiveIntensity: 0.35 }));
+      wing.position.set(s * 1.8, 4.2, -0.3); wing.rotation.z = s * 0.5;
+      angel.add(wing);
+    }
+    angel.position.set(fx, LY + 15 - 6.4, z - 6);
+    angel.rotation.y = Math.PI / 2;
+    angel.userData.dynamic = true;
+  }
+
+  // --- A boat in the channel ------------------------------------------------------
+  const boat = smallBoat(4);
+  boat.userData.dynamic = true;
+  boat.position.set(fx, 1.2, cz0 - 4);
+  add(boat);
+
+  let t = 0;
+  return {
+    update(dt: number) {
+      t += dt;
+      for (const f of tongues) {
+        const k = 0.75 + 0.25 * Math.sin(t * 7 + f.userData.p) + 0.1 * Math.sin(t * 13 + f.userData.p * 2);
+        f.scale.set(1, k, 1);
+        f.position.y = LY + (f.userData.h * k) / 2;
+      }
+      // the angel slides to and fro along her wire
+      angel.position.x = fx + Math.sin(t * 0.4) * (ledgeIn + 2);
+      // the boat drifts back along the channel, slowly, and starts again
+      const u = ((t * 2.2) % (clen - 8)) / (clen - 8);
+      boat.position.z = cz0 - 4 - u * (clen - 8);
+    },
+  };
 }
