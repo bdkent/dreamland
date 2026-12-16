@@ -43,6 +43,8 @@ export interface Block {
   note: string;
   /** Skip collision (decorative or walkable). */
   walkable?: boolean;
+  /** Which way the front faces, where the rule in models/common.ts facingFor guesses wrong. */
+  facing?: 'north' | 'south' | 'east' | 'west';
 }
 
 export const STAFF_WHITE = '#f1ece0';
@@ -136,7 +138,7 @@ export const BLOCKS: Block[] = [
     note: 'A blue-painted, semi-medieval front with turreted walls. Sources put it left of the 1904 entrance; the atlas leaves this building unnamed.',
   },
   {
-    id: 'pikes-peak', name: "Pike's Peak Railway", x: 221, z: 166, w: 77, d: 280, h: 30,
+    id: 'pikes-peak', name: "Pike's Peak Railway", x: 221, z: 166, w: 77, d: 280, h: 30, facing: 'south',
     shape: 'box', color: '#e6dcc4', confidence: 'measured',
     note: 'A scenic railway in a long round-ended shed east of Creation, named on the atlas.',
   },

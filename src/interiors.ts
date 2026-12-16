@@ -220,7 +220,7 @@ export function buildPlacards(ctx: BuildCtx) {
     const b = BLOCKS.find((k) => k.id === d.block);
     const n = NOTES[d.note];
     if (!b || !n) continue;
-    const f = Frame.forBlock(ctx, b, d.block === 'pikes-peak' ? 'south' : d.block === 'creation' ? 'north' : facingFor(b));
+    const f = Frame.forBlock(ctx, b, d.block === 'creation' ? 'north' : facingFor(b));
     // A plaque on a wall (ry given) or a reading stand out in front of the doorway
     const onWall = d.ry !== undefined;
     const p = onWall ? placard(n, d.w, d.h) : lectern(n);

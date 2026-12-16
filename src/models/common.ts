@@ -14,6 +14,7 @@ export const shade = () => mat('#7d7466', { roughness: 0.95 });
 
 /** Which way a building's front faces: into the park, toward its centre line. */
 export function facingFor(b: Block): Facing {
+  if (b.facing) return b.facing;
   if (b.base) return 'north';
   if (b.z + b.d / 2 < 250) return 'south';
   return b.x < 0 ? 'east' : 'west';

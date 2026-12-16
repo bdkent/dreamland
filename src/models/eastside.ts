@@ -709,7 +709,7 @@ export function buildGreatDivide(ctx: BuildCtx, b: Block) {
 // Named on the 1907 atlas: a scenic railway in a long round-ended shed. No
 // photograph found; modeled as a shed crowned with a painted rock peak.
 export function buildPikesPeak(ctx: BuildCtx, b: Block) {
-  const f = Frame.forBlock(ctx, b, 'south');
+  const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const H = b.h, z = D / 2;
   const shed = mat('#e3d9c4');

@@ -70,6 +70,8 @@ export const FRONTS: Place[] = [
     return { name, x: b.x - b.w / 2 - 20, y: 0, z: showZ(Math.min(i, SHOW_FRONTS.length - 1)), yaw: -Math.PI / 2 };
   }),
   { name: 'Canals of Venice', ...front('venice', 24) },
+  // the shed's entrance is its park end (its round end is on Surf Avenue, behind Creation)
+  { name: "Pike's Peak Railway", ...front('pikes-peak', 40) },
   { name: 'Coasting Through Switzerland', ...front('switzerland', 22) },
   { name: 'San Francisco Earthquake', ...front('flames', 24) },
   // the mountain stands behind the Earthquake building; seen from the corner by the Tea Garden
