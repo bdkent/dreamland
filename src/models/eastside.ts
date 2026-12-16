@@ -5,7 +5,7 @@ import { Frame } from './frame';
 import { makeFire } from './hotelfire';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
-  bulbText, cartouche, figure, frustum, reliefText, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
+  addRock, bulbText, cartouche, figure, frustum, reliefText, rockMass, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
 } from './ornament';
 
 // The east side of the park: the Shows row, Coasting Through Switzerland,
@@ -446,6 +446,30 @@ export function buildSkating(ctx: BuildCtx, b: Block) {
   sign(f, 'ROLLER SKATING', W * 0.6, 3.4, 0, H - 5.5, z + 0.9, { fg: '#2e2a22', font: 'bold 72px Georgia, serif' });
   for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; f.bulb(Math.cos(a) * (W / 2 + 1.2), H + Math.sin(a) * (W / 2 + 1.2) * 0.45, z + 0.8); }
   flag(f, 0, H + W * 0.225, z - 1, 14);
+  // flanks: a plinth, pilasters between the window bays and a cornice under the vault
+  const bay = D / Math.round(D / 10);
+  for (const sx of [-1, 1]) {
+    const wx = sx * (W / 2 + 0.4);
+    f.box(0.8, 2.4, D, trim(), wx, 0, 0);
+    f.box(1.4, 1.4, D + 1, trim(), sx * (W / 2 + 0.5), H - 1.4, 0);
+    for (let zz = -D / 2; zz <= D / 2 + 0.1; zz += bay) f.box(1.4, H - 1.4, 1.6, trim(), sx * (W / 2 + 0.5), 0, zz);
+  }
+  // iron ribs over the vault and a louvred ventilating monitor along the crown
+  const rib = new THREE.TorusGeometry(W / 2 + 1.25, 0.35, 4, 24, Math.PI).scale(1, 0.45, 1);
+  for (let zz = -D / 2 + bay; zz < D / 2 - 1; zz += bay) f.mesh(rib.clone(), mat('#6f6b63', { metalness: 0.4, roughness: 0.5 }), 0, H, zz);
+  const crown = H + (W / 2 + 1) * 0.45;
+  f.box(7, 3.2, D * 0.7, dark(), 0, crown - 0.6, 0);
+  for (let zz = -D * 0.35 + 2; zz < D * 0.35; zz += 4) f.box(7.2, 2.6, 0.4, white(), 0, crown - 0.3, zz);
+  f.mesh(gableRoof(D * 0.7 + 1, 9, 2).rotateY(Math.PI / 2), mat('#7d786f'), 0, crown + 2.6, 0);
+  // square corner piers with little domes framing the front
+  for (const sx of [-1, 1]) {
+    const px = sx * (W / 2 + 1.5);
+    f.box(5, H + 8, 5, white(), px, 0, z - 2);
+    f.box(6, 1, 6, trim(), px, H + 8, z - 2);
+    f.mesh(new THREE.SphereGeometry(2.8, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), white(), px, H + 9, z - 2);
+    f.mesh(turned([[0.5, 0], [0.25, 1], [0.6, 1.6], [0.1, 3]]), gold(), px, H + 11.6, z - 2);
+    f.bulbLine(px, 1, z + 0.6, px, H + 7, z + 0.6, 1.5);
+  }
   f.finish();
 }
 
@@ -480,6 +504,26 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
   flag(f, 0, 44, 0, 12, '#2c4a7a');
   f.bulbLine(-W / 2, 22.6, z + 0.3, W / 2, 22.6, z + 0.3, 2);
   f.bulbLine(-W / 2, 11.6, z + 0.3, W / 2, 11.6, z + 0.3, 2);
+  // gabled pavilions over the centre and the two ends of the front, dormers in the hip roof
+  for (const gx of [-W / 2 + 14, 0, W / 2 - 14]) {
+    const gw = gx === 0 ? 30 : 20;
+    f.box(gw, 6, 0.8, white(), gx, 22.6, z - 0.4);
+    const tri = new THREE.Shape();
+    tri.moveTo(-gw / 2 - 1, 0); tri.lineTo(0, gw * 0.32); tri.lineTo(gw / 2 + 1, 0); tri.closePath();
+    f.mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.8, bevelEnabled: false }), white(), gx, 28.6, z - 0.8);
+    f.mesh(gableRoof(14, gw + 3, gw * 0.32).rotateY(Math.PI / 2), mat('#8a7a66'), gx, 28.6, z - 7);
+    f.mesh(new THREE.CircleGeometry(gw * 0.12, 16), dark(), gx, 31.4, z + 0.05);
+    f.mesh(new THREE.TorusGeometry(gw * 0.12, 0.3, 4, 16), trim(), gx, 31.4, z + 0.1);
+  }
+  for (let x = -W / 2 + 24; x <= W / 2 - 24; x += 18) {
+    if (Math.abs(x) < 20) continue;
+    f.box(5, 4, 4, white(), x, 25, -z + 9);
+    f.mesh(gableRoof(5, 6, 2.4).rotateY(Math.PI / 2), mat('#8a7a66'), x, 29, -z + 9);
+    f.box(3, 2.4, 0.2, dark(), x, 25.6, -z + 7);
+  }
+  // lattice skirt under the lower veranda and brackets at the post heads
+  f.box(W, 0.9, 0.2, mat('#e9e2d2'), 0, 9.6, z - 0.9);
+  f.box(W, 0.9, 0.2, mat('#e9e2d2'), 0, 20.6, z - 0.9);
   // steps down to the sand on the seaward end
   for (let k = 0; k < 4; k++) f.box(30, 1, 3, mat('#d8ccb2'), W / 2 + 1.5 + k * 3, 0, 0);
   f.finish();
@@ -597,51 +641,18 @@ export function buildGreatDivide(ctx: BuildCtx, b: Block) {
   const rock = mat('#9d968b', { roughness: 1, flatShading: true });
   const pale = mat('#c9c3b8', { roughness: 1, flatShading: true });
   const darkRock = mat('#5d554c', { roughness: 1, flatShading: true });
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const peak = (r: number, h: number, x: number, zz: number, m: THREE.Material) => {
-    const geo = new THREE.ConeGeometry(r, h, 9, 5);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const yy = p.getY(i);
-      if (yy < h / 2 - 0.1) {
-        const k = 0.55 + rnd() * 0.75;
-        p.setX(i, p.getX(i) * k);
-        p.setZ(i, p.getZ(i) * k);
-        if (yy > -h / 2 + 0.1) p.setY(i, yy + (rnd() - 0.5) * h * 0.18);
-      }
-    }
-    geo.computeVertexNormals();
-    f.mesh(geo, m, x, h / 2, zz);
-  };
-  // the main range, highest toward the back, lower spurs toward the walk
-  const ridge: [number, number, number, number][] = [
-    [-82, -12, 38, 58], [-56, -22, 44, 80], [-28, -6, 36, 62], [0, -26, 48, 88], [28, -10, 40, 66],
-    [56, -24, 44, 82], [82, -8, 34, 56], [-70, 20, 30, 38], [-36, 24, 30, 42], [10, 22, 32, 46], [46, 24, 30, 40], [84, 20, 24, 32],
+  // the range: craggy masses, the highest toward the back, lower spurs toward the walk
+  const masses: [number, number, number, number, number, number][] = [
+    // x, z, rx, ry, rz, seed
+    [-62, -18, 46, 78, 34, 1], [-14, -26, 52, 96, 38, 2], [38, -20, 48, 86, 36, 3], [80, -10, 30, 60, 28, 4],
+    [-84, 6, 26, 46, 24, 5], [-40, 16, 34, 48, 26, 6], [8, 14, 36, 54, 26, 7], [52, 18, 32, 44, 24, 8],
   ];
-  ridge.forEach(([x, zz, r, h], i) => peak(r, h, x, zz, i % 3 === 1 ? pale : rock));
-  // pale streaks of "snow" on the high peaks, and loose crags on the slopes
-  for (const [x, zz, r, h] of ridge.filter((q) => q[3] > 60)) f.mesh(new THREE.ConeGeometry(r * 0.28, h * 0.22, 7), mat('#e6e2da', { flatShading: true }), x, h - h * 0.11 - 1, zz);
-  for (let i = 0; i < 26; i++) {
-    const cx = -90 + rnd() * 180, cz = -30 + rnd() * 60, sz = 5 + rnd() * 9;
-    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(sz, 0), i % 2 ? rock : pale);
-    m.position.set(cx, 10 + rnd() * 26, cz);
-    m.rotation.set(rnd() * 3, rnd() * 3, 0);
-    m.scale.set(1, 0.7 + rnd() * 0.6, 1);
-    f.add(m);
-  }
-  // a rock skirt so the peaks read as one mass
-  f.box(W - 8, 14, D - 16, rock, 0, 0, -4);
+  for (const [x, zz, rx, ry, rz, sd] of masses) addRock(f, rockMass(rx, ry, rz, sd, { snow: 0.66, tint: '#8a847b', pale: '#c9c3b8' }), x, 0, zz, sd * 0.7);
+  // a rock skirt so the masses read as one range
+  addRock(f, rockMass(W / 2 - 4, 18, D / 2 - 8, 11, { tint: '#857f77', pale: '#c8c2b7' }), 0, 0, -4);
   // the viaduct across the face
   arcade(f, { width: W - 40, y: 0, height: 34, n: 11, archW: 10, archH: 18, z: z - 18, depth: 6, kind: 'round', wall: darkRock, back: dark() });
   f.box(W - 40, 2, 7, darkRock, 0, 34, z - 21);
-  // cave mouths where the cars go in
-  for (const [x, r] of [[-62, 9], [30, 11]] as [number, number][]) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16, 0, Math.PI), dark());
-    m.position.set(x, 14, z - 11.9);
-    f.add(m);
-    f.box(r * 2, 14, 0.5, dark(), x, 0, z - 12);
-  }
   f.solid(0, -4, W - 8, D - 16, 0, 60);
   f.finish();
 }
@@ -660,11 +671,38 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   f.add(end);
   f.box(W + 1, 0.8, D - W / 2 + 1, mat('#9d927f'), 0, H, W / 4);
   f.solid(0, 0, W, D, 0, H + 10);
-  mountain(f, 34, 70, -4, H, -D / 2 + W / 2 + 10);
-  mountain(f, 22, 40, 14, H, -D / 2 + W / 2 + 60, false);
-  mountain(f, 18, 32, -12, H, 10, false);
-  arcade(f, { width: W, y: 0, height: H + 8, n: 1, archW: 22, archH: 22, z, depth: 2.5, recess: 6, kind: 'round', wall: white(), bulbs: 1.4 });
-  sign(f, "PIKE'S PEAK", W * 0.7, 4.5, 0, H + 1.5, z + 0.1, { fg: '#3a2c1c', font: 'bold 110px Georgia, serif' });
-  bulbWord(f, "PIKE'S PEAK", 3.6, 0, H + 2, z + 0.5, W * 0.7, 1.1);
+  // the painted peak over the shed, in craggy papier-mache like the Great Divide's
+  addRock(f, rockMass(30, 62, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }), -4, H - 6, -D / 2 + W / 2 + 14);
+  addRock(f, rockMass(22, 36, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }), 16, H - 4, -D / 2 + W / 2 + 62);
+  addRock(f, rockMass(18, 26, 16, 23, { tint: '#8a847b', pale: '#c9c3b8' }), -14, H - 4, 8);
+  // the Surf Avenue front: a staff frontispiece with pilasters, a cornice and a
+  // segmental pediment, a deep entrance arch with a keystone, bulbs on every line
+  const staff = white();
+  // front wall, open where the entrance arch is
+  f.box((W - 20) / 2, H + 6, 3, staff, -(W + 20) / 4, 0, z - 1.5);
+  f.box((W - 20) / 2, H + 6, 3, staff, (W + 20) / 4, 0, z - 1.5);
+  f.box(20, H + 6 - 22, 3, staff, 0, 22, z - 1.5);
+  for (const sx of [-1, -0.36, 0.36, 1]) {
+    const px = sx * (W / 2 - 2.5);
+    f.box(4, H + 4, 1.4, trim(), px, 0, z + 0.7);
+    f.box(5, 1.6, 2, trim(), px, H + 2.6, z + 0.6);
+    f.box(5, 1.2, 2, trim(), px, 0, z + 0.6);
+    f.bulbLine(px, 1.4, z + 1.5, px, H + 2.4, z + 1.5, 1.5);
+  }
+  f.box(W + 2, 1.6, 4, trim(), 0, H + 4.4, z - 1);
+  f.box(W + 1, 1, 3.4, trim(), 0, H + 1, z - 0.8);
+  const ped = new THREE.Shape();
+  ped.moveTo(-W * 0.3, 0); ped.quadraticCurveTo(0, 13, W * 0.3, 0); ped.closePath();
+  f.mesh(new THREE.ExtrudeGeometry(ped, { depth: 2.4, bevelEnabled: false, curveSegments: 16 }), staff, 0, H + 6, z - 2.4);
+  f.bulbPath(Array.from({ length: 17 }, (_, i) => { const t = i / 16; return { x: -W * 0.3 + t * W * 0.6, y: H + 6 + 13 * 2 * t * (1 - t) }; }), z + 0.3, 1.4);
+  arcade(f, { width: W - 24, y: 0, height: H - 3, n: 1, archW: 20, archH: 22, z: z + 0.2, depth: 2, recess: 6, kind: 'round', wall: staff, back: dark(), bulbs: 1.3 });
+  f.box(2.6, 3.4, 2.6, trim(), 0, 19.4, z + 0.4); // keystone
+  f.mesh(reliefText("PIKE'S PEAK", 3.4, 0.5, { maxWidth: W * 0.62 }), mat('#3a2c1c'), 0, H - 4.6, z + 1.2);
+  bulbWord(f, "PIKE'S PEAK", 3, 0, H - 4.4, z + 1.8, W * 0.62, 1.1);
+  // ticket booth beside the arch
+  f.box(6, 8, 5, mat('#c9b48a'), W / 2 - 9, 0, z + 4);
+  f.mesh(new THREE.ConeGeometry(4.6, 3, 4).rotateY(Math.PI / 4), mat('#7b5a3a'), W / 2 - 9, 9.5, z + 4);
+  f.box(3.4, 2.4, 0.3, dark(), W / 2 - 9, 4, z + 6.6);
+  f.solid(W / 2 - 9, z + 4, 6, 5, 0, 10);
   f.finish();
 }

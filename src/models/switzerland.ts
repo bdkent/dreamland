@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { later } from '../look/idle';
 import { band, body, dark, facingFor, gold, trim, white } from './common';
-import { figure, reliefText, solidShape, turned } from './ornament';
+import { addRock, figure, reliefText, rockMass, solidShape, turned } from './ornament';
 
 // Coasting Through Switzerland, on the east walk between Venice and Fighting
 // the Flames.
@@ -150,18 +150,9 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   f.finish();
 }
 
-/** Painted rock mountain over the scenic railway shed. */
+/** Painted rock mountain over the scenic railway shed, craggy like the Great Divide's. */
 function mountain(f: Frame, r: number, h: number, x: number, y: number, z: number) {
-  const rock = mat('#8b8377', { roughness: 1, flatShading: true });
-  const geo = new THREE.ConeGeometry(r, h, 9, 3);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const yy = p.getY(i);
-    if (yy < h / 2 - 0.1 && yy > -h / 2 + 0.1) { const k = 0.8 + ((i * 37) % 11) / 25; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * (0.8 + ((i * 53) % 11) / 25)); }
-  }
-  geo.computeVertexNormals();
-  f.mesh(geo, rock, x, y + h / 2, z);
-  f.mesh(new THREE.ConeGeometry(r * 0.34, h * 0.34, 9), mat('#f4f2ec', { flatShading: true }), x, y + h - h * 0.17, z);
+  addRock(f, rockMass(r, h * 0.8, r * 0.85, 31 + r, { snow: 0.55, tint: '#8a847b', pale: '#c9c3b8' }), x, y, z, r * 0.3);
 }
 
 function cartouchePts(w: number, h: number) {

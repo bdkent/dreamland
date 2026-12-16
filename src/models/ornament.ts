@@ -722,3 +722,86 @@ export function seatedLion(h: number) {
   parts.push(tail);
   return mergeAll(parts);
 }
+
+// --- Rock masses for the papier-mache mountains ------------------------------------
+function hash3(x: number, y: number, z: number, s: number) {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453;
+  return h - Math.floor(h);
+}
+function vnoise(x: number, y: number, z: number, s: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  const c = (dx: number, dy: number, dz: number) => hash3(xi + dx, yi + dy, zi + dz, s);
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w);
+}
+/** Ridged fractal noise in 0..1, sharp crests like broken rock. */
+function ridged(x: number, y: number, z: number, s: number) {
+  let sum = 0, amp = 0.55, f = 1;
+  for (let o = 0; o < 5; o++) {
+    sum += amp * (1 - Math.abs(vnoise(x * f, y * f, z * f, s + o) * 2 - 1));
+    f *= 2.1;
+    amp *= 0.5;
+  }
+  return sum;
+}
+
+/**
+ * A craggy rock mass: a squashed sphere (half buried) pushed out by ridged
+ * noise into crags, ledges and gullies, with vertex colours from dark rock in
+ * the clefts to pale stone on the faces and snow on the high, upward slopes.
+ * The base sits at y = 0. Vertex colours need the mesh kept out of the frame's
+ * merge (Frame.add(mesh, true)).
+ */
+export function rockMass(rx: number, ry: number, rz: number, seed = 1, opts: { snow?: number; tint?: string; pale?: string } = {}) {
+  const geo = new THREE.IcosahedronGeometry(1, 5);
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const heights: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = ridged(v.x * 1.6 + seed, v.y * 1.6, v.z * 1.6 - seed, seed);
+    const up = Math.max(0, v.y);
+    const k = 0.62 + n * 0.75 + up * 0.35 * vnoise(v.x * 3, v.y * 3, v.z * 3, seed + 9);
+    v.multiplyScalar(k);
+    v.set(v.x * rx, Math.max(v.y, -0.15) * ry, v.z * rz);
+    heights.push(n);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  const g2 = geo.toNonIndexed();
+  g2.computeVertexNormals();
+  const p2 = g2.attributes.position, n2 = g2.attributes.normal;
+  const cols = new Float32Array(p2.count * 3);
+  const dark = new THREE.Color(opts.tint ?? '#77706a'), light = new THREE.Color(opts.pale ?? '#c9c3b8'), snow = new THREE.Color('#f1efe9');
+  const c = new THREE.Color();
+  let ymax = 0;
+  for (let i = 0; i < p2.count; i++) ymax = Math.max(ymax, p2.getY(i));
+  for (let i = 0; i < p2.count; i++) {
+    const y = p2.getY(i), ny = n2.getY(i);
+    const x = p2.getX(i), z = p2.getZ(i);
+    const grain = vnoise(x * 0.12, y * 0.12, z * 0.12, seed + 3) * 0.6 + vnoise(x * 0.5, y * 0.5, z * 0.5, seed + 4) * 0.4;
+    // pale faces, dark clefts and overhangs, streaks of weathering down the slopes
+    const streak = vnoise(x * 0.35, y * 0.04, z * 0.35, seed + 5);
+    c.copy(dark).lerp(light, Math.min(1, Math.max(0, -0.05 + ny * 0.45 + (grain - 0.5) * 1.3 - (streak > 0.64 ? 0.45 : 0))));
+    if (opts.snow !== undefined && y > ymax * opts.snow && ny > 0.6) c.lerp(snow, Math.min(1, (ny - 0.6) * 3));
+    cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+  }
+  g2.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  g2.translate(0, 0.15 * ry, 0);
+  return g2;
+}
+let rockMat: THREE.MeshStandardMaterial | null = null;
+export const rockMaterial = () => {
+  rockMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: '#45403a' });
+  return rockMat;
+};
+/** Add a rock mass to a frame, kept out of the merges so its vertex colours survive. */
+export function addRock(f: { add<T extends THREE.Object3D>(o: T, keep?: boolean): T }, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) {
+  const m = new THREE.Mesh(geo, rockMaterial());
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
+  m.castShadow = m.receiveShadow = true;
+  m.userData.dynamic = true; // not animated: this only keeps the static batcher from dropping the colours
+  return f.add(m, true);
+}

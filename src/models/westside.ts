@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
-import { figure, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, spire, tiled, turned, windowsMat } from './ornament';
+import { addRock, figure, gableRoof, hipRoof, ribbedGlobe, rockMass, roundArch, scenery, spire, tiled, turned, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
 // building, the park office and the Scenic Railway shed.
@@ -309,14 +309,18 @@ export function buildScenic(ctx: BuildCtx, b: Block) {
   f.box(W, H, D, tiled('clapboard', [W / 8, H / 6]), 0, 0, 0);
   f.mesh(gableRoof(W, D + 2, 8), mat('#8f8676'), 0, H, 0);
   f.solid(0, 0, W, D, 0, H + 8);
-  const rock = mat('#9a917f', { roughness: 1, flatShading: true });
-  for (let x = -W / 2 + 30; x < W / 2 - 20; x += 70) {
-    const h = 22 + ((Math.round(x) * 7) % 20);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(18, h, 6, 1), rock);
-    m.position.set(x, H + h / 2 - 2, 0);
-    m.scale.z = 0.8;
-    f.add(m);
+  // painted rock peaks along the ridge, in craggy papier-mache
+  let k = 0;
+  for (let x = -W / 2 + 30; x < W / 2 - 20; x += 70, k++) {
+    const h = 22 + ((Math.round(x) * 7) % 20 + 20) % 20;
+    addRock(f, rockMass(20, h, Math.min(D / 2, 18), 40 + k, { tint: '#8a847b', pale: '#cec8bd' }), x, H - 2, 0);
   }
+  // pilasters and a cornice break up the long clapboard flank
+  for (const s of [-1, 1]) for (let x = -W / 2 + 6; x < W / 2 - 4; x += 24) {
+    f.box(2.4, H, 0.8, white(), x, 0, s * (D / 2 + 0.3));
+    f.box(16, 3, 0.3, dark(), x + 12, H - 9, s * (D / 2 + 0.2));
+  }
+  for (const s of [-1, 1]) f.box(W + 1, 1.4, 1.4, white(), 0, H - 1.4, s * (D / 2 + 0.4));
   f.bulbLine(-W / 2, H + 0.2, D / 2 + 0.6, W / 2, H + 0.2, D / 2 + 0.6, 3);
   f.finish();
 }
