@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh } from '../look/crowd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildCtx, mat } from '../kit';
 import { AIRSHIP, STAFF_WHITE } from '../siteplan';
@@ -241,6 +242,11 @@ export function buildAirships(ctx: BuildCtx) {
     const prop = new THREE.Mesh(pg, iron);
     prop.position.set(8.3, 0, 0);
     body.add(prop);
+    // passengers, two abreast in the open cockpit, facing the nose
+    const well = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 1.9), iron);
+    well.position.set(0, 2.15, 0);
+    body.add(well);
+    body.add(ridersMesh([-1.5, 1.5].flatMap((px) => [-0.55, 0.55].map((pz) => ({ x: px, y: 2.0, z: pz, ry: Math.PI / 2, scale: 0.85 }))), i * 17 + 5));
     const cables = [-3.5, 3.5].map(() => {
       const c = new THREE.Mesh(cableGeo, cableMat);
       c.position.copy(tipV);
