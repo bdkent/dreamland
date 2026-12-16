@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CREATION_DOOR } from './creation';
 import { BuildCtx, box, mat, pointedArchPoints } from '../kit';
 import { STAFF_WHITE } from '../siteplan';
 import { buildAngel } from './angel';
@@ -92,15 +93,30 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   // --- Vaulted passage behind the opening -------------------------------------
   const shell = new THREE.Shape(pointedArchPoints(IN.halfW + 2, IN.spring, IN.radius + 2));
   shell.holes.push(new THREE.Path([...innerPts].reverse()));
-  const vault = new THREE.Mesh(new THREE.ExtrudeGeometry(shell, { depth: depth - faceDepth, bevelEnabled: false }), inside);
-  vault.position.set(cx, 0, z0 + faceDepth);
-  vault.receiveShadow = true;
-  root.add(vault);
+  // The vault in three lengths: over Creation's doorway in the east wall
+  // (creation.ts) the east leg stops at the lintel.
+  const vaultSeg = (za: number, zb: number, sh: THREE.Shape) => {
+    const v = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: zb - za, bevelEnabled: false }), inside);
+    v.position.set(cx, 0, za);
+    v.receiveShadow = true;
+    root.add(v);
+  };
+  const D = CREATION_DOOR;
+  const op = pointedArchPoints(IN.halfW + 2, IN.spring, IN.radius + 2);
+  const overDoor = new THREE.Shape([
+    ...op.slice(0, -1), new THREE.Vector2(IN.halfW + 2, D.h), new THREE.Vector2(IN.halfW, D.h), ...[...innerPts].reverse().slice(1),
+  ]);
+  vaultSeg(z0 + faceDepth, D.z0, shell);
+  vaultSeg(D.z0, D.z1, overDoor);
+  vaultSeg(D.z1, z0 + depth, shell);
   // Rings of bulbs along the vault, every 12 ft
   for (let z = z0 + faceDepth + 6; z < z0 + depth; z += 12) {
     along(innerPts.slice(1, -1), 2.4, (p) => bulbs.add(cx + p.x * 0.97, p.y - 0.6, z));
   }
-  for (const s of [-1, 1]) solid(cx + s * (IN.halfW + 1), z0 + depth / 2, 2.4, depth, 0, 80);
+  solid(cx - (IN.halfW + 1), z0 + depth / 2, 2.4, depth, 0, 80);
+  solid(cx + IN.halfW + 1, (z0 + D.z0) / 2, 2.4, D.z0 - z0, 0, 80);
+  solid(cx + IN.halfW + 1, (D.z1 + z0 + depth) / 2, 2.4, z0 + depth - D.z1, 0, 80);
+  solid(cx + IN.halfW + 1, (D.z0 + D.z1) / 2, 2.4, D.z1 - D.z0, D.h, 80);
   for (const s of [-1, 1]) solid(cx + s * (OUT.halfW + IN.halfW) / 2, z0 + faceDepth / 2, OUT.halfW - IN.halfW, faceDepth + 2, 0, 90);
 
   // The great curved shell behind the arch: a half-round hood whose walls
