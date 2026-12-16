@@ -114,6 +114,26 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
       const z = zc + side * (half - 0.5);
       ctx.balusters.run(ctx.root, white, LAGOON.x - balEdge, z, LAGOON.x + balEdge, z, deckY, 1.3);
       boxAt(white, 2 * balEdge, 0.6, 1.4, LAGOON.x, deckY + 0.3, z, 0);
+      // a carved cartouche set in the balustrade over the middle of the slides,
+      // scrolls either side of an oval shield (LoC 4a12421, 1904 Coney Island
+      // souvenir view of the Chutes)
+      {
+        const n = side < 0 ? -1 : 1;
+        const cart = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), lionMat);
+        cart.scale.set(1.6, 1.3, 0.45);
+        cart.position.set(LAGOON.x, deckY + 2.4, z + n * 0.75);
+        ctx.root.add(cart);
+        for (const sx of [-1, 1]) {
+          const scroll = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.32, 6, 12, Math.PI * 1.4), lionMat);
+          scroll.position.set(LAGOON.x + sx * 2.5, deckY + 2.2, z + n * 0.7);
+          scroll.rotation.z = sx > 0 ? -0.6 : Math.PI - 0.8;
+          ctx.root.add(scroll);
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.6, 6), lionMat);
+          leaf.position.set(LAGOON.x + sx * 4.4, deckY + 2.0, z + n * 0.7);
+          leaf.rotation.z = sx * Math.PI / 2;
+          ctx.root.add(leaf);
+        }
+      }
       // Tall columns carrying globe lamps stand where the great arch meets
       // the side spans (Detroit print "Shooting the Chutes", H. C. White
       // stereograph 1s07295), like those on the Tower Walk.
