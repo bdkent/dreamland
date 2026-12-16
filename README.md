@@ -7,6 +7,8 @@ This is the first **blockout**: plain massing models at the sizes found in perio
 - [Research notes and build plan](docs/research.md)
 - Site plan data with a confidence level on every building: [`src/siteplan.ts`](src/siteplan.ts)
 
+**Play it online:** https://bdkent.github.io/dreamland/ (rebuilt and deployed by GitHub Actions on every push to `main`, see `.github/workflows/pages.yml`).
+
 ## Run it
 
 ```sh
