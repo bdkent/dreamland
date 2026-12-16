@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise3 } from './carving';
 
 // The colossal winged woman over the Surf Avenue entrance (1905–1911), read
@@ -76,66 +76,68 @@ const R_SH: V3 = [-3.9, 30.8, -0.1], L_SH: V3 = [2.8, 31.1, -0.1];
 const R_EL: V3 = [-8.6, 33.7, 1.3], L_EL: V3 = [4.9, 26.9, 2.3];
 const R_HA: V3 = [-1.4, 35.1, 3.4], L_HA: V3 = [-0.5, 33.1, 3.7];
 const R_HIP: V3 = [-2.0, 18.7, 0.2], L_HIP: V3 = [2.7, 18.5, 0];
-const R_KN: V3 = [-3.7, 9.9, 2.0], L_KN: V3 = [3.3, 9.1, 0.4];
+const R_KN: V3 = [-3.7, 9.9, 2.6], L_KN: V3 = [3.3, 9.1, 0.4];
 const R_AN: V3 = [-3.2, 1.5, -0.4], L_AN: V3 = [2.5, 1.5, -0.2];
 const HEAD: V3 = [-3.1, 34.7, 1.5];
 
 function body(x: number, y: number, z: number) {
   // Torso: ribcage leaning toward her right, waist, and the swung-out pelvis
-  let d = ell(x, y, z, [-0.5, 27.9, -0.1], [3.45, 3.7, 2.45]);
-  d = smin(d, ell(x, y, z, [0.5, 23.6, 0.1], [2.9, 2.9, 2.2]), 1.6);
-  d = smin(d, ell(x, y, z, [1.1, 19.6, 0], [4.1, 2.8, 2.7], 0, -0.16), 1.7);
-  // Breasts, the torso turned a little toward her left
-  // full and heavy, as the 1908 photograph shows them: broad on the chest,
-  // sitting low, with a rounded lower curve
-  for (const [bx, bz] of [[-2.3, 1.6], [0.85, 1.95]] as const) {
-    d = smin(d, ell(x, y, z, [bx, 27.6, bz], [1.6, 1.55, 1.35]), 0.9);
-    d = smin(d, ell(x, y, z, [bx * 1.02, 26.9, bz + 0.45], [1.45, 1.25, 1.2]), 0.6);
+  let d = ell(x, y, z, [-0.5, 27.9, -0.1], [3.35, 3.8, 2.35]);
+  d = smin(d, ell(x, y, z, [0.45, 23.6, 0.0], [2.45, 3.1, 1.85]), 2.2);
+  d = smin(d, ell(x, y, z, [1.1, 19.6, 0], [4.0, 2.9, 2.6], 0, -0.16), 2.4);
+  // Breasts: full, set wide and turned a little outward as the torso turns
+  // toward her left, each a single soft form, fuller below, that melts into
+  // the chest rather than sitting on it
+  for (const [bx, bz, ry] of [[-2.3, 1.75, -0.2], [0.95, 2.05, 0.14]] as const) {
+    let b = ell(x, y, z, [bx, 27.2, bz], [1.32, 1.38, 1.25], 0.3, ry);
+    b = smin(b, ell(x, y, z, [bx * 1.02, 26.75, bz + 0.3], [1.15, 1.0, 1.05]), 0.5);
+    d = smin(d, b, 0.85);
   }
   // Shoulders and a neck bent hard toward her right
-  d = smin(d, cone(x, y, z, R_SH, L_SH, 1.25, 1.25), 1.2);
-  for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.3), 0.8);
-  d = smin(d, cone(x, y, z, [-0.8, 30.9, -0.3], [-2.4, 33.3, 0.9], 1.05, 0.95), 0.8);
+  d = smin(d, cone(x, y, z, R_SH, L_SH, 1.2, 1.2), 1.6);
+  for (const sh of [R_SH, L_SH]) d = smin(d, sph(x, y, z, sh, 1.2), 1.3);
+  d = smin(d, cone(x, y, z, [-0.8, 30.9, -0.3], [-2.4, 33.3, 0.9], 1.0, 0.9), 1.2);
   // Head bowed forward and sideways, buried in the crook of the arms
-  d = smin(d, ell(x, y, z, HEAD, [1.7, 2.2, 1.9], 0.8, 0.5), 0.5);
+  d = smin(d, ell(x, y, z, HEAD, [1.6, 2.1, 1.8], 0.8, 0.5), 0.9);
   // Hair (or a veil) heaped over the head and falling over her left shoulder
   // and down her back in a long thick swathe
   const hair: [V3, number][] = [
     [[-3.2, 35.6, 0.6], 2.0], [[-0.8, 35.4, -0.4], 1.9], [[2.2, 34.2, -0.8], 1.7],
-    [[4.7, 32.4, -1.0], 1.6], [[5.9, 28.5, -1.3], 1.4], [[6.2, 24.5, -1.5], 1.2], [[5.8, 21.0, -1.6], 0.8],
+    [[3.9, 32.6, -1.2], 1.3],
   ];
   // the heavy mass of hair or veil heaped on the bowed head, spilling over the forearms
   d = smin(d, ell(x, y, z, [-2.2, 36.2, 1.2], [3.4, 1.9, 2.6], 0.3, 0.35) + 0.15 * crease(2.2 * x + 1.4 * z), 0.9);
   for (let i = 0; i < hair.length - 1; i++) {
     const [a, ra] = hair[i], [b, rb] = hair[i + 1];
-    d = smin(d, cone(x, y, z, a, b, ra, rb), 0.7);
+    d = smin(d, cone(x, y, z, a, b, ra, rb), 1.0);
   }
   // Arms: a rounded upper arm swelling at the biceps, a sharp elbow, and a
   // forearm that thins to a slender wrist
   for (const [sh, el, ha] of [[R_SH, R_EL, R_HA], [L_SH, L_EL, L_HA]] as const) {
-    d = smin(d, cone(x, y, z, sh, el, 1.1, 0.72), 0.6);
-    const mid: V3 = [(sh[0] * 0.55 + el[0] * 0.45), (sh[1] * 0.55 + el[1] * 0.45), (sh[2] * 0.55 + el[2] * 0.45) + 0.15];
-    d = smin(d, sph(x, y, z, mid, 0.98), 0.7);
-    d = smin(d, sph(x, y, z, el, 0.66), 0.3);
-    const fm: V3 = [(el[0] * 0.7 + ha[0] * 0.3), (el[1] * 0.7 + ha[1] * 0.3), (el[2] * 0.7 + ha[2] * 0.3)];
-    d = smin(d, cone(x, y, z, el, fm, 0.7, 0.68), 0.3);
-    d = smin(d, cone(x, y, z, fm, ha, 0.68, 0.42), 0.3);
+    // upper arm: full near the shoulder, the biceps a long gentle swell
+    const mid: V3 = [sh[0] * 0.6 + el[0] * 0.4, sh[1] * 0.6 + el[1] * 0.4, sh[2] * 0.6 + el[2] * 0.4];
+    d = smin(d, cone(x, y, z, sh, mid, 1.08, 0.92), 0.9);
+    d = smin(d, cone(x, y, z, mid, el, 0.92, 0.66), 0.8);
+    // forearm: fuller below the elbow, thinning steadily to the wrist
+    const fm: V3 = [el[0] * 0.7 + ha[0] * 0.3, el[1] * 0.7 + ha[1] * 0.3, el[2] * 0.7 + ha[2] * 0.3];
+    d = smin(d, cone(x, y, z, el, fm, 0.68, 0.66), 0.6);
+    d = smin(d, cone(x, y, z, fm, ha, 0.66, 0.44), 0.6);
     // a flat hand laid over the head, its fingers spread into the hair
     const dir = [HEAD[0] - ha[0], HEAD[1] + 0.8 - ha[1], HEAD[2] - ha[2]];
     const len = Math.hypot(dir[0], dir[1], dir[2]);
     const u = [dir[0] / len, dir[1] / len, dir[2] / len];
     const palm: V3 = [ha[0] + u[0] * 0.7, ha[1] + u[1] * 0.7, ha[2] + u[2] * 0.7];
-    d = smin(d, ell(x, y, z, palm, [0.62, 0.62, 0.62]), 0.3);
+    d = smin(d, ell(x, y, z, palm, [0.6, 0.6, 0.6]), 0.45);
     for (let f = -1.5; f <= 1.5; f += 1) {
       const side: V3 = [palm[0] + f * 0.28 * u[2], palm[1] + f * 0.3, palm[2] - f * 0.28 * u[0]];
       const tip: V3 = [side[0] + u[0] * 1.5, side[1] + u[1] * 1.5 + 0.2, side[2] + u[2] * 1.5];
-      d = smin(d, cone(x, y, z, side, tip, 0.2, 0.14), 0.15);
+      d = smin(d, cone(x, y, z, side, tip, 0.22, 0.16), 0.3);
     }
   }
   // collarbones, and the soft modelling of the belly and navel
-  for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.28, 0.24), 0.35);
-  d = smin(d, ell(x, y, z, [0.8, 21.6, 1.0], [2.3, 1.7, 1.6]), 0.9);
-  d = smax(d, -sph(x, y, z, [0.75, 22.4, 2.55], 0.22), 0.15);
+  for (const sh of [R_SH, L_SH]) d = smin(d, cone(x, y, z, [-0.8, 30.6, 1.0], [sh[0] * 0.8, sh[1] - 0.2, 0.95], 0.26, 0.22), 0.6);
+  d = smin(d, ell(x, y, z, [0.8, 21.4, 0.75], [2.1, 1.6, 1.35]), 1.4);
+  d = smax(d, -sph(x, y, z, [0.75, 22.3, 2.15], 0.2), 0.15);
   return d;
 }
 
@@ -153,20 +155,20 @@ const edgeY = (x: number, z: number) => Math.max(8, 19.2 - Math.max(0, x + 0.6) 
 
 function drapery(x: number, y: number, z: number) {
   // Cloth over both legs, clinging to the bent right knee...
-  let d = legs(x, y, z, 0.9);
+  let d = legs(x, y, z, 0.55);
   // ...hanging in a heavy sheet between the knees and spreading to her right
   const t = Math.min(1, Math.max(0, (16 - y) / 16));
-  const cx = -1.0 - 2.2 * t * t, rx = 3.0 + 3.9 * t * t, rz = 2.3 + 2.5 * t * t;
+  const cx = -1.0 - 1.0 * t * t, rx = 2.6 + 1.9 * t * t, rz = 2.0 + 1.1 * t * t;
   const skirt = Math.hypot((x - cx) / rx, (z + 0.2 * t) / rz) * Math.min(rx, rz) - Math.min(rx, rz);
-  d = smin(d, skirt, 2.0);
-  d = smin(d, ell(x, y, z, [-1.9, 0.9, -0.1], [8.6, 1.7, 5.4]), 1.8); // pooled hem
+  d = smin(d, skirt, 1.3);
+  d = smin(d, ell(x, y, z, [-1.4, 0.7, 0.1], [5.6, 1.3, 3.8]), 1.4); // pooled hem
   // The knot at her right hip and the fall of cloth below it
   d = smin(d, ell(x, y, z, [-1.6, 18.6, 1.9], [1.8, 1.1, 1.1]), 0.6);
   d = smin(d, cone(x, y, z, [-1.6, 18.0, 2.2], [-2.6, 6.0, 3.2], 0.9, 1.6), 1.2);
   // The bunched roll of cloth gathered across the front from that knot,
   // crumpled into short, sharp pleats
   let roll = cone(x, y, z, [-3.4, 18.6, 1.0], [1.4, 16.4, 2.5], 1.25, 0.8);
-  roll += 0.28 * crease(2.6 * x - 1.9 * y + 0.8 * z) + 0.12 * crease(5.1 * y + 3.3 * z);
+  roll += 0.18 * crease(2.6 * x - 1.9 * y + 0.8 * z) + 0.06 * crease(5.1 * y + 3.3 * z);
   d = smin(d, roll, 0.7);
   // A loose end falling from the knot down the outside of her right thigh
   d = smin(d, ell(x, y, z, [-3.9, 14.5, 1.5], [1.0, 3.6, 0.9], 0.15, 0.25) + 0.2 * crease(3.4 * x + 0.5 * y), 0.8);
@@ -175,7 +177,7 @@ function drapery(x: number, y: number, z: number) {
   // heavy wet-look cloth was modelled in staff; the spacing wanders so the
   // folds don't read as a fluted column.
   const th = Math.atan2(z, x + 1.5);
-  const amp = (0.4 + 0.8 * t) * (0.7 + 0.45 * noise3(th * 1.3, y * 0.12, 3.1));
+  const amp = (0.28 + 0.5 * t) * (0.7 + 0.45 * noise3(th * 1.3, y * 0.12, 3.1));
   // Round the sides and back the folds hang straight down; across the front
   // they fan out from the knot at her right hip.
   const phBack = 4.5 * th + 0.9 * noise3(th * 1.1, y * 0.09, 0.4);
@@ -184,12 +186,12 @@ function drapery(x: number, y: number, z: number) {
   const wf = Math.min(1, Math.max(0, z / 2));
   d += amp * (crease(phBack) * (1 - wf) + crease(phFront) * wf);
   // finer secondary folds
-  d += 0.14 * t * crease(10 * th - 0.35 * y + 2 * noise3(th, y * 0.2, 7.7));
+  d += 0.07 * t * crease(10 * th - 0.35 * y + 2 * noise3(th, y * 0.2, 7.7));
   // Diagonal folds dragged across the front from the knot at her right hip
   const sw = y - (13 + 0.7 * x);
-  d += 0.32 * crease(sw * 1.25) * Math.exp(-((sw * sw) / 34)) * (z > 0 ? 1 : 0.3);
+  d += 0.12 * crease(sw * 0.9) * Math.exp(-((sw * sw) / 20)) * (z > 0 ? 1 : 0.3);
   // Shallow ripples where the cloth breaks over the feet and pools
-  if (y < 4) d += 0.22 * crease(1.6 * x + 0.9 * z + 0.6 * Math.sin(1.3 * z)) * (1 - y / 4);
+  if (y < 4) d += 0.12 * crease(1.6 * x + 0.9 * z + 0.6 * Math.sin(1.3 * z)) * (1 - y / 4);
   // Upper edge, softened so the cloth meets the skin without a slit
   const edge = edgeY(x, z) - y;
   d = smax(d, -edge, 1.4);
@@ -259,19 +261,70 @@ function figureGeometry(res: number) {
   }
   mc.update();
   const count = mc.count as number;
-  const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
-  const sp = mc.positionArray as Float32Array, sn = mc.normalArray as Float32Array;
+  const pos = new Float32Array(count * 3);
+  const sp = mc.positionArray as Float32Array;
   for (let v = 0; v < count; v++) {
     pos[v * 3] = sp[v * 3] * half;
     pos[v * 3 + 1] = sp[v * 3 + 1] * half + cy;
     pos[v * 3 + 2] = sp[v * 3 + 2] * half;
-    nor.set(sn.subarray(v * 3, v * 3 + 3), v * 3);
   }
   mc.geometry.dispose();
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  const soup = new THREE.BufferGeometry();
+  soup.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const g = mergeVertices(soup, 1e-4);
+  soup.dispose();
+  relax(g, 5);
+  g.computeVertexNormals();
   return g;
+}
+
+/**
+ * Taubin smoothing: alternate shrink and inflate steps of Laplacian
+ * relaxation. It irons out the faceting and voxel ripple marching cubes
+ * leaves, so the figure reads as smooth modelled plaster, without the
+ * shrinking plain Laplacian smoothing causes.
+ */
+function relax(g: THREE.BufferGeometry, iterations: number) {
+  const p = g.attributes.position.array as Float32Array;
+  const idx = g.index!.array;
+  const n = p.length / 3;
+  // vertex adjacency in CSR form
+  const deg = new Uint32Array(n);
+  for (let i = 0; i < idx.length; i += 3) {
+    deg[idx[i]] += 2; deg[idx[i + 1]] += 2; deg[idx[i + 2]] += 2;
+  }
+  const start = new Uint32Array(n + 1);
+  for (let v = 0; v < n; v++) start[v + 1] = start[v] + deg[v];
+  const nb = new Uint32Array(start[n]);
+  const fill = start.slice(0, n);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    nb[fill[a]++] = b; nb[fill[a]++] = c;
+    nb[fill[b]++] = a; nb[fill[b]++] = c;
+    nb[fill[c]++] = a; nb[fill[c]++] = b;
+  }
+  const tmp = new Float32Array(p.length);
+  const step = (f: number) => {
+    for (let v = 0; v < n; v++) {
+      const s0 = start[v], s1 = start[v + 1];
+      if (s1 === s0) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (let k = s0; k < s1; k++) {
+        const u = nb[k] * 3;
+        sx += p[u]; sy += p[u + 1]; sz += p[u + 2];
+      }
+      const inv = 1 / (s1 - s0), o = v * 3;
+      tmp[o] = p[o] + f * (sx * inv - p[o]);
+      tmp[o + 1] = p[o + 1] + f * (sy * inv - p[o + 1]);
+      tmp[o + 2] = p[o + 2] + f * (sz * inv - p[o + 2]);
+    }
+    p.set(tmp);
+  };
+  for (let i = 0; i < iterations; i++) {
+    step(0.5);
+    step(-0.53);
+  }
+  g.attributes.position.needsUpdate = true;
 }
 
 // --- Wings -----------------------------------------------------------------

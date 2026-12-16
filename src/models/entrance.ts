@@ -275,7 +275,11 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   // Viewed from Surf Avenue (looking south) the figure stands on the left, which is east (+x).
   // She stands just in front of the east jamb of the opening, her wings laid
   // against the arch face, as in the 1908 photograph.
-  const angel = buildAngel(white);
+  // The figure gets its own plaster finish: modelled staff, smoothed, without
+  // the panel joints and coarse grain of the walls
+  const sculpt = mat(STAFF_WHITE, { roughness: 0.84 });
+  sculpt.userData.sculpt = true;
+  const angel = buildAngel(sculpt);
   angel.position.set(cx + 11, 0, z0 - 4.5);
   angel.rotation.y = Math.PI + 0.18;
   angel.scale.setScalar(1.1);
