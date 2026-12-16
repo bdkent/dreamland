@@ -330,6 +330,22 @@ export const SOURCES: SourceImage[] = [
     topic: 'exteriors',
   },
 
+  {
+    id: 'wemlinger-tower',
+    title: 'Luna Park [i.e., the Dreamland tower]',
+    date: '1906',
+    creator: 'Eugene Wemlinger',
+    kind: 'photograph',
+    collection: 'Brooklyn Museum / Brooklyn Public Library, Brooklyn Collection (cellulose nitrate negative)',
+    ref: 'Brooklyn Museum 1996.164.10-14',
+    url: 'https://brooklynmuseum.org/opencollection/print/object/193812',
+    rights: 'Public domain. The Eugene Wemlinger photograph collection is held jointly by the Brooklyn Museum and Brooklyn Public Library; BPL marks its Wemlinger prints “Public domain”.',
+    note: 'The museum catalogues it as Luna Park, but it is the Dreamland tower seen from the lake: the eagle reliefs and latticed windows up the shaft, the crowning eagle, the arched base with statues in the spandrels, the colonnade of globe-topped columns either side, and Hell Gate’s lighthouse-like spire at far left. The sharpest close view of the tower’s ornament.',
+    near: ['tower', 'lagoon', 'hellgate'],
+    from: { x: 12, y: 12, z: 540, yaw: N, pitch: 0.3, fov: 45 },
+    topic: 'exteriors',
+  },
+
   // --- The Chutes -------------------------------------------------------------
   {
     id: '4a12421',
