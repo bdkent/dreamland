@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh, type Seat } from '../look/crowd';
 import { BuildCtx, box, labelSprite, mat } from '../kit';
 import { CHUTES, GOLD, LAGOON, STAFF_WHITE } from '../siteplan';
 
@@ -516,40 +517,20 @@ function makeBoat(seed: number) {
   // Benches
   for (let i = 0; i < 5; i++) group.add(box(W - 0.8, 0.4, 1.4, seatMat, 0, 1.3, -6 + i * 3.6));
 
-  // Riders: four abreast on five benches, a boatman standing at the stern
-  const riders = new THREE.Group();
-  const clothes = ['#2b2a2e', '#f1ede4', '#3c4a63', '#e8e1d2', '#5a4632', '#ffffff', '#202024', '#7d5b5b'];
-  const hats = ['#d9c58f', '#2a2622', '#e6d7a8', '#f4f0e6'];
-  const skin = mat('#d8b08c');
+  // Riders: four abreast on five benches, facing the bow; a boatman standing at the stern
+  const seats: Seat[] = [];
   let r = seed * 7 + 3;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 5; i++) {
     for (let j = 0; j < 4; j++) {
       if (rnd() < 0.12) continue;
-      const x = -2.4 + j * 1.6;
-      const z = -6 + i * 3.6;
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 2.2, 6), mat(clothes[Math.floor(rnd() * clothes.length)]));
-      torso.position.set(x, 2.6, z);
-      riders.add(torso);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), skin);
-      head.position.set(x, 4.05, z);
-      riders.add(head);
-      const hat = new THREE.Mesh(new THREE.CylinderGeometry(rnd() < 0.5 ? 0.75 : 0.95, 0.75, 0.35, 8), mat(hats[Math.floor(rnd() * hats.length)]));
-      hat.position.set(x, 4.45, z);
-      riders.add(hat);
+      seats.push({ x: -2.4 + j * 1.6, y: 1.7, z: -6 + i * 3.6 + 0.2, ry: Math.PI, scale: 0.92 });
     }
   }
+  const riders = ridersMesh(seats, seed);
   group.add(riders);
   const man = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 4.4, 6), mat('#1f2430'));
-  body.position.y = 2.2;
-  man.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), skin);
-  head.position.y = 4.9;
-  man.add(head);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 8), mat('#1f2430'));
-  cap.position.y = 5.35;
-  man.add(cap);
+  man.add(ridersMesh([{ x: 0, y: 0, z: 0, ry: Math.PI, standing: true }], seed + 101));
   const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 5), mat('#8a6a44'));
   oar.position.set(0.6, 1.8, 2.6);
   oar.rotation.x = 1.1;

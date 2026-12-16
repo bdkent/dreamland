@@ -189,11 +189,16 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
     [12, apex - 3, 6], [19, apex - 2, 5.5], [-18, apex + 7, 6.5], [-7, apex + 8, 6],
     [6, apex + 5, 5.5], [16, apex + 4, 4.5], [-26, apex - 1, 5.5], [-38, apex - 30, 4],
   ];
+  // The 1908 photograph shows the clouds as a craggy carved mass, many small
+  // knotted billows fused together rather than a few round balls.
   for (const [x, y, rad] of spots) {
-    puffs.push([x, y, 0.5 + r() * 1.5, rad]);
-    for (let k = 0; k < 3; k++) puffs.push([Math.min(20, x + (r() - 0.5) * rad * 1.4), y + (r() - 0.3) * rad, 1.5 + r() * 2.5, rad * (0.35 + r() * 0.3)]);
+    puffs.push([x, y - rad * 0.15, 0.5 + r() * 1.2, rad * 0.78]);
+    for (let k = 0; k < 7; k++) {
+      const a = r() * Math.PI * 2, d = rad * (0.45 + r() * 0.45);
+      puffs.push([Math.min(20, x + Math.cos(a) * d), y + Math.sin(a) * d * 0.7, 1 + r() * 3.2, rad * (0.24 + r() * 0.24)]);
+    }
   }
-  const clouds = new THREE.Mesh(cloudMass(puffs, 3, 0.32, 3), carved);
+  const clouds = new THREE.Mesh(cloudMass(puffs, 3, 0.42, 3), carved);
   clouds.castShadow = clouds.receiveShadow = true;
   clouds.scale.z = 0.75;
   face.add(clouds);
@@ -210,6 +215,7 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   // The sunburst: a fan of iron lattice rays studded with bulbs, rising from
   // the clouds behind a tilted bulb-lettered CREATION sign.
   const iron = mat('#4b4640', { roughness: 0.7, metalness: 0.3 });
+  const socketMat = mat('#d8d2c4', { roughness: 0.4 });
   const hub = new THREE.Vector2(-12, apex + 4);
   const rays = 7;
   for (let i = 0; i < rays; i++) {
@@ -220,8 +226,23 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
     const ray = new THREE.Group();
     ray.position.set(hub.x + ox * (c0 + len / 2), hub.y + oy * (c0 + len / 2), -3);
     ray.rotation.z = a - Math.PI / 2;
-    ray.add(box(2.8, len, 0.5, iron, 0, -len / 2, 0));
-    for (const sx of [-1.25, 1.25]) ray.add(box(0.3, len, 0.9, iron, sx, -len / 2, 0));
+    // an open lattice: two side rails, rungs and zigzag bracing, and a row of
+    // pale lamp sockets down each rail (what reads as beading in the photograph)
+    const lat = new Gather();
+    const cube = new THREE.BoxGeometry(1, 1, 1);
+    for (const sx of [-1.3, 1.3]) lat.add(cube, [sx, 0, 0], [0, 0, 0], [0.32, len, 0.8]);
+    const rung = 1.9;
+    for (let yy = -len / 2 + 0.4; yy <= len / 2 - 0.4; yy += rung) {
+      lat.add(cube, [0, yy, 0], [0, 0, 0], [2.6, 0.2, 0.3]);
+      if (yy + rung <= len / 2) lat.add(cube, [0, yy + rung / 2, 0], [0, 0, Math.atan2(2.6, rung) * ((Math.round(yy / rung) % 2) ? 1 : -1)], [0.16, Math.hypot(2.6, rung), 0.2]);
+    }
+    const lm = lat.mesh(iron);
+    ray.add(lm);
+    const sock = new Gather();
+    const sg = new THREE.SphereGeometry(0.34, 7, 5);
+    for (let yy = -len / 2 + 0.6; yy <= len / 2; yy += 1.25) for (const sx of [-1.6, 1.6]) sock.add(sg, [sx, yy, 0.6]);
+    const sm = sock.mesh(socketMat);
+    ray.add(sm);
     face.add(ray);
     for (let t = c0 + 1; t <= c0 + len; t += 1.25) {
       for (const sd of [-1, 1]) {

@@ -158,9 +158,10 @@ export function buildTower(ctx: BuildCtx) {
   gC.add(new THREE.SphereGeometry(1.6, 12, 10), [0, 6 + ph + 6.5, hw + 3.2], [0, 0, 0], [1, 1.2, 0.7]);
   for (const s of [-1, 1]) {
     const ux = s * (pw / 2 + 4.6), uy = 6 + ph + 3.6;
-    fbox(gT, ux, uy - 1.2, hw + 2.6, 2.6, 1.2, 2.6);
-    gC.add(new THREE.LatheGeometry(urnProfile(0.9), 12), [ux, uy, hw + 1.5]);
-    gC.add(leaf, [ux, uy + 3.2, hw + 1.5], [0, 0, 0], [1.6, 2.6, 1.6]);
+    // a draped figure standing on a corbel at each shoulder of the arch
+    // (Wemlinger's 1906 photograph from the lake)
+    fbox(gT, ux, uy - 1.2, hw + 2.8, 3.2, 1.2, 3.0);
+    gC.add(statueGeometry(s > 0 ? 1 : 0), [ux, uy, hw + 1.6], [0, -s * 0.25, 0], 0.85);
   }
   // flanking panels, each with a draped figure on a bracket under a canopy
   for (const s of [-1, 1]) {
@@ -502,6 +503,11 @@ export function buildTower(ctx: BuildCtx) {
     const lines: [THREE.Vector3, THREE.Vector3][] = [
       [new THREE.Vector3(x - hw - 0.6, y0, z + hw + 0.6), new THREE.Vector3(-114.5, 45.5, 520)],
       [new THREE.Vector3(x + hw + 0.6, y0, z + hw + 0.6), new THREE.Vector3(108.5, 40.5, 600)],
+      // more strings from higher up and lower down, as the 1906 photograph shows
+      [new THREE.Vector3(x - hw - 0.6, at(0.72), z + hw + 0.6), new THREE.Vector3(-114.5, 45.5, 470)],
+      [new THREE.Vector3(x + hw + 0.6, at(0.72), z + hw + 0.6), new THREE.Vector3(108.5, 55.5, 470)],
+      [new THREE.Vector3(x - hw - 0.6, at(0.45), z + hw + 0.6), new THREE.Vector3(-114.5, 45.5, 570)],
+      [new THREE.Vector3(x + hw + 0.6, at(0.45), z + hw + 0.6), new THREE.Vector3(108.5, 40.5, 640)],
     ];
     let k = 0;
     for (const [a, b] of lines) {

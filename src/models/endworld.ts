@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ridersMesh } from '../look/crowd';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
@@ -226,12 +227,12 @@ function endHalls(f: Frame, H: number, zf: number, big: Arch, grotto: Arch) {
       for (let zz = seatZ0; zz > seatZ1; zz -= 2.8) {
         f.box(b1 - b0, 1.5, 1.3, benchM, (b0 + b1) / 2, 0, zz);
         f.box(b1 - b0, 1.6, 0.25, benchM, (b0 + b1) / 2, 1.5, zz + 0.55);
+        const seats = [];
         for (let x = b0 + 1; x < b1 - 0.5; x += 2) {
           if (rnd() < 0.45) continue;
-          const fg = f.mesh(figure(4.3), folk[Math.floor(rnd() * folk.length)], x, 0.9, zz - 0.1);
-          fg.rotation.y = Math.PI;
-          if (rnd() < 0.4) f.cyl(0.55, 0.55, 0.25, hats, x, 0.9 + 4.3 * 0.94, zz - 0.1, 8);
+          seats.push({ x, y: 1.5, z: zz + 0.25, ry: Math.PI, scale: 0.92 });
         }
+        if (seats.length) f.add(ridersMesh(seats, Math.floor(zz * 7 + b0)), true);
       }
       f.solid((b0 + b1) / 2, (seatZ0 + seatZ1) / 2 + 1, b1 - b0, seatZ0 - seatZ1 + 1.5, 0, 6);
     }

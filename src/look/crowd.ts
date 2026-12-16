@@ -102,14 +102,24 @@ function limb(r0: number, r1: number, len: number) {
 }
 const HAIR = ['#2a1c14', '#4a3222', '#6b4a2e', '#1c1612', '#8a6a48'];
 
-function man(hat: 'boater' | 'derby', hatColor: string, hair = HAIR[0]) {
+function man(hat: 'boater' | 'derby', hatColor: string, hair = HAIR[0], seated = false) {
   const hip = 2.85, sh = 4.8;
+  const legs: Part[] = seated
+    ? [-0.25, 0.25].flatMap((x) => [
+      // Thighs forward along the seat, shins straight down, feet flat.
+      part(limb(0.26, 0.21, 1.85).rotateX(-Math.PI / 2), TINT, x, hip - 0.05, -0.05),
+      part(limb(0.21, 0.17, 2.45), TINT, x, hip - 0.1, 1.62),
+      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', x, 0.35, 1.8),
+    ])
+    : [
+      // Trousers and shoes.
+      part(limb(0.25, 0.18, 2.85), TINT, -0.25, hip, 0, [0.45, hip]),
+      part(limb(0.25, 0.18, 2.85), TINT, 0.25, hip, 0, [-0.45, hip]),
+      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', -0.25, 0.1, 0.12, [0.45, hip]),
+      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', 0.25, 0.1, 0.12, [-0.45, hip]),
+    ];
   const parts: Part[] = [
-    // Trousers and shoes.
-    part(limb(0.25, 0.18, 2.85), TINT, -0.25, hip, 0, [0.45, hip]),
-    part(limb(0.25, 0.18, 2.85), TINT, 0.25, hip, 0, [-0.45, hip]),
-    part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', -0.25, 0.1, 0.12, [0.45, hip]),
-    part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', 0.25, 0.1, 0.12, [-0.45, hip]),
+    ...legs,
     // Sack coat: skirts over the hips, nipped waist, full chest, sloping shoulders.
     part(lathe([[0.6, 2.35], [0.6, 2.8], [0.56, 3.3], [0.64, 4.0], [0.66, 4.45], [0.5, 4.85], [0.22, 5.0]], 14, 0.66, 0.06), TINT, 0, 0, 0),
     // Shirt front, collar and tie in the V of the lapels.
@@ -142,11 +152,22 @@ function man(hat: 'boater' | 'derby', hatColor: string, hair = HAIR[0]) {
   return build(parts);
 }
 
-function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1]) {
+function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1], seated = false) {
   const sh = 4.4;
+  const skirt: Part[] = seated
+    ? [
+      // Seated: the skirt over the lap, then falling from the knees to the floor.
+      part(Ell(0.62, 0.42, 1.08, 14, 8), TINT, 0, 3.0, 0.5),
+      part(lathe([[0.0, 0.3], [0.86, 0.3], [0.8, 0.6], [0.66, 2.0], [0.6, 2.95], [0.0, 3.0]], 16, 0.62), TINT, 0, 0, 1.2),
+      part(Ell(0.14, 0.1, 0.3, 6, 4), '#1a1512', -0.22, 0.32, 1.8),
+      part(Ell(0.14, 0.1, 0.3, 6, 4), '#1a1512', 0.22, 0.32, 1.8),
+    ]
+    : [
+      // Gored walking skirt, flared at the hem and sweeping the ground.
+      part(lathe([[0.0, 0.02], [1.08, 0.02], [1.05, 0.25], [0.86, 1.2], [0.62, 2.4], [0.44, 3.2], [0.0, 3.21]], 18, 0.92), TINT, 0, 0, 0),
+    ];
   const parts: Part[] = [
-    // Gored walking skirt, flared at the hem and sweeping the ground.
-    part(lathe([[0.0, 0.02], [1.08, 0.02], [1.05, 0.25], [0.86, 1.2], [0.62, 2.4], [0.44, 3.2], [0.0, 3.21]], 18, 0.92), TINT, 0, 0, 0),
+    ...skirt,
     part(Cyl(0.45, 0.45, 0.16, 12).scale(1, 1, 0.8), '#2a2420', 0, 3.22, 0),
     // Shirtwaist: the pouched "pigeon" front of 1906, small waist, narrow shoulders.
     part(lathe([[0.44, 3.2], [0.5, 3.55], [0.6, 3.95], [0.55, 4.25], [0.42, 4.45], [0.16, 4.62]], 14, 0.72, 0.16), '#f3f0e8', 0, 0, 0),
@@ -168,7 +189,7 @@ function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1])
     part(Sph(0.17, 7, 5), trim, -0.12, 5.7, 0.33),
     part(Sph(0.14, 7, 5), trim, 0.1, 5.72, 0.36),
   ];
-  if (parasol) {
+  if (parasol && !seated) {
     parts.push(part(limb(0.15, 0.12, 1.0).rotateX(-1.2), '#f3f0e8', 0.6, 3.95, 0.05));
     parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 3.75, 0.85));
     parts.push(part(Cyl(0.03, 0.03, 3.4, 5), '#3a2c20', 0.62, 5.35, 0.85));
@@ -534,4 +555,102 @@ export function buildCrowd(world: World, q: Quality): Crowd {
 
   console.info(`[dreamland] ${people.length} people`);
   return { group, update };
+}
+
+// --- People on rides ------------------------------------------------------------
+// The same figures as the crowd, baked into one static mesh per ride: seated with
+// their hands in their laps (boats, cars, benches), or standing (a boatman).
+
+/** Seat top (or floor, for standing people) and the direction the person faces (0 = +z). */
+export interface Seat { x: number; y: number; z: number; ry: number; standing?: boolean; scale?: number }
+
+const riderMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+riderMaterial.userData.noLook = true;
+type Kind = { geo: THREE.BufferGeometry; palette: string[]; seatH: number };
+/** Per detail level (full, coarse, rough): seated and standing figures. */
+const kindCache: { seated: Kind[]; standing: Kind[] }[] = [];
+/** Distances (ft) at which ride passengers switch to coarser figures, and beyond which they are hidden. */
+const RIDER_LOD = [90, 280, 700];
+
+/** Rotate the swinging parts (arms) forward about their pivots and drop the animation attributes. */
+function pose(geo: THREE.BufferGeometry, armForward: number) {
+  const p = geo.attributes.position, n = geo.attributes.normal, sw = geo.attributes.aSwing;
+  for (let i = 0; i < p.count; i++) {
+    if (sw.getX(i) === 0) continue;
+    const a = armForward;
+    const c = Math.cos(a), s = Math.sin(a), py = sw.getY(i);
+    const y = p.getY(i) - py, z = p.getZ(i);
+    p.setY(i, py + y * c - z * s); p.setZ(i, y * s + z * c);
+    const ny = n.getY(i), nz = n.getZ(i);
+    n.setY(i, ny * c - nz * s); n.setZ(i, ny * s + nz * c);
+  }
+  return geo;
+}
+
+function kinds(standing: boolean) {
+  const suits = ['#1d1f26', '#24262b', '#2e2b28', '#3a3733', '#4a4236', '#2a3140', '#5b5546', '#d9d2bf', '#e8e2d0'];
+  const skirts = ['#1f1f24', '#2b2d3a', '#e9e4d6', '#d8d2c2', '#4a3f36', '#3c4a5c', '#f0ece2', '#5a5048'];
+  const arm = standing ? 0 : -0.62;
+  const out: Kind[] = [
+    { geo: pose(man('boater', '#dcc47e', HAIR[0], !standing), arm), palette: suits, seatH: 2.75 },
+    { geo: pose(man('derby', '#1e1c1c', HAIR[1], !standing), arm), palette: suits, seatH: 2.75 },
+    { geo: pose(man('boater', '#d6bf86', HAIR[2], !standing), arm), palette: suits, seatH: 2.75 },
+    { geo: pose(woman('#f1ede2', '#c9a7a0', false, HAIR[1], !standing), arm), palette: skirts, seatH: 3.05 },
+    { geo: pose(woman('#2a2626', '#8d6b8f', false, HAIR[3], !standing), arm), palette: skirts, seatH: 3.05 },
+    { geo: pose(woman('#e8dcc0', '#7f9a6b', false, HAIR[4], !standing), arm), palette: skirts, seatH: 3.05 },
+  ];
+  return out;
+}
+
+/**
+ * One mesh holding a person at each seat, varied by `seed`. Mark the mesh (or a
+ * parent) `userData.dynamic` if the ride moves.
+ */
+export function ridersMesh(seats: Seat[], seed: number): THREE.Object3D {
+  for (let level = kindCache.length; level < 3; level++) {
+    LOW = level;
+    kindCache.push({ seated: kinds(false), standing: kinds(true) });
+    LOW = 0;
+  }
+  const lod = new THREE.LOD();
+  lod.userData.noPick = true;
+  RIDER_LOD.forEach((dist, level) => lod.addLevel(ridersAt(seats, seed, level), level === 0 ? 0 : RIDER_LOD[level - 1]));
+  lod.addLevel(new THREE.Object3D(), RIDER_LOD[2]);
+  if (seats.length) {
+    // Measure distance from the middle of the group, not its origin.
+    const c = seats.reduce((v, st) => v.add(new THREE.Vector3(st.x, st.y, st.z)), new THREE.Vector3()).divideScalar(seats.length);
+    for (const l of lod.levels) l.object.position.sub(c);
+    lod.position.copy(c);
+  }
+  return lod;
+}
+
+function ridersAt(seats: Seat[], seed: number, level: number): THREE.Mesh {
+  const { seated, standing } = kindCache[level];
+  const rnd = rng(((Math.abs(Math.floor(seed)) * 7919 + 17) % 2147483646) + 1);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const c = new THREE.Color();
+  const geos = seats.map((st) => {
+    const set = st.standing ? standing : seated;
+    const k = set[Math.floor(rnd() * set.length)];
+    const g = k.geo.clone();
+    c.set(k.palette[Math.floor(rnd() * k.palette.length)]);
+    const col = g.attributes.color, tint = g.attributes.tint;
+    for (let i = 0; i < col.count; i++) {
+      if (tint.getX(i) < 0.5) continue;
+      col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
+    }
+    g.deleteAttribute('tint');
+    g.deleteAttribute('aSwing');
+    const sc = (st.scale ?? 1) * (0.95 + rnd() * 0.08);
+    g.translate(0, st.standing ? 0 : -k.seatH, 0);
+    g.applyMatrix4(m4.compose(new THREE.Vector3(st.x, st.y, st.z), q.setFromAxisAngle(up, st.ry + (rnd() - 0.5) * 0.25), new THREE.Vector3(sc, sc, sc)));
+    return g;
+  });
+  const mesh = new THREE.Mesh(geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry(), riderMaterial);
+  mesh.castShadow = level < 2;
+  mesh.receiveShadow = true;
+  // Not merged into the static batches (they drop vertex colors) and not pickable.
+  mesh.userData.noPick = true;
+  return mesh;
 }
