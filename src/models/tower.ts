@@ -131,25 +131,43 @@ export function buildTower(ctx: BuildCtx) {
     g.translate(0, 0, hw + 0.02);
     faces(g, dark);
   }
-  const archOuter = roundArch(pw + 5, ph + 2.5, 0, 6, 24).slice(1, -1);
   const leaf = leafGeometry(0.6, 3, 0.4);
-  along(archOuter, 1.25, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 0.6], [0, 0, ang - Math.PI / 2], [2.4, 2.3, 2]));
+  // The archivolt is a broad band set with big daisy rosettes, between a leaf
+  // moulding inside and a bead outside (souvenir plate "The Tower Walk", LoC
+  // det 4a12424).
+  {
+    const band = new THREE.Shape(roundArch(pw + 9.5, ph + 4.75, 0, 6, 28));
+    band.holes.push(new THREE.Path(roundArch(pw + 2.2, ph + 1.1, 0, 6, 28).reverse()));
+    gT.add(new THREE.ExtrudeGeometry(band, { depth: 1.4, bevelEnabled: false, curveSegments: 28 }), [0, 0, hw]);
+    const ros = rosetteGeometry(14);
+    along(roundArch(pw + 5.8, ph + 2.9, 0, 6, 28).slice(1, -1), 3.4, (p) => gC.add(ros, [p.x, p.y, hw + 1.5], [0, 0, 0], 1.5));
+    along(roundArch(pw + 9.7, ph + 4.85, 0, 6, 28).slice(1, -1), 0.7, (p, ang) => gT.add(new THREE.SphereGeometry(0.32, 6, 4), [p.x, p.y, hw + 1.4], [0, 0, ang]));
+  }
   along(roundArch(pw + 1.5, ph + 0.75, 0, 6, 24).slice(1, -1), 0.9, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 0.4], [0, 0, ang], [1.6, 2.2, 1.6]));
-  fbPath(roundArch(pw + 5, ph + 2.5, 0, 6, 24).slice(1, -1), hw + 2.2, 1.4);
+  fbPath(roundArch(pw + 10.6, ph + 5.3, 0, 6, 28).slice(1, -1), hw + 1.9, 1.4);
   // keystone cartouche and the crest of carved foliage over the portal
   fbox(gC, 0, 6 + ph - 1, hw + 2.2, 4, 7, 3);
   gC.add(rosetteGeometry(10), [0, 6 + ph + 3, hw + 2.4], [0, 0, 0], 1.8);
   // a crest of acanthus leaves fanning up from the keystone
-  for (let i = 0; i < 9; i++) {
-    const a = -1.1 + (i * 2.2) / 8;
-    gC.add(leaf, [Math.sin(a) * 1.5, 6 + ph + 4, hw + 1.6 - Math.abs(a) * 0.3], [0, 0, -a], [3.2, 6.5 - Math.abs(a) * 2.2, 2.6]);
+  // a great shell of fanned ribs over the arch, a mask at its heart, and an
+  // urn with a flame at either shoulder
+  for (let i = 0; i < 15; i++) {
+    const a = -1.35 + (i * 2.7) / 14;
+    gC.add(leaf, [Math.sin(a) * 2, 6 + ph + 4, hw + 2 - Math.abs(a) * 0.4], [0, 0, -a], [3.4, 10 - Math.abs(a) * 3.2, 2.8]);
+  }
+  gC.add(new THREE.SphereGeometry(1.6, 12, 10), [0, 6 + ph + 6.5, hw + 3.2], [0, 0, 0], [1, 1.2, 0.7]);
+  for (const s of [-1, 1]) {
+    const ux = s * (pw / 2 + 4.6), uy = 6 + ph + 3.6;
+    fbox(gT, ux, uy - 1.2, hw + 2.6, 2.6, 1.2, 2.6);
+    gC.add(new THREE.LatheGeometry(urnProfile(0.9), 12), [ux, uy, hw + 1.5]);
+    gC.add(leaf, [ux, uy + 3.2, hw + 1.5], [0, 0, 0], [1.6, 2.6, 1.6]);
   }
   // flanking panels, each with a draped figure on a bracket under a canopy
   for (const s of [-1, 1]) {
     fbox(gT, s * (pw / 2 + 5.5), 6, hw + 1, 5, ph + 2, 1.2);
     fbox(gT, s * (pw / 2 + 5.5), 6 + ph * 0.25, hw + 3, 4, 1, 3);
     fbox(gC, s * (pw / 2 + 5.5), 6 + ph * 0.25 + 10.5, hw + 3, 4.4, 0.8, 3.2);
-    gC.add(statueGeometry(), [s * (pw / 2 + 5.5), 6 + ph * 0.25 + 1, hw + 1.8], [0, 0, 0], 1.2);
+    gC.add(statueGeometry(s > 0 ? 0 : 1), [s * (pw / 2 + 5.5), 6 + ph * 0.25 + 1, hw + 1.8], [0, 0, 0], 1.2);
   }
 
   // Window panel up the middle of the face
@@ -399,7 +417,7 @@ export function buildTower(ctx: BuildCtx) {
     const px = x + s * 18, pz = z + hw + 8;
     root.add(box(7, 9, 7, trim, px, 0, pz));
     root.add(box(8, 1, 8, gold, px, 9, pz));
-    const fig = figure(white);
+    const fig = figure(white, s > 0 ? 1 : 0);
     fig.position.set(px, 10, pz);
     fig.rotation.y = s * 0.3;
     root.add(fig);
@@ -409,10 +427,11 @@ export function buildTower(ctx: BuildCtx) {
   // --- The Tower Walk: crowned columns along the lake front ------------------
   // The souvenir plate "The Tower Walk" and the 1907 panorama from the Chutes
   // show the lake side of the tower flanked by two pairs of tall free-standing
-  // columns, each carrying a crown, joined by a balustrade, with a figure on a
+  // columns, each carrying a globe lamp in a leafy crown, joined by a balustrade, with a figure on a
   // globe at each end.
   {
-    const cw = new Gather(), ct = new Gather();
+    const cw = new Gather(), ct = new Gather(), cg = new Gather();
+    const globeGeo = new THREE.SphereGeometry(2.3, 20, 14);
     const zc = z + hw + 10;
     const colH = 24, rad = 1.35;
     const shaft = new THREE.CylinderGeometry(rad * 0.88, rad, colH, 16);
@@ -436,13 +455,15 @@ export function buildTower(ctx: BuildCtx) {
         }
       }
       ct.add(cube, [cx, cy + 3.3, zc], [0, 0, 0], [3.8, 0.6, 3.8]);
-      // the crown: a swelling cap ringed with upturned points, and a knop
-      cw.add(crown, [cx, cy + 3.6, zc]);
+      // a crown-like cradle of upturned leaves holding a big globe lamp (the
+      // 1905 photographs "Cafe and Outdoor Vaudeville" and "Dreamland at night")
+      cw.add(crown, [cx, cy + 3.6, zc], [0, 0, 0], [1, 0.45, 1]);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        cw.add(leaf, [cx + Math.sin(a) * 1.7, cy + 4.4, zc + Math.cos(a) * 1.7], [-0.25, a, 0], 1.7);
+        cw.add(leaf, [cx + Math.sin(a) * 1.6, cy + 4.2, zc + Math.cos(a) * 1.6], [-0.3, a, 0], 1.6);
       }
-      bulbs.add(x + cx, cy + 8.4, zc);
+      cg.add(globeGeo, [cx, cy + 7.4, zc]);
+      bulbs.add(x + cx, cy + 7.4, zc);
       for (let i = 0; i < 6; i++) bulbs.add(x + cx + Math.sin(i) * 2.0, cy + 4.0, zc + Math.cos(i) * 2.0);
       solid(x + cx, zc, 4.4, 4.4, 0, cy + 8);
     };
@@ -456,10 +477,10 @@ export function buildTower(ctx: BuildCtx) {
       ct.add(cube, [ex, 3, zc], [0, 0, 0], [4.8, 6, 4.8]);
       ct.add(cube, [ex, 6.3, zc], [0, 0, 0], [5.2, 0.6, 5.2]);
       cw.add(new THREE.SphereGeometry(2.6, 18, 12), [ex, 9.1, zc]);
-      cw.add(statueGeometry(), [ex, 11.2, zc], [0, s * 0.4, 0], 0.9);
+      cw.add(statueGeometry(s > 0 ? 0 : 1), [ex, 11.2, zc], [0, s * 0.4, 0], 0.9);
       solid(x + ex, zc, 4.8, 4.8, 0, 18);
     }
-    for (const [g, m] of [[cw, white], [ct, carved]] as const) {
+    for (const [g, m] of [[cw, white], [ct, carved], [cg, mat('#f3f0e6', { roughness: 0.2 })]] as const) {
       const mesh = g.mesh(m);
       mesh.position.set(x, 0, 0);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -562,30 +583,53 @@ function eagleGeometry() {
   return g.geometry();
 }
 
-/** A draped standing figure about 8 ft tall, facing +z, as one geometry. */
-function statueGeometry() {
+/**
+ * A draped standing figure about 8 ft tall, facing +z, as one geometry: a
+ * gown falling in vertical folds from a raised waist, a torso and shoulders,
+ * a head with gathered hair, one arm raised with a wreath and one lowered
+ * holding the drapery. `pose` varies the arms.
+ */
+function statueGeometry(pose = 0) {
   const g = new Gather();
-  const prof = [[0.01, 0], [1.3, 0], [1.15, 2.2], [0.85, 4.2], [1.0, 5.6], [0.8, 6.4], [0.35, 6.8], [0.01, 6.9]].map(([r, y]) => new THREE.Vector2(r, y));
-  g.add(new THREE.LatheGeometry(prof, 12), [0, 0, 0], [0, 0, 0], [1, 1, 0.75]);
-  g.add(new THREE.SphereGeometry(0.5, 10, 8), [0, 7.3, 0.05]);
-  g.add(new THREE.CylinderGeometry(0.2, 0.23, 3, 6), [0.75, 6.2, 0.35], [0, 0, -0.25]);
-  g.add(new THREE.CylinderGeometry(0.2, 0.23, 3, 6), [-0.6, 5.4, 0.4], [0.5, 0, 0.15]);
+  // gown: a lathe whose radius ripples into folds, deeper towards the hem
+  const prof = [[0.01, 0], [1.25, 0], [1.3, 0.3], [1.12, 1.6], [0.95, 3.0], [0.74, 4.2], [0.6, 4.6], [0.66, 5.1], [0.62, 5.5], [0.6, 5.8], [0.32, 6.0], [0.2, 6.1], [0.01, 6.12]].map(([r, y]) => new THREE.Vector2(r, y));
+  const gown = new THREE.LatheGeometry(prof, 40);
+  const pos = gown.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r < 0.05) continue;
+    const th = Math.atan2(z, x);
+    const fold = y < 4.6 ? (0.09 * Math.sin(th * 11 + Math.sin(th * 3) * 1.5) + 0.04 * Math.sin(th * 23)) * (1 - y / 4.8) : 0;
+    const sh = THREE.MathUtils.smoothstep(y, 4.9, 5.75) * (1 - THREE.MathUtils.smoothstep(y, 5.85, 6.05));
+    pos.setXYZ(i, x * (1 + fold) * (1 + 0.6 * sh), y, z * (1 + fold) * 0.72);
+  }
+  gown.computeVertexNormals();
+  g.add(gown, [0, 0, 0]);
+  // girdle, bodice, shoulders, neck, head and hair
+  g.add(new THREE.TorusGeometry(0.66, 0.08, 6, 20), [0, 4.55, 0], [Math.PI / 2, 0, 0], [1, 0.78, 1]);
+  g.add(new THREE.CylinderGeometry(0.17, 0.2, 0.45, 8), [0, 6.15, 0.02]);
+  g.add(new THREE.SphereGeometry(0.42, 16, 12), [0, 6.68, 0.06], [0, 0, 0], [0.86, 1.1, 0.95]);
+  g.add(new THREE.SphereGeometry(0.38, 12, 8), [0, 6.82, -0.12], [0, 0, 0], [1.0, 0.85, 1]);
+  g.add(new THREE.SphereGeometry(0.2, 8, 6), [0, 6.85, -0.45]);
+  // arms as bent tubes from the shoulders
+  const arm = (pts: number[][], r: number) =>
+    g.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), 12, r, 7), [0, 0, 0]);
+  const up = pose % 2 === 0 ? 1 : -1;
+  // raised arm with a wreath
+  arm([[0.8 * up, 5.75, 0], [1.1 * up, 6.4, 0.15], [1.05 * up, 7.2, 0.3], [0.85 * up, 7.85, 0.35]], 0.16);
+  g.add(new THREE.TorusGeometry(0.35, 0.08, 6, 14), [0.82 * up, 8.15, 0.37], [0, 0, 0]);
+  // lowered arm gathering the drapery at the hip
+  arm([[-0.8 * up, 5.75, 0], [-1.02 * up, 5.0, 0.12], [-0.85 * up, 4.4, 0.4], [-0.45 * up, 4.2, 0.5]], 0.16);
+  // a mantle falling from the lowered hand
+  g.add(new THREE.CylinderGeometry(0.28, 0.5, 3.6, 10, 1, true), [-0.7 * up, 2.4, 0.45], [0, 0, 0.12 * up], [1, 1, 0.55]);
   return g.geometry();
 }
 
-/** A draped standing figure about 9 ft tall. */
-function figure(m: THREE.Material) {
-  const g = new THREE.Group();
-  const prof = [[0.01, 0], [1.6, 0], [1.4, 2.5], [1.0, 4.5], [1.15, 6], [0.9, 7], [0.4, 7.4], [0.01, 7.5]].map(([r, y]) => new THREE.Vector2(r, y));
-  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 12), m);
-  body.castShadow = true;
-  g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), m);
-  head.position.y = 8;
-  g.add(head);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 3.2, 6), m);
-  arm.position.set(0.9, 8.2, 0.2);
-  arm.rotation.z = -0.4;
-  g.add(arm);
-  return g;
+/** The same draped figure, about 9 ft tall, as a mesh. */
+function figure(m: THREE.Material, pose = 0) {
+  const mesh = new THREE.Mesh(statueGeometry(pose), m);
+  mesh.scale.setScalar(1.1);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
 }
