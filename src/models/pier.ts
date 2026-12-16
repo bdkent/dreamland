@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ridersMesh, Seat } from '../look/crowd';
-import { BuildCtx, mat } from '../kit';
+import { INDOOR_LOD, ridersMesh, Seat } from '../look/crowd';
+import { BuildCtx, extraFloors, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { band, facingFor, flag, trim, white } from './common';
@@ -120,6 +120,8 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
 
   // --- inside ---------------------------------------------------------------------
   const inW = W - 2 * t;
+  // the stairs up to the galleries, in the side aisles near the door end (1904 photograph, hcoi1904-ballroom)
+  const STW = 4.6, ST0 = 68, ST1 = 96, GAL = 17.2, NST = 12;
   const maple = new THREE.MeshStandardMaterial({ color: '#c9a978', roughness: 0.5 });
   maple.userData.surface = 'planks';
   maple.userData.surfaceAngle = Math.PI / 2;
@@ -144,7 +146,11 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
       }
     }
     // balcony deck over the side aisle, balustrade on its edge
-    f.box(10.6, 1.2, arcLen, cream, s * (aIn + 3.7), 16, -6); // deck runs out over the arcade to carry the balusters and columns
+    // deck runs out over the arcade to carry the balusters and columns; a well is left over the stair
+    const wallX = W / 2 - t;
+    f.box(wallX - STW - (aIn - 1.6), 1.2, arcLen + 7.5, cream, s * ((aIn - 1.6 + wallX - STW) / 2), 16, -6 + 3.75);
+    f.box(STW, 1.2, ST0 - (-6 - arcLen / 2), cream, s * (wallX - STW / 2), 16, (ST0 + (-6 - arcLen / 2)) / 2);
+    f.box(STW, 1.2, -6 + arcLen / 2 + 7.5 - ST1, cream, s * (wallX - STW / 2), 16, (ST1 - 6 + arcLen / 2 + 7.5) / 2);
     f.balustrade(trim(), s * (aIn - 0.9), -6 - arcLen / 2, s * (aIn - 0.9), -6 + arcLen / 2, 17.2, 1.4);
     // upper arcade over the balcony (4a12423, souvenir book p.67): tall round arches on
     // columns with big Corinthian capitals, every archivolt beaded with bulbs
@@ -176,6 +182,43 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
     }
     for (let zz = rz0; zz <= rz1 + 0.01; zz += (rz1 - rz0) / Math.round((rz1 - rz0) / 9)) f.cyl(0.12, 0.12, 3.3, pipe, rx, 0, zz, 6);
   }
+  // the gallery stairs, with a rail on the open side
+  const stairM = mat('#b18d62');
+  for (const s of [-1, 1]) {
+    const sx = s * (W / 2 - t - STW / 2), run = (ST1 - ST0) / NST;
+    for (let i = 0; i < NST; i++) {
+      const h = ((i + 1) * GAL) / NST;
+      f.box(STW, 0.5, run + 0.1, stairM, sx, h - 0.5, ST0 + run * (i + 0.5));
+      f.box(STW, h - 0.5, 0.25, cream, sx, 0, ST0 + run * (i + 1) - 0.12);
+    }
+    const ex = s * (W / 2 - t - STW);
+    const len = Math.hypot(ST1 - ST0, GAL);
+    f.mesh(new THREE.BoxGeometry(0.3, 0.3, len), trim(), ex, GAL / 2 + 3, (ST0 + ST1) / 2).rotation.x = -Math.atan2(GAL, ST1 - ST0);
+    for (let i = 0; i <= NST; i += 2) f.box(0.18, 3, 0.18, trim(), ex, (i * GAL) / NST, ST0 + ((ST1 - ST0) * i) / NST);
+    // a stringer on the open side, so nobody walks in under the flight
+    f.box(0.4, GAL, ST1 - ST0, cream, ex, 0, (ST0 + ST1) / 2).scale.y = 1;
+    f.solid(ex, (ST0 + ST1) / 2, 0.4, ST1 - ST0, 0, 3);
+    // the upper arcade's piers stand on the gallery
+    const bay = arcLen / nBays;
+    for (let i = 0; i <= nBays; i++) f.solid(s * (aIn + 0.6), -6 - arcLen / 2 + bay * i, 1.2, 2.4, GAL, H);
+  }
+  {
+    const o = f.w(0, 0, 0), ax = f.w(1, 0, 0), azv = f.w(0, 0, 1);
+    const inv = (wx: number, wz: number) => {
+      const dx = wx - o.x, dz = wz - o.z;
+      return { x: dx * (ax.x - o.x) + dz * (ax.z - o.z), z: dx * (azv.x - o.x) + dz * (azv.z - o.z) };
+    };
+    const wallX = W / 2 - t - 0.4, z0g = -6 - arcLen / 2;
+    extraFloors.push((wx, wz) => {
+      const p = inv(wx, wz), ax2 = Math.abs(p.x);
+      if (ax2 > wallX || p.z < z0g || p.z > z - t - 0.4) return null;
+      // on a stair
+      if (ax2 >= W / 2 - t - STW && p.z >= ST0 && p.z <= ST1) return f.base + (Math.min(NST - 1, Math.floor(((p.z - ST0) / (ST1 - ST0)) * NST)) + 1) * GAL / NST;
+      // the side galleries, and the end gallery over the door
+      if (ax2 >= aIn - 0.5 || p.z >= z - t - 11.5) return f.base + GAL;
+      return null;
+    });
+  }
   // end balcony over the door
   f.box(inW, 1.2, 12, cream, 0, 16, z - t - 6);
   f.box(inW, 2, 0.8, trim(), 0, 14, z - t - 12);
@@ -186,8 +229,15 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, ceilY, 0);
   f.add(ceil);
+  const dent = dentilMat(inW);
+  const consoleGeo = scrollConsole();
   for (let zz = -z + 12; zz < z - 4; zz += 12.5) {
     f.box(inW, 2.4, 1.6, cream, 0, ceilY - 2.4, zz);
+    // the 1904 photograph: deep beams with a dentil course and a moulding under each
+    f.box(inW, 0.9, 2.3, dent, 0, ceilY - 3.3, zz);
+    f.box(inW, 0.35, 2.7, trim(), 0, ceilY - 3.65, zz);
+    // big scrolled consoles where the beams land over the upper arcades
+    if (zz > -6 - arcLen / 2 && zz < -6 + arcLen / 2) for (const s of [-1, 1]) f.mesh(consoleGeo, cream, s * (aIn - 0.1), ceilY - 3.65, zz, s > 0 ? Math.PI : 0);
     for (const s of [-1, 1]) {
       f.box(1.6, 4, 2.6, trim(), s * (inW / 2 - 1), ceilY - 6.4, zz);
       // curved haunch bracket under each beam end
@@ -218,7 +268,52 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
     f.add(rib);
     for (let r = 3; r <= 19; r += 1.6) f.bulb(Math.cos(a) * r, 9 + Math.sin(a) * r * Math.cos(0.35), sz + 3.3 + Math.sin(a) * r * Math.sin(0.35));
   }
+  // couples on the floor, and onlookers along the gallery rails
+  const groups: Seat[][] = [[], [], []];
+  const rnd = (k: number) => { const q = Math.sin(k * 12.9898) * 43758.5453; return q - Math.floor(q); };
+  for (let i = 0; i < 64; i++) {
+    const cx = (rnd(i + 1) - 0.5) * (aIn * 2 - 14), cz = sz + 24 + rnd(i + 101) * (z - t - 30 - sz - 24);
+    const a = rnd(i + 201) * Math.PI * 2, dx = Math.sin(a) * 0.8, dz = Math.cos(a) * 0.8;
+    const gi = Math.min(2, Math.floor(((cz - sz) / (z - sz)) * 3));
+    groups[gi].push({ x: cx - dx, y: 0.2, z: cz - dz, ry: a, standing: true, sex: 'man' });
+    groups[gi].push({ x: cx + dx, y: 0.2, z: cz + dz, ry: a + Math.PI, standing: true, sex: 'woman' });
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 14; i++) {
+    const zz = -6 - arcLen / 2 + 6 + rnd(i * 7 + s * 3 + 500) * (arcLen - 12);
+    groups[Math.min(2, Math.floor(((zz - sz) / (z - sz)) * 3))].push({ x: s * (aIn + 0.2), y: GAL, z: zz, ry: s > 0 ? -Math.PI / 2 : Math.PI / 2, standing: true });
+  }
+  groups.forEach((g, i) => f.add(ridersMesh(g, 330 + i, INDOOR_LOD), true));
   f.finish();
+}
+
+/** A dentil course: a row of small square blocks with dark gaps, repeated along a beam. */
+function dentilMat(len: number) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 16;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#9c927e'; g.fillRect(0, 0, 64, 16);
+  g.fillStyle = '#f1ebdc';
+  for (let i = 0; i < 4; i++) g.fillRect(i * 16 + 2, 0, 11, 14);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.repeat.set(len / 3, 1);
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+}
+
+/** A scrolled console in side view (out from the wall along +x, down from y = 0), with a volute at each end. */
+function scrollConsole() {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0);
+  sh.lineTo(2.8, 0);
+  sh.absarc(2.0, -1.0, 1.0, Math.PI / 4, -Math.PI * 0.75, true);
+  sh.quadraticCurveTo(1.0, -3.0, 1.0, -4.0);
+  sh.absarc(0.55, -4.4, 0.55, Math.PI / 4, -Math.PI / 2, true);
+  sh.lineTo(0, -4.95);
+  sh.lineTo(0, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false, curveSegments: 6 });
+  g.translate(0, 0, -0.8);
+  return g;
 }
 
 function windowsMat2() {
