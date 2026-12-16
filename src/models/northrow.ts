@@ -814,7 +814,61 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   sign(f, 'OUR BOYS IN BLUE', W - 16, 3.2, 0, H - 4, z + 0.2, { bg: '#e9e4d4', fg: '#2a3c6b', font: 'bold 70px Georgia, serif' });
   f.mesh(figure(6), white(), -10, H + 6.6, z - 1.5);
   f.mesh(figure(6), white(), 10, H + 6.6, z - 1.5);
+  // The long flanks face the walks, so they get the same fort treatment as the
+  // front: a white string course, crenels, buttress turrets, arrow slits and
+  // recruiting-style posters between the turrets (posters are a guess).
+  const fx = (W - 6) / 2, zA = -D / 2 + 2, zB = z - 14;
+  const posterMats = ['U.S. NAVY', 'BLUEJACKETS', 'U.S. ARMY', 'MANILA BAY'].map((t, i) => new THREE.MeshStandardMaterial({ map: navyPoster(t, i), roughness: 0.8 }));
+  for (const s of [-1, 1]) {
+    const x = s * fx;
+    for (let zz = zA; zz <= zB; zz += 3.4) f.box(0.9, 2.6, 2, blue, x + s * 0.3, H, zz);
+    f.box(0.6, 1.6, zB - zA + 2, white(), x + s * 0.3, H - 4, (zA + zB) / 2);
+    f.box(0.8, 3, zB - zA + 2, blueDark, x + s * 0.4, 0, (zA + zB) / 2);
+    let k = 0;
+    for (let zz = zA + 6; zz <= zB - 2; zz += 30, k++) {
+      // a square buttress turret, slightly battered, with a crenellated cap
+      f.box(5, H + 6, 5, blue, x + s * 1.6, 0, zz);
+      f.box(6, 1.2, 6, white(), x + s * 1.6, H + 6, zz);
+      for (const [dx, dz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4], [0, -2.4], [0, 2.4], [-2.4, 0], [2.4, 0]]) f.box(1.2, 2, 1.2, blue, x + s * 1.6 + dx, H + 7.2, zz + dz);
+      for (const y of [8, 18, 28]) f.box(0.4, 3.2, 0.7, dark(), x + s * 4.15, y, zz);
+      f.bulbLine(x + s * 4.2, 1, zz, x + s * 4.2, H + 6, zz, 1.4);
+      if (k % 2 === 0) flag(f, x + s * 1.6, H + 8.2, zz, 7, '#b8322a');
+      // between turrets: a pair of arrow slits up high and a framed poster at eye level
+      const mz = zz + 15;
+      if (mz < zB - 6) {
+        for (const dz of [-4, 4]) f.box(0.3, 4, 0.8, dark(), x + s * 0.2, H - 13, mz + dz);
+        const pm = new THREE.Mesh(new THREE.PlaneGeometry(6, 8), posterMats[k % 4]);
+        pm.position.set(x + s * 0.35, 9, mz);
+        pm.rotation.y = s * Math.PI / 2;
+        f.add(pm);
+        f.box(0.4, 9, 7, white(), x + s * 0.12, 4.5, mz);
+      }
+    }
+  }
   f.finish();
+}
+
+/** A military show bill: a sea or field ground, a warship silhouette, a title. */
+function navyPoster(title: string, i: number) {
+  const c = document.createElement('canvas');
+  c.width = 150; c.height = 200;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#efe6cf'; g.fillRect(0, 0, 150, 200);
+  g.fillStyle = ['#2c3f6b', '#7d2a26', '#2c3f6b', '#3a5a74'][i % 4]; g.fillRect(7, 7, 136, 186);
+  g.fillStyle = '#efe6cf'; g.font = 'bold 15px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('OUR BOYS IN BLUE', 75, 28);
+  g.fillStyle = '#6f8fb0'; g.fillRect(7, 120, 136, 40);
+  g.fillStyle = '#1d1a18';
+  // hull, superstructure, two funnels, masts
+  g.beginPath(); g.moveTo(18, 118); g.lineTo(132, 118); g.lineTo(122, 132); g.lineTo(26, 132); g.closePath(); g.fill();
+  g.fillRect(48, 104, 52, 14); g.fillRect(58, 84, 9, 20); g.fillRect(78, 84, 9, 20);
+  g.fillRect(40, 66, 3, 52); g.fillRect(106, 70, 3, 48);
+  if (i % 2) { g.fillStyle = '#d8d0bc'; g.globalAlpha = 0.6; g.beginPath(); g.arc(30, 100, 10, 0, Math.PI * 2); g.arc(120, 96, 8, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+  g.fillStyle = '#efe6cf'; g.font = 'bold 19px Georgia, serif';
+  g.fillText(title, 75, 182, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 
