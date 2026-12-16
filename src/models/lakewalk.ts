@@ -104,16 +104,28 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
   // balustrade between pedestals, as in the 1905 photograph "Shooting the
   // Chutes" and the souvenir plate "Chutes and Bridge".
   const balEdge = laneEdge + 5;
+  const lampGlobe = mat('#f3f0e6', { roughness: 0.2 });
   {
     const zc = loopPoint(0).z;
     for (const side of [-1, 1]) {
       const z = zc + side * (half - 0.5);
       ctx.balusters.run(ctx.root, white, LAGOON.x - balEdge, z, LAGOON.x + balEdge, z, deckY, 1.3);
       boxAt(white, 2 * balEdge, 0.6, 1.4, LAGOON.x, deckY + 0.3, z, 0);
-      for (const px of [-balEdge, 0, balEdge]) {
-        boxAt(white, 2.4, 4.4, 2.4, LAGOON.x + px, deckY + 2.2, z, 0);
-        boxAt(trim, 2.9, 0.6, 2.9, LAGOON.x + px, deckY + 4.6, z, 0);
-        put(white, new THREE.SphereGeometry(1.1, 14, 10), new THREE.Matrix4().makeTranslation(LAGOON.x + px, deckY + 6.0, z));
+      // Tall columns carrying globe lamps stand where the great arch meets
+      // the side spans (Detroit print "Shooting the Chutes", H. C. White
+      // stereograph 1s07295), like those on the Tower Walk.
+      for (const px of [-balEdge, balEdge]) {
+        const cx = LAGOON.x + px;
+        boxAt(white, 3.2, 5.5, 3.2, cx, deckY + 2.75, z, 0);
+        boxAt(trim, 3.7, 0.6, 3.7, cx, deckY + 5.8, z, 0);
+        put(trim, new THREE.CylinderGeometry(1.25, 1.35, 0.7, 14), new THREE.Matrix4().makeTranslation(cx, deckY + 6.45, z));
+        put(white, new THREE.CylinderGeometry(0.85, 1.0, 17, 14), new THREE.Matrix4().makeTranslation(cx, deckY + 6.8 + 8.5, z));
+        put(trim, new THREE.CylinderGeometry(1.25, 0.88, 2.2, 14), new THREE.Matrix4().makeTranslation(cx, deckY + 24.9, z));
+        boxAt(trim, 2.8, 0.5, 2.8, cx, deckY + 26.25, z, 0);
+        put(trim, new THREE.CylinderGeometry(1.2, 0.7, 1.2, 12), new THREE.Matrix4().makeTranslation(cx, deckY + 27.1, z));
+        put(lampGlobe, new THREE.SphereGeometry(1.7, 16, 12), new THREE.Matrix4().makeTranslation(cx, deckY + 29.2, z));
+        bulbs.add(cx, deckY + 29.2, z);
+        solid(cx, z, 3.2, 3.2, deckY, deckY + 30);
       }
     }
   }
@@ -162,13 +174,12 @@ export function buildLakeWalk(ctx: BuildCtx): LakeWalk {
       put(white, archGeo.clone(), m4);
     }
   }
-  // The two long spans over the Chutes: a deeper girder with a shallow arch
-  for (const sx of [-1, 1]) {
-    const x0 = LAGOON.x + sx * 2, x1 = LAGOON.x + sx * laneEdge;
+  // Over the Chutes one great flat arch spans the foot of the slides, its
+  // crown just under the deck (Detroit print "Shooting the Chutes")
+  {
     const zc = loopPoint(0).z;
     for (const side of [-1, 1]) {
-      const g = spanGeo(Math.abs(x1 - x0), 3.2);
-      put(white, g, new THREE.Matrix4().makeTranslation((x0 + x1) / 2, deckY - 1.2, zc + side * (half - 0.4)));
+      put(white, greatArchGeo(balEdge, balEdge - 2, deckY - 1.2), new THREE.Matrix4().makeTranslation(LAGOON.x, 0, zc + side * (half - 0.4)));
     }
   }
   // Posts and globe lamps
@@ -291,19 +302,27 @@ function spandrelGeo(bay: number, h: number) {
 }
 
 /** A shallow-arched girder face `len` long and `depth` deep, hanging below y = 0. */
-function spanGeo(len: number, depth: number) {
+/**
+ * The face of the great arch over the Chutes: a slab `halfLen` each side of
+ * centre and `h` tall, with a flattened arch opening `span` each side, its
+ * crown 2 ft under the top, springing from below the water.
+ */
+function greatArchGeo(halfLen: number, span: number, h: number) {
   const s = new THREE.Shape();
-  s.moveTo(-len / 2, 0);
-  s.lineTo(len / 2, 0);
-  s.lineTo(len / 2, -depth);
-  const n = 12;
+  const rise = h - 2 + 1;
+  s.moveTo(-halfLen, -1);
+  s.lineTo(-span, -1);
+  const n = 24;
   for (let i = 1; i < n; i++) {
-    const t = i / n;
-    s.lineTo(len / 2 - len * t, -depth + Math.sin(t * Math.PI) * (depth - 1));
+    const x = -span + (2 * span * i) / n;
+    s.lineTo(x, -1 + rise * Math.pow(Math.max(0, 1 - (x / span) ** 2), 0.35));
   }
-  s.lineTo(-len / 2, -depth);
-  s.lineTo(-len / 2, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false });
+  s.lineTo(span, -1);
+  s.lineTo(halfLen, -1);
+  s.lineTo(halfLen, h);
+  s.lineTo(-halfLen, h);
+  s.lineTo(-halfLen, -1);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false, curveSegments: 1 });
   g.translate(0, 0, -0.4);
   return g;
 }
