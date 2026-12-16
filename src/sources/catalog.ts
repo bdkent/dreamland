@@ -561,6 +561,21 @@ export const SOURCES: SourceImage[] = [
     topic: 'exteriors',
   },
 
+  {
+    id: '4a12415',
+    title: 'The Miniature Railway, Coney Island, N.Y.',
+    date: 'c. 1905',
+    creator: 'Detroit Publishing Co.',
+    kind: 'photograph',
+    collection: LOC_DET,
+    ref: 'LC-DIG-det-4a12415 (negative 018312)',
+    url: det('4a12415'),
+    rights: LOC_DET_RIGHTS,
+    note: 'The miniature steam train full of children on its track beside a walk, with castle turrets, onion domes and the lattice airship tower behind. Placed in Dreamland by Wikimedia Commons and by its neighbours in The Henry Ford’s Detroit print run; exactly where along the walk is not known.',
+    near: [],
+    topic: 'exteriors',
+  },
+
   // --- The pier ---------------------------------------------------------------
   {
     id: '4a12423',
