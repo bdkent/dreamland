@@ -50,8 +50,9 @@ const NOTES: Record<string, InteriorNote> = {
   },
   electricity: {
     title: 'Inside the Electricity Building',
-    text: 'The park\'s own power plant, fitted out like a palace: dynamos enamelled white and gold, oil paintings of the age of Franklin and Morse in jewel-studded frames, tables laid with tools and oil cups, and an engineer in white gloves and a brass-buttoned duck jacket who explained the machinery.',
-    source: 'J. Stanton, Coney Island History (westland.net)',
+    text: 'The park\'s own power plant, fitted out like a palace: dynamos enamelled white and gold, oil paintings of the age of Franklin and Morse in jewel-studded frames, tables laid with tools and oil cups, and an engineer in white gloves and a brass-buttoned duck jacket who explained the machinery. Visitors to Hell Gate walked out through it.',
+    source: 'J. Stanton, Coney Island History (westland.net); Smith\'s Magazine, Sept. 1905',
+    interpreted: true,
   },
   incubators: {
     title: 'Inside the Baby Incubators',

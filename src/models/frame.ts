@@ -166,4 +166,23 @@ export class Frame {
     this.ctx.root.add(this.g);
     return this.g;
   }
+
+  /**
+   * finish(), then show the result only within `dist` ft of the frame's centre:
+   * for interiors that can't be seen from outside, so they cost nothing at a distance.
+   */
+  finishHiddenBeyond(dist: number) {
+    const g = this.finish();
+    const lod = new THREE.LOD();
+    lod.position.copy(g.position);
+    lod.rotation.copy(g.rotation);
+    g.position.set(0, 0, 0);
+    g.rotation.set(0, 0, 0);
+    this.ctx.root.remove(g);
+    lod.addLevel(g, 0);
+    lod.addLevel(new THREE.Object3D(), dist);
+    lod.userData.dynamic = true;
+    this.ctx.root.add(lod);
+    return lod;
+  }
 }

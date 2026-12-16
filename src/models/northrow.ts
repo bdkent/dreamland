@@ -195,7 +195,10 @@ export function buildBostock(ctx: BuildCtx, b: Block) {
   f.solid((ow / 2 + AW / 2) / 2, front - 4, AW / 2 - ow / 2, 8, 0, AH + 26);
   for (const sx of [-1, 1]) f.solid(sx * (ow + doorW) / 4, sz - 0.5, (ow - doorW) / 2, 1, 0, spring);
   f.solid(0, sz - 0.5, doorW, 1, doorH, spring);
-  bostockArena(f, r, dz, sz, doorW, doorH, z - fd);
+  // the arena inside is drawn only from close by (you can't see into it from outside)
+  const arena = Frame.forBlock(ctx, b, facingFor(b));
+  bostockArena(arena, r, dz, sz, doorW, doorH, z - fd);
+  arena.finishHiddenBeyond(150);
   // tall black BOSTOCK boards hung on the piers either side of the arch (p.50)
   for (const sx of [-1, 1]) {
     const px = sx * (ow / 2 + 4.6);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { powerHall } from './powerhouse';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
 import { addRock, figure, gableRoof, hipRoof, pierced, ribbedGlobe, rockMass, roundArch, scenery, solidShape, spire, tiled, turned, windowsMat } from './ornament';
@@ -272,14 +273,24 @@ export function buildElectricity(ctx: BuildCtx, b: Block) {
   const { W, D } = f;
   const H = b.h, z = D / 2;
   const staff = white();
-  body(f, H - 8, mat('#b9806a'), mat('#8f8373'), 4);
   const cy = 14.6, rDoor = 4.8, ta = 0.873; // arch centre height, doorway radius, horseshoe overrun below the centre (50 deg)
   const jx = Math.cos(Math.PI + ta) * rDoor; // doorway jamb (negative x)
   const arcPts = (r: number, a0: number, a1: number, n = 40, oy = cy) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * (i / n); return new THREE.Vector2(Math.cos(a) * r, oy + Math.sin(a) * r); });
   // the front wall, pierced by the horseshoe doorway
   const door = [new THREE.Vector2(jx, 0), ...arcPts(rDoor, Math.PI + ta, -ta), new THREE.Vector2(-jx, 0)];
   f.mesh(pierced(W - 0.2, H - 8, [door], 2), staff, 0, 0, z);
-  f.box(rDoor * 2 + 0.4, cy + rDoor + 0.2, 0.3, dark(), 0, 0, z - 3.7);
+  // the building behind is the walk-in power plant (powerhouse.ts); a short vestibule joins the two
+  const djx = -jx;
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  powerHall(f, inner, W / 2 - 1, -D / 2 + 1, z - 4.5, H - 8, djx, 12, mat('#b9806a'));
+  inner.finishHiddenBeyond(110);
+  for (const s of [-1, 1]) {
+    f.box(0.6, 12, 4.5, staff, s * (djx + 0.3), 0, z - 2.25);
+    f.solid(s * (djx + 0.3), z - 2.25, 0.6, 4.5, 0, 14);
+    f.solid(s * (djx + (W / 2 - djx) / 2), z - 1, W / 2 - djx, 2, 0, H);
+  }
+  f.box(djx * 2, 0.6, 4.5, staff, 0, 12, z - 2.25);
+  f.solid(0, z - 1, djx * 2, 2, 12, H);
   // concentric bands, each stepped forward of the one inside it
   const ring = (r0: number, r1: number, front: number, m: THREE.Material) => {
     const pts = [...arcPts(r1, Math.PI + ta, -ta), ...arcPts(r0, -ta, Math.PI + ta)];
