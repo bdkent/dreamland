@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { makeFire } from './fire';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
   bulbText, cartouche, figure, frustum, reliefText, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
@@ -149,7 +150,23 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   f.box(37, 1.2, 27, mat('#6b5f52'), 0, 70, hz);
   for (let y = 12; y < 70; y += 11.5) f.box(10, 0.4, 3, mat('#30302e'), 6, y, hz + 14);
   for (const [x, w, h] of [[-40, 22, 46], [-25, 12, 52], [27, 16, 50], [44, 18, 40]]) f.box(w, h, 16, windowsMat(Math.round(w / 6), Math.round(h / 10), '#9b8c7a'), x, 0, hz + 2);
+  // the hotel's top floors alight, as the show set them every night: windows
+  // glowing from inside, scorch above them, flames out of the windows and roof
+  const ember = mat('#ff7a2a', { emissive: '#ff5a10', emissiveIntensity: 2.2, roughness: 1 });
+  const scorch = mat('#1d1916', { roughness: 1 });
+  for (const fy of [47, 58.5]) for (let k = 0; k < 6; k++) {
+    const wx = -15 + k * 6;
+    f.box(3.2, 5.4, 0.3, ember, wx, fy, hz + 13.05);
+    f.box(4.4, 3, 0.2, scorch, wx, fy + 5.6, hz + 13.1);
+  }
+  const fire = makeFire([
+    { x: 0, y: 71.2, z: hz, sx: 30, sz: 20, h: 22 },
+    { x: 0, y: 58.5, z: hz + 13.8, sx: 32, sz: 0.6, h: 11 },
+    { x: 0, y: 47, z: hz + 13.8, sx: 32, sz: 0.6, h: 9 },
+  ], 1.4);
+  f.add(fire.group, true);
   f.finish();
+  return { update: fire.update };
 }
 
 /** Boards over the shops under the Flames front; MOWGLI is legible in 4a12422, the rest are typical of the walk. */
@@ -192,8 +209,13 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
   const posters = [mat('#b9563f'), mat('#c99a3e'), mat('#466087')];
   const entry = (ew: number, eh: number, kindA: 'round' | 'square' = 'round') =>
     arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: ew, archH: eh, z, depth: 2, recess: 5, kind: kindA, wall, back: dark(), bulbs: 1.4 });
-  const posterRow = (y: number, n = 2) => {
-    for (const s of [-1, 1]) for (let k = 0; k < n; k++) f.box(3.4, 5, 0.3, posters[(k + (s > 0 ? 1 : 0)) % 3], x + s * (w / 2 - 4 - k * 4.6), y, z + 0.2);
+  // posters only where there is wall behind them: clear of the opening (half-width `clear`)
+  const posterRow = (y: number, clear: number, n = 2) => {
+    for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
+      const off = w / 2 - 3 - k * 4.4;
+      if (off - 1.7 < clear + 0.6) continue;
+      f.box(3.4, 5, 0.3, posters[(k + (s > 0 ? 1 : 0)) % 3], x + s * off, y, z + 0.2);
+    }
   };
   switch (kind) {
     case 'castle': {
@@ -227,7 +249,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       dome.position.set(x, H - 6, z - 12);
       f.add(dome);
       sign(f, name, w - 6, 4, x, H - 10, z + 0.2, { bg: '#5a2a2a', fg: '#f4e3b4', font: 'bold 110px Georgia, serif' });
-      posterRow(5);
+      posterRow(5, 7);
       break;
     }
     case 'stage': {
@@ -337,8 +359,8 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
     case 'arched': {
       entry(16, 20);
       f.mesh(new THREE.TorusGeometry(9.2, 0.7, 8, 20, Math.PI), trim(), x, 11.5, z + 0.2);
-      posterRow(4, w > 29 ? 2 : 1);
-      posterRow(11, w > 29 ? 2 : 1);
+      posterRow(4, 10.6);
+      posterRow(11, 10.6);
       sign(f, name, w - 6, 3.4, x, H - 10, z + 0.2, { bg: '#7b2a22', fg: '#f6ecd0', font: 'bold 52px Georgia, serif' });
       break;
     }
@@ -349,7 +371,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       for (let k = 0; k < 4 && w - k * 6 > 2; k++, steps++) f.box(w - k * 6, 3, 2, wall, x, H - 6 + k * 3, z - 1);
       f.mesh(ribbedGlobe(1.6), gold(), x, H - 6 + steps * 3 + 1.4, z - 1);
       sign(f, name, w - 6, 3, x, H - 10.5, z + 0.2, { bg: '#2d2a24', fg: '#f2d78a', font: 'bold 52px Georgia, serif' });
-      posterRow(5);
+      posterRow(5, 6);
     }
   }
   bulbRect(f, x, 0.5, w - 0.6, H - 6.5, z + 0.5, 2.2);
@@ -503,6 +525,7 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   f.balustrade(post, -TW / 2 + 0.6, z - 0.6, TW / 2 - 0.6, z - 0.6, H1 + 1, 3);
   for (const s of [-1, 1]) f.balustrade(post, s * (TW / 2 - 0.6), z - 0.6, s * (TW / 2 - 0.6), z - TD + 0.6, H1 + 1, 3);
   sign(f, 'AIR SHIP', 16, 2.4, 0, 8.6, z - core + 0.4, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
+  f.box(TW - 2, 1.9, 0.4, wood, 0, H1 - 1.8, z - 0.3); // fascia board under the balcony that carries the signs
   sign(f, 'JAPANESE TEA GARDEN', 24, 1.5, -24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 76px Georgia, serif' });
   sign(f, 'TEMPTATIONS OF ST. ANTHONY', 24, 1.5, 24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 64px Georgia, serif' });
   // the tall patterned pillars framing the centre bay and the ends
@@ -615,9 +638,9 @@ export function buildGreatDivide(ctx: BuildCtx, b: Block) {
   // cave mouths where the cars go in
   for (const [x, r] of [[-62, 9], [30, 11]] as [number, number][]) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16, 0, Math.PI), dark());
-    m.position.set(x, 14, z - 14.9);
+    m.position.set(x, 14, z - 11.9);
     f.add(m);
-    f.box(r * 2, 14, 0.5, dark(), x, 0, z - 15);
+    f.box(r * 2, 14, 0.5, dark(), x, 0, z - 12);
   }
   f.solid(0, -4, W - 8, D - 16, 0, 60);
   f.finish();

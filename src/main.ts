@@ -359,6 +359,17 @@ if (params.has('static')) {
       for (let i = 0; i < p.length; i += 3) out.push({ src: 'baluster', type: 'baluster', min: [p[i] - 0.5, p[i + 1], p[i + 2] - 0.5], max: [p[i] + 0.5, p[i + 1] + 3, p[i + 2] + 0.5] });
       return out;
     },
+    /** For the audit: for each [x,y,z,dx,dy,dz], the distances to every static surface along the ray within `far`. */
+    raycast(rays: number[][], far = 2) {
+      const rc = new THREE.Raycaster();
+      rc.far = far;
+      const targets: THREE.Object3D[] = [];
+      world.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.dynamic) targets.push(o); });
+      return rays.map(([x, y, z, dx, dy, dz]) => {
+        rc.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize());
+        return rc.intersectObjects(targets, false).map((h) => Math.round(h.distance * 100) / 100);
+      });
+    },
     /** Let the park run for a while (crowds, boats, flags) without drawing. */
     advance(seconds: number) {
       for (let t = 0; t < seconds; t += 1 / 30) { world.update(1 / 30); look.update(1 / 30, camera.position); }
