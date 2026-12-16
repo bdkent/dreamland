@@ -337,6 +337,33 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
   const back = new THREE.Mesh(new THREE.CylinderGeometry(RT - 0.6, RT - 0.6, 30, 32, 1, true, Math.PI * 1.5 - arc / 2, arc), skyM);
   back.position.set(TX, sh + 15, dzC);
   f.add(back, true);
+  // "the huge proscenium arch" (Smith's, 1905): the stages were a wheel turned by electricity,
+  // each brought round in turn behind a gilt arch with a red drape
+  {
+    const ow = 7.5, top = sh + 13, oh = sh + 22;
+    const sh2 = new THREE.Shape();
+    sh2.moveTo(-10.5, 0); sh2.lineTo(10.5, 0); sh2.lineTo(10.5, oh); sh2.lineTo(-10.5, oh); sh2.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-ow, sh); hole.lineTo(ow, sh); hole.lineTo(ow, top); hole.absarc(0, top, ow, 0, Math.PI, false); hole.lineTo(-ow, sh);
+    sh2.holes.push(hole);
+    const pg = new THREE.ExtrudeGeometry(sh2, { depth: 1.2, bevelEnabled: false, curveSegments: 20 }).rotateY(Math.PI / 2);
+    f.mesh(pg, mat('#3a1e1c', { roughness: 0.8 }), sx1 + 0.1, 0, dzC);
+    // gilt mouldings round the opening and the columns either side
+    const ring = new THREE.TorusGeometry(ow + 0.4, 0.35, 6, 24, Math.PI).rotateY(Math.PI / 2);
+    f.mesh(ring, gilt, sx1 + 1.4, top, dzC);
+    for (const sz of [-1, 1]) {
+      f.box(0.7, top - sh, 0.7, gilt, sx1 + 1.4, sh, dzC + sz * (ow + 0.4));
+      f.cyl(0.6, 0.7, oh - 1, gilt, sx1 + 1.6, 0, dzC + sz * 9.4, 12);
+      f.box(1.8, 1.2, 1.8, gilt, sx1 + 1.6, oh - 1.2, dzC + sz * 9.4);
+      // drape gathered to each side
+      const drape = new THREE.CylinderGeometry(0.9, 1.6, top - sh + 2, 10, 1, false, 0, Math.PI);
+      f.mesh(drape, mat('#8a1f22', { roughness: 0.9 }), sx1 + 0.4, sh + (top - sh + 2) / 2, dzC + sz * (ow - 1)).rotation.y = -Math.PI / 2;
+    }
+    f.box(1.4, 1.4, 21.4, gilt, sx1 + 1.0, oh, dzC);
+    sign(f, 'CREATION', 8, 1.3, sx1 + 1.75, top + ow + 0.6, dzC, Math.PI / 2);
+    // the rim of the stage wheel, glimpsed turning under the arch
+    f.mesh(new THREE.TorusGeometry(RT - 3, 0.25, 6, 40, 0.9).rotateX(Math.PI / 2).rotateY(Math.PI - 0.45), gilt, TX, sh + 0.1, dzC);
+  }
   // the volcano, stage left, and the garden with Adam and Eve, stage right
   const rock = mat('#4a3d34', { roughness: 1, flatShading: true });
   const vz = dzC + 4.5, vx = TX - 12;
