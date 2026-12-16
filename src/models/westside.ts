@@ -182,7 +182,31 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     const ox = W / 2 - 11, ow = 21, oh = 20;
     f.box(ow, oh, 14, staff, ox, 0, z - 7);
     f.box(ow + 1, 1, 15, trim(), ox, oh, z - 7);
-    f.box(9, 9, 0.3, dark(), ox, 0, z + 0.05);
+    // a pointed Moorish doorway with a bulb outline, latticed windows either side,
+    // corner pilasters with ball finials and a painted tile band under the cornice
+    f.box(9, 12, 0.1, dark(), ox, 0, z + 0.06);
+    for (const sx2 of [-1, 1]) f.box(2.6, 5, 0.1, mat('#3a2c22'), ox + sx2 * 7.2, 5, z + 0.06);
+    arcade(f, { x: ox, width: ow - 0.4, y: 0, height: 13, n: 1, archW: 9, archH: 12, z: z + 0.2, depth: 0.6, recess: 0.4, kind: 'pointed', wall: staff, back: dark(), bulbs: 1.1 });
+    for (const sx2 of [-1, 1]) {
+      const wx = ox + sx2 * 7.2;
+      arcade(f, { x: wx, width: 4, y: 5, height: 7, n: 1, archW: 2.6, archH: 5, z: z + 0.25, depth: 0.4, recess: 0.3, kind: 'pointed', wall: staff, back: mat('#3a2c22') });
+      for (const dy of [6.4, 7.8, 9.2]) f.box(2.4, 0.15, 0.15, trim(), wx, dy, z + 0.4);
+      for (const dx of [-0.6, 0.6]) f.box(0.15, 4.6, 0.15, trim(), wx + dx, 5, z + 0.4);
+      f.box(1.6, oh, 1, trim(), ox + sx2 * (ow / 2 - 0.3), 0, z + 0.3);
+      f.sphere(1, staff, ox + sx2 * (ow / 2 - 0.3), oh + 2.2, z - 0.2, 10);
+    }
+    const tiles = document.createElement('canvas');
+    tiles.width = 256; tiles.height = 16;
+    const tg = tiles.getContext('2d')!;
+    tg.fillStyle = '#2f5d6a'; tg.fillRect(0, 0, 256, 16);
+    for (let i = 0; i < 16; i++) {
+      tg.fillStyle = i % 2 ? '#d9b65a' : '#b5462e';
+      tg.beginPath(); tg.moveTo(i * 16 + 8, 2); tg.lineTo(i * 16 + 14, 8); tg.lineTo(i * 16 + 8, 14); tg.lineTo(i * 16 + 2, 8); tg.fill();
+    }
+    const tt = new THREE.CanvasTexture(tiles); tt.colorSpace = THREE.SRGBColorSpace;
+    const tband = new THREE.Mesh(new THREE.PlaneGeometry(ow - 3, 1.2), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.6 }));
+    tband.position.set(ox, oh - 1.2, z + 0.12);
+    f.add(tband);
     sign(f, "ELLIS' ORIENT", ow - 4, 2, ox, oh - 4.5, z + 0.1, { bg: '#2d2620', fg: '#f2e2b0', font: 'italic bold 80px Georgia, serif' });
     f.cyl(7.5, 7.5, 2, staff, ox, oh + 1, z - 7, 24);
     const d2 = new THREE.Mesh(ribbedGlobe(7.4, 16), mat('#e8e2d4'));
@@ -276,6 +300,47 @@ export function buildElectricity(ctx: BuildCtx, b: Block) {
     f.bulb(s * (W / 2 - 2), H + 10.2, z + 2.3);
   }
   sign(f, 'ELECTRICITY', W - 12, 2.6, 0, 17, z + 0.3, { fg: '#f2e5c0', bg: '#3b2a22', font: 'bold 100px Georgia, serif' });
+  // The dynamo idea carried through: field-magnet pole shoes hug the armature
+  // left and right, and brush rockers reach in to the commutator hub.
+  const iron = mat('#3f4a42', { metalness: 0.45, roughness: 0.5 });
+  for (const s of [-1, 1]) {
+    const shoe = new THREE.Mesh(new THREE.TorusGeometry(r + 2.4, 1.5, 8, 24, Math.PI * 0.42), iron);
+    shoe.position.set(0, cy, z + 2.2);
+    shoe.rotation.z = (s > 0 ? 0 : Math.PI) - Math.PI * 0.21;
+    f.add(shoe);
+    for (let i = -2; i <= 2; i++) {
+      const a = (s > 0 ? 0 : Math.PI) + i * 0.13;
+      f.mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.8, 12).rotateX(Math.PI / 2), copper, Math.cos(a) * (r + 2.4), cy + Math.sin(a) * (r + 2.4), z + 3.4);
+    }
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), steel);
+    arm.position.set(s * 3.2, cy - 5, z + 4.2);
+    arm.rotation.z = s * 0.7;
+    f.add(arm);
+    f.box(1.6, 1.2, 1.2, copper, s * 6, cy - 8.4, z + 4.2);
+  }
+  // White-and-gold palace front below the armature: gold frame round the brick
+  // panel, a rusticated plinth, a pillared doorway with a lit fanlight, and tall
+  // arched windows either side of it outlined in bulbs.
+  f.box(W - 7, 0.8, 0.6, gold(), 0, 16.2, z + 0.3);
+  f.box(W - 7, 0.8, 0.6, gold(), 0, H - 6.4, z + 0.3);
+  f.box(W + 0.4, 1.4, 1.2, white(), 0, H - 7.4, z + 0.4);
+  for (let x = -W / 2 + 4; x <= W / 2 - 4; x += 1.6) f.box(0.7, 0.6, 0.5, white(), x, H - 8, z + 1.1);
+  for (let y = 0; y < 3.2; y += 1.05) f.box(W - 7.6, 0.9, 0.5, mat('#e4ddcd'), 0, y, z + 0.3);
+  for (const s of [-1, 1]) {
+    f.mesh(turned([[1.0, 0], [0.8, 0.6], [0.72, 1], [0.7, 12], [0.95, 12.6], [1.1, 13.2]], 16), white(), s * 8.6, 0, z + 0.9);
+    f.box(2.4, 0.8, 2.2, gold(), s * 8.6, 13.4, z + 0.9);
+    const wx = s * (W / 2 - 7.5);
+    arcade(f, { x: wx, width: 6.4, y: 3.2, height: 12, n: 1, archW: 4.2, archH: 9.5, z: z + 0.25, depth: 0.5, recess: 0.4, kind: 'round', wall: white(), back: mat('#2b3436', { metalness: 0.3, roughness: 0.25 }), bulbs: 1.0 });
+    f.box(4.6, 0.5, 0.9, gold(), wx, 3.2, z + 0.6);
+    for (const dx of [-1.2, 0, 1.2]) f.box(0.15, 9, 0.2, gold(), wx + dx, 3.4, z + 0.45);
+  }
+  f.box(4, 2.4, 1.6, white(), 0, 13.2, z + 0.5);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(6.2, 24, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#f4dfa0', emissive: '#d9a845', emissiveIntensity: 0.7, roughness: 0.3 }));
+  fan.position.set(0, 7, z + 0.05);
+  f.add(fan);
+  for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 6, 0.2), gold()); bar.position.set(Math.cos(a) * 3, 7 + Math.sin(a) * 3, z + 0.12); bar.rotation.z = a - Math.PI / 2; f.add(bar); }
+  f.box(12.6, 0.5, 0.4, gold(), 0, 6.8, z + 0.15);
+  f.box(0.3, 6.8, 0.3, gold(), 0, 0, z + 0.15);
   f.finish();
 }
 
