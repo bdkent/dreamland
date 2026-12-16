@@ -220,7 +220,10 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
   };
   switch (kind) {
     case 'castle': {
-      entry(12, 15);
+      // the doorway sits left of the round tower, which stands against the front
+      // wall's right half: otherwise the tower showed through the dark entrance
+      arcade(f, { x: x - 7, width: w - 14, y: 0, height: H - 6, n: 1, archW: 10, archH: 14, z, depth: 2, recess: 5, kind: 'round', wall, back: dark(), bulbs: 1.4 });
+      f.box(14, H - 6, 2, wall, x + 8, 0, z - 1);
       f.box(w, 2, 3, wall, x, H - 6, z - 1);
       for (let k = -w / 2 + 1; k < w / 2; k += 3.2) f.box(1.8, 2.6, 2.6, wall, x + k, H - 4, z - 1);
       // round crenellated tower

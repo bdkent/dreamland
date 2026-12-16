@@ -99,7 +99,7 @@ const DOORS: Door[] = [
   { block: 'boys-in-blue', note: 'boys-in-blue', x: 0, y: 0.6, back: 5.0, w: 11, h: 12 },
   { block: 'pikes-peak', note: 'pikes-peak', x: 0, y: 0.6, back: 7.9, w: 16, h: 14 },
   { block: 'skating', note: 'skating', x: 0, y: 0.4, back: -0.06, w: 8, h: 8.5 },
-  { block: 'shows', note: 'baltimore-fire', x: showX(0), y: 0.6, back: 6.4, w: 10, h: 10 },
+  { block: 'shows', note: 'baltimore-fire', x: showX(0) - 7, y: 0.6, back: 6.4, w: 8, h: 10 },
   { block: 'shows', note: 'illusions', x: showX(1), y: 0.6, back: 6.4, w: 12, h: 12 },
   { block: 'shows', note: 'mowgli', x: showX(3), y: 0.6, back: 6.4, w: 13, h: 13 },
   { block: 'japanese', note: 'st-anthony', x: 24, y: 0.6, back: 8.2, w: 12, h: 8 },
