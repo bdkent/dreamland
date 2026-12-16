@@ -254,11 +254,11 @@ export function buildChutes(ctx: BuildCtx): Chutes {
     root.add(flag(0, oy + 10 + shaftH + 6, szc, 0.7));
   }
 
-  // The lattice mast west of the slides: four iron legs laced with rungs and
+  // The lattice mast east of the slides (left of them from the lake, LoC 4a12421): four iron legs laced with rungs and
   // diagonals, a little platform near the top and a flagstaff.
   {
     const mast = new Beams();
-    const mx = -LANE_OUTER - 8, mz = sz0 - 2, mw = 3.2, mTop = top + 78;
+    const mx = LANE_OUTER + 8, mz = sz0 - 2, mw = 3.2, mTop = top + 78;
     const leg = (sx: number, sz2: number) => v(mx + sx * mw, 0, mz + sz2 * mw);
     // the legs stand on the pier deck below, like the trestle bents
     for (const [sx, sz2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) mast.add(leg(sx, sz2).setY(-2), v(mx + sx * mw * 0.75, mTop, mz + sz2 * mw * 0.75), 0.5);
