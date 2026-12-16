@@ -355,7 +355,7 @@ function updateInfo() {
     html = `<h3>${here.name}</h3><p>${here.note}</p><small>${rideKey} to board.</small>`;
   } else if (pl) {
     const n = pl.note;
-    html = `<h3>${n.title}</h3><p><em>No imaging of the inside remains.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
+    html = `<h3>${n.title}</h3><p><em>${n.lead ?? 'No imaging of the inside remains'}.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
   } else if (best) {
     const conf = { measured: 'Size from period sources', described: 'Position described in sources, size estimated', guess: 'Placement is a guess' }[best.confidence];
     html = `<h3>${best.name}</h3><p>${best.note}</p><small>${conf}</small>`;

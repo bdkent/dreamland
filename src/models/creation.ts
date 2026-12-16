@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ridersMesh } from '../look/crowd';
 import { BuildCtx, extraFloors, mat } from '../kit';
 import { Block } from '../siteplan';
@@ -6,6 +7,7 @@ import { Frame } from './frame';
 import { eye, registerRide } from '../rides';
 import { awning, band, bulbRect, dark, flag, gold, trim, white } from './common';
 import { bulbText, figure, signMat, statue, windowsMat } from './ornament';
+import { horseGeo } from './flamesset';
 
 // Creation (1905), on Surf Avenue east of the main entrance arch.
 //
@@ -326,69 +328,137 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
   f.mesh(dome, new THREE.MeshStandardMaterial({ map: stars, emissiveMap: stars, emissive: '#ffffff', emissiveIntensity: 0.6, roughness: 1, side: THREE.BackSide }), TX, WH, dzC);
   f.mesh(new THREE.CircleGeometry(RT, 48), mat('#2c2420', { roughness: 1 }), TX, 0.14, dzC).rotation.x = -Math.PI / 2;
 
-  // stage on the far (-x) side, a curved painted sky behind it that changes day by day
-  const sx0 = TX - RT + 2.5, sx1 = TX - 7, sh = 3.5;
-  f.box(sx1 - sx0, sh, 16, mat('#3c2e24'), (sx0 + sx1) / 2, 0, dzC);
-  f.box(0.6, 0.4, 16, gilt, sx1, sh - 0.4, dzC);
-  f.solid((sx0 + sx1) / 2, dzC, sx1 - sx0, 16, 0, sh + 20);
-  const days = genesisDays();
-  const skyM = new THREE.MeshStandardMaterial({ map: days[0], emissiveMap: days[0], emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 1, side: THREE.DoubleSide });
-  const arc = 1.6;
-  const back = new THREE.Mesh(new THREE.CylinderGeometry(RT - 0.6, RT - 0.6, 30, 32, 1, true, Math.PI * 1.5 - arc / 2, arc), skyM);
-  back.position.set(TX, sh + 15, dzC);
-  f.add(back, true);
-  // "the huge proscenium arch" (Smith's, 1905): the stages were a wheel turned by electricity,
-  // each brought round in turn behind a gilt arch with a red drape
+  // The stage: "a circle of stages ... The wheel is turned by electricity, revealing
+  // one stage after another through the huge proscenium arch" (Smith's Magazine,
+  // Sept. 1905; the scheme of patent US754532). Six stages on a wheel behind the
+  // arch, one for each day, each a small set walled off from the next and
+  // painted with its own sky; the wheel turns to bring the next one round.
+  const sh = 3.5, WR = 7.8, PX = TX - 1, WC = PX - WR - 0.2;
+  const ow = 4.6, oTop = sh + 7; // the arch opening: half-width and springing height
   {
-    const ow = 7.5, top = sh + 13, oh = sh + 22;
-    const sh2 = new THREE.Shape();
-    sh2.moveTo(-10.5, 0); sh2.lineTo(10.5, 0); sh2.lineTo(10.5, oh); sh2.lineTo(-10.5, oh); sh2.closePath();
+    const half = Math.sqrt(RT * RT - (PX - TX) ** 2) + 0.2;
+    const pw = new THREE.Shape();
+    pw.moveTo(-half, 0); pw.lineTo(half, 0); pw.lineTo(half, WH); pw.lineTo(-half, WH); pw.closePath();
     const hole = new THREE.Path();
-    hole.moveTo(-ow, sh); hole.lineTo(ow, sh); hole.lineTo(ow, top); hole.absarc(0, top, ow, 0, Math.PI, false); hole.lineTo(-ow, sh);
-    sh2.holes.push(hole);
-    const pg = new THREE.ExtrudeGeometry(sh2, { depth: 1.2, bevelEnabled: false, curveSegments: 20 }).rotateY(Math.PI / 2);
-    f.mesh(pg, mat('#3a1e1c', { roughness: 0.8 }), sx1 + 0.1, 0, dzC);
-    // gilt mouldings round the opening and the columns either side
-    const ring = new THREE.TorusGeometry(ow + 0.4, 0.35, 6, 24, Math.PI).rotateY(Math.PI / 2);
-    f.mesh(ring, gilt, sx1 + 1.4, top, dzC);
+    hole.moveTo(-ow, sh); hole.lineTo(ow, sh); hole.lineTo(ow, oTop); hole.absarc(0, oTop, ow, 0, Math.PI, false); hole.lineTo(-ow, sh);
+    pw.holes.push(hole);
+    f.mesh(new THREE.ExtrudeGeometry(pw, { depth: 1, bevelEnabled: false, curveSegments: 20 }).rotateY(Math.PI / 2), mat('#3a1e1c', { roughness: 0.85 }), PX - 0.5, 0, dzC);
+    f.solid(PX, dzC, 1.2, half * 2, 0, WH);
+    // gilt mouldings round the opening, columns and an entablature, and the red drapes
+    f.mesh(new THREE.TorusGeometry(ow + 0.4, 0.35, 6, 24, Math.PI).rotateY(Math.PI / 2), gilt, PX + 0.6, oTop, dzC);
+    const pTop = oTop + ow + 3.4;
     for (const sz of [-1, 1]) {
-      f.box(0.7, top - sh, 0.7, gilt, sx1 + 1.4, sh, dzC + sz * (ow + 0.4));
-      f.cyl(0.6, 0.7, oh - 1, gilt, sx1 + 1.6, 0, dzC + sz * 9.4, 12);
-      f.box(1.8, 1.2, 1.8, gilt, sx1 + 1.6, oh - 1.2, dzC + sz * 9.4);
-      // drape gathered to each side
-      const drape = new THREE.CylinderGeometry(0.9, 1.6, top - sh + 2, 10, 1, false, 0, Math.PI);
-      f.mesh(drape, mat('#8a1f22', { roughness: 0.9 }), sx1 + 0.4, sh + (top - sh + 2) / 2, dzC + sz * (ow - 1)).rotation.y = -Math.PI / 2;
+      f.box(0.7, oTop - sh, 0.7, gilt, PX + 0.6, sh, dzC + sz * (ow + 0.4));
+      f.cyl(0.55, 0.65, pTop - 1, gilt, PX + 0.9, 0, dzC + sz * (ow + 2.6), 12);
+      f.box(1.6, 1, 1.6, gilt, PX + 0.9, pTop - 1, dzC + sz * (ow + 2.6));
+      f.box(1.4, 1, 1.4, gilt, PX + 0.9, 0, dzC + sz * (ow + 2.6));
+      const drape = new THREE.CylinderGeometry(0.7, 1.3, oTop - sh + 2.5, 10, 1, false, 0, Math.PI);
+      f.mesh(drape, mat('#8a1f22', { roughness: 0.9 }), PX + 0.2, sh + (oTop - sh + 2.5) / 2, dzC + sz * (ow - 0.8)).rotation.y = -Math.PI / 2;
     }
-    f.box(1.4, 1.4, 21.4, gilt, sx1 + 1.0, oh, dzC);
-    sign(f, 'CREATION', 8, 1.3, sx1 + 1.75, top + ow + 0.6, dzC, Math.PI / 2);
-    // the rim of the stage wheel, glimpsed turning under the arch
-    f.mesh(new THREE.TorusGeometry(RT - 3, 0.25, 6, 40, 0.9).rotateX(Math.PI / 2).rotateY(Math.PI - 0.45), gilt, TX, sh + 0.1, dzC);
+    f.box(1.2, 1.2, (ow + 3.6) * 2, gilt, PX + 0.8, pTop, dzC);
+    sign(f, 'CREATION', 7, 1.2, PX + 1.45, pTop - 2.2, dzC, Math.PI / 2);
+    // the stage apron in front of the arch, with footlights
+    f.box(2.2, sh, ow * 2 + 3, mat('#3c2e24'), PX + 1.6, 0, dzC);
+    f.box(0.4, 0.4, ow * 2 + 2, gilt, PX + 2.6, sh - 0.4, dzC);
+    for (let k = -4; k <= 4; k++) f.sphere(0.22, mat('#fff0c0', { emissive: '#ffe0a0', emissiveIntensity: 1.5 }), PX + 2.4, sh + 0.2, dzC + k, 6);
+    f.solid(PX + 1.6, dzC, 2.2, ow * 2 + 3, 0, sh + 20);
   }
-  // the volcano, stage left, and the garden with Adam and Eve, stage right
+  // the wheel's deck (round, so it needn't turn to look turning) and the hub
+  f.cyl(WR, WR, sh, mat('#2c2420', { roughness: 1 }), WC, 0, dzC, 40);
+  const days = genesisDays();
+  const wheel = new THREE.Group();
+  wheel.position.set(WC, sh, dzC);
+  wheel.userData.dynamic = true;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 13, 12), mat('#1e1a17'));
+  hub.position.y = 6.5;
+  wheel.add(hub);
+  const piece = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0) => {
+    const me = new THREE.Mesh(geo, m);
+    me.position.set(x, y, z);
+    me.rotation.y = ry;
+    parent.add(me);
+    return me;
+  };
+  const partM = mat('#2a221d');
+  const SEC = Math.PI / 3, WALLH = 12.5;
+  for (let k = 0; k < 6; k++) {
+    // the partition between stage k and k+1
+    const a = k * SEC + SEC / 2;
+    piece(wheel, new THREE.BoxGeometry(WR - 1.4, WALLH, 0.3), partM, Math.cos(a) * (WR + 1.4) / 2, WALLH / 2, Math.sin(a) * (WR + 1.4) / 2, -a);
+  }
   const rock = mat('#4a3d34', { roughness: 1, flatShading: true });
-  const vz = dzC + 4.5, vx = TX - 12;
-  f.mesh(new THREE.ConeGeometry(3.6, 6, 9, 1, true), rock, vx, sh + 3, vz);
-  const crater = new THREE.MeshStandardMaterial({ color: '#ff6a20', emissive: '#ff6a20', emissiveIntensity: 1.2 });
-  const lava = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 7), crater);
-  lava.position.set(vx, sh + 6.6, vz);
-  lava.userData.dynamic = true;
-  f.add(lava, true);
-  const leaf = mat('#2f4a2a', { roughness: 0.9 });
-  for (const [tx, tz] of [[TX - 12.5, dzC - 5], [TX - 10, dzC - 6.5], [TX - 13.5, dzC - 2]]) {
-    f.cyl(0.35, 0.5, 5, mat('#4a3626'), tx, sh, tz, 6);
-    f.sphere(2.2, leaf, tx, sh + 5.6, tz, 8);
-  }
+  const leaf = mat('#2f4a2a', { roughness: 0.9 }), trunk = mat('#4a3626');
   const flesh = mat('#d9b496', { roughness: 0.8 });
-  const adam = f.mesh(statue(5.6), flesh, TX - 9.6, sh, dzC - 4); adam.rotation.y = Math.PI / 2;
-  const eve = f.mesh(statue(5.2), flesh, TX - 9.6, sh, dzC - 2.2); eve.rotation.y = Math.PI / 2;
-  // the lecturer at his lectern, at the foot of the stage
-  f.add(ridersMesh([{ x: TX - 5.6, y: 0.14, z: dzC + 6.5, ry: Math.PI / 2, standing: true, suit: '#24221f', sex: 'man' }], 54), true);
-  f.box(1.4, 3.6, 1.6, mat('#5a3e2a'), TX - 4.4, 0, dzC + 6.5);
-  f.solid(TX - 5, dzC + 6.5, 2.2, 3, 0, 6);
+  const glows = new Map<string, THREE.MeshStandardMaterial>();
+  const glow = (c: string, i = 1.4) => {
+    const key = c + i;
+    if (!glows.has(key)) glows.set(key, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i }));
+    return glows.get(key)!;
+  };
+  const tree = (st: THREE.Object3D, x: number, z: number, h: number) => {
+    piece(st, new THREE.CylinderGeometry(0.2, 0.3, h, 6), trunk, x, h / 2, z);
+    piece(st, new THREE.SphereGeometry(h * 0.32, 8, 6), leaf, x, h + h * 0.15, z);
+  };
+  const lavaM = glow('#ff6a20', 1.4);
+  for (let k = 0; k < 6; k++) {
+    const st = new THREE.Group();
+    st.rotation.y = -k * SEC;
+    wheel.add(st);
+    // the stage's painted sky: on the back (round the hub) and on both partitions
+    const skyM = new THREE.MeshStandardMaterial({ map: days[k], emissiveMap: days[k], emissive: '#ffffff', emissiveIntensity: 0.75, roughness: 1, side: THREE.DoubleSide });
+    const bw = 2 * 1.9 * Math.tan(SEC / 2);
+    piece(st, new THREE.PlaneGeometry(bw, WALLH), skyM, 1.9, WALLH / 2, 0, -Math.PI / 2);
+    for (const sd of [-1, 1]) {
+      const a = sd * SEC / 2, len = WR - 1.6, rm = (WR + 1.6) / 2, off = 0.2;
+      // inset from the partition, facing into this stage
+      const px = Math.cos(a) * rm + sd * Math.sin(a) * off, pz = Math.sin(a) * rm - sd * Math.cos(a) * off;
+      piece(st, new THREE.PlaneGeometry(len, WALLH), skyM, px, WALLH / 2, pz, -a);
+    }
+    // what stands on each stage
+    if (k === 0) {
+      // chaos: darkness and rolling vapour
+      for (let i = 0; i < 7; i++) piece(st, new THREE.SphereGeometry(0.9 + (i % 3) * 0.4, 8, 6), glow('#3a3448', 0.4), 3 + (i % 4) * 1.1, 1 + (i % 3) * 1.6, (i % 2 ? 1 : -1) * (i % 3) * 0.7);
+    } else if (k === 1) {
+      // "Let there be light"
+      piece(st, new THREE.SphereGeometry(1.2, 14, 10), glow('#fff4d0', 2.2), 3.4, 6, 0);
+      for (let i = 0; i < 6; i++) piece(st, new THREE.SphereGeometry(0.8 + (i % 2) * 0.5, 8, 6), glow('#9a98a8', 0.5), 4 + (i % 3) * 1.2, 2.5 + (i % 2) * 2, (i - 2.5) * 0.7);
+    } else if (k === 2) {
+      // the waters gathered and the dry land, with the volcano
+      piece(st, new THREE.CircleGeometry(WR - 0.3, 20, -SEC / 2, SEC).rotateX(-Math.PI / 2), mat('#2d5a70', { roughness: 0.2, metalness: 0.3 }), 0, 0.05, 0);
+      piece(st, new THREE.ConeGeometry(2.2, 4.4, 9, 1, true), rock, 3.6, 2.2, -0.8);
+      piece(st, new THREE.ConeGeometry(0.8, 1.6, 7), lavaM, 3.6, 4.6, -0.8);
+      piece(st, new THREE.SphereGeometry(1.6, 8, 6).scale(1.6, 0.5, 1), mat('#4a5a3a'), 5.5, 0.2, 1.2);
+    } else if (k === 3) {
+      // the sun, the moon and the stars
+      piece(st, new THREE.SphereGeometry(1.1, 14, 10), glow('#ffd77a', 1.8), 3.2, 7.5, -1);
+      piece(st, new THREE.SphereGeometry(0.7, 14, 10), glow('#f2efe0', 1.2), 3.8, 6, 1.3);
+      for (let i = 0; i < 14; i++) piece(st, new THREE.SphereGeometry(0.08, 4, 3), glow('#ffffff', 2), 2.4 + (i * 0.37) % 4, 4 + (i * 1.7) % 6, ((i * 0.53) % 2.4) - 1.2);
+    } else if (k === 4) {
+      // the creatures: beasts in a meadow and birds in the air
+      piece(st, new THREE.CircleGeometry(WR - 0.3, 20, -SEC / 2, SEC).rotateX(-Math.PI / 2), mat('#4a6a3a'), 0, 0.05, 0);
+      const hg = horseGeo();
+      piece(st, hg, mat('#6a4a32'), 4.5, 0, -0.8, 0.6).scale.setScalar(0.5);
+      piece(st, hg, mat('#d8d0c4'), 5.6, 0, 1.2, -0.9).scale.setScalar(0.45);
+      for (let i = 0; i < 5; i++) piece(st, new THREE.ConeGeometry(0.15, 0.7, 4).rotateZ(Math.PI / 2), partM, 3 + i * 0.8, 6 + (i % 2), (i - 2) * 0.5);
+      tree(st, 3, 1.2, 4);
+    } else {
+      // the Garden of Eden, with Adam and Eve
+      piece(st, new THREE.CircleGeometry(WR - 0.3, 20, -SEC / 2, SEC).rotateX(-Math.PI / 2), mat('#3f6a32'), 0, 0.05, 0);
+      tree(st, 2.8, -1, 5); tree(st, 3.2, 1.2, 4.6); tree(st, 4.4, -2.2, 4.2);
+      const adam = piece(st, statue(5.2), flesh, 5.2, 0, -0.9); adam.rotation.y = Math.PI / 2;
+      const eve = piece(st, statue(4.8), flesh, 5.2, 0, 0.9); eve.rotation.y = Math.PI / 2;
+    }
+  }
+  mergeByMaterial(wheel);
+  f.add(wheel, true);
+  // the lecturer at his lectern, beside the apron
+  f.add(ridersMesh([{ x: PX + 1.4, y: 0.14, z: dzC + ow + 4.6, ry: Math.PI / 2, standing: true, suit: '#24221f', sex: 'man' }], 54), true);
+  f.box(1.4, 3.6, 1.6, mat('#5a3e2a'), PX + 2.6, 0, dzC + ow + 4.6);
+  f.solid(PX + 2, dzC + ow + 4.6, 2.2, 3, 0, 6);
   // the audience, in rows facing the stage, with a centre aisle from the door
   const folk = ['#3b3a40', '#5a4a3c', '#6d6458', '#2f3a4a', '#7a3b34', '#8b8070'].map((c) => mat(c));
   const benchM = mat('#5a4030');
-  for (let rx = -0.5; rx <= 12; rx += 2.6) {
+  for (let rx = 3.4; rx <= 13; rx += 2.6) {
     const x = TX + rx, hw = Math.sqrt((RT - 2) ** 2 - rx * rx) - 1;
     for (const [q0, q1] of [[dzC + 2.2, dzC + hw], [dzC - hw, dzC - 2.2]]) {
       if (q1 - q0 < 2) continue;
@@ -433,12 +503,10 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
         b.position.set(p.x, 0.3, p.z);
         b.rotation.y = p.a;
       }
-      // a day every eight seconds: chaos, light, waters and land, sun and stars, creatures, man
-      const d = Math.floor(t / 8) % days.length;
-      if (skyM.map !== days[d]) { skyM.map = days[d]; skyM.emissiveMap = days[d]; skyM.needsUpdate = true; }
-      const erupting = d === 2 || d === 3;
-      lava.scale.setScalar(erupting ? 1 + 0.4 * Math.abs(Math.sin(t * 6)) : 0.5);
-      crater.emissiveIntensity = erupting ? 1.6 : 0.5;
+      // the wheel brings a new day round every ten seconds, turning for the last three
+      const ph = t / 10, k = Math.floor(ph), fr = THREE.MathUtils.smoothstep(ph - k, 0.7, 1);
+      wheel.rotation.y = ((k + fr) % 6) * SEC;
+      lavaM.emissiveIntensity = 1.2 + 0.5 * Math.abs(Math.sin(t * 5));
     },
   };
 }
@@ -553,4 +621,47 @@ function genesisDays() {
     paint('#7aa0c8', '#cfe0d0', (g) => { g.fillStyle = '#4a6a3a'; g.fillRect(0, 200, 512, 56); g.fillStyle = '#2a2a2a'; for (let k = 0; k < 9; k++) { const x = 30 + rnd() * 450, y = 40 + rnd() * 90; g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x, y + 5); g.lineTo(x + 10, y); g.lineTo(x, y + 2); g.fill(); } }),
     paint('#8ab4d8', '#f0e6c0', (g) => { g.fillStyle = '#3f6a32'; g.fillRect(0, 196, 512, 60); for (let k = 0; k < 12; k++) { g.fillStyle = '#2f5226'; g.beginPath(); g.arc(20 + k * 44, 190, 26, 0, Math.PI * 2); g.fill(); } }),
   ];
+}
+
+/** Collapse a group's meshes into one mesh per material (positions, normals, uvs), keeping the group's own transform. */
+function mergeByMaterial(g: THREE.Group) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert();
+  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const meshes: THREE.Mesh[] = [];
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  for (const m of meshes) {
+    let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    geo = geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    const mat = m.material as THREE.Material;
+    if (!byMat.has(mat)) byMat.set(mat, []);
+    byMat.get(mat)!.push(geo);
+    m.removeFromParent();
+  }
+  for (const c of [...g.children]) g.remove(c);
+  // plain coloured materials (no map, no glow) share one vertex-coloured material
+  const plain: THREE.BufferGeometry[] = [];
+  for (const [m, geos] of [...byMat]) {
+    const sm = m as THREE.MeshStandardMaterial;
+    if (!sm.isMeshStandardMaterial || sm.map || sm.emissive.getHex() !== 0 || sm.transparent) continue;
+    for (const geo of geos) {
+      const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([sm.color.r, sm.color.g, sm.color.b], i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      plain.push(geo);
+    }
+    byMat.delete(m);
+  }
+  for (const [m, geos] of byMat) {
+    for (const geo of geos) geo.deleteAttribute('color');
+    const merged = mergeGeometries(geos);
+    if (merged) g.add(new THREE.Mesh(merged, m));
+  }
+  if (plain.length) {
+    const merged = mergeGeometries(plain);
+    if (merged) g.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+  }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
-import { makeFire } from './hotelfire';
+import { FLAMES_DOOR, flamesInterior } from './flamesset';
 import { caryatid } from './caryatid';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
@@ -54,8 +54,14 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   const fd = 24; // depth of the front building
   const wall = white();
   const cream = mat('#ece4d3');
-  f.box(W, H, fd, wall, 0, 0, z - fd / 2);
-  f.solid(0, z - fd / 2, W, fd, 0, H + 6);
+  // the front block, with a passage through the middle (under the centre tower) to the stair up to the stands
+  const { w: DW, h: DH, half: PW, ceil: PH } = FLAMES_DOOR;
+  for (const s of [-1, 1]) {
+    f.box(W / 2 - PW, H, fd, wall, s * (PW + (W / 2 - PW) / 2), 0, z - fd / 2);
+    f.solid(s * (PW + (W / 2 - PW) / 2), z - fd / 2, W / 2 - PW, fd, 0, H + 6);
+  }
+  f.box(PW * 2, H - PH, fd, wall, 0, PH, z - fd / 2);
+  f.solid(0, z - fd / 2, PW * 2, fd, PH, H + 6);
   // Ground floor: shop fronts under awnings
   const nShops = Math.round(W / 12);
   arcade(f, { width: W, y: 0, height: 14, n: nShops, archW: W / nShops - 3, archH: 10, z: z + 0.5, depth: 1.2, recess: 2, kind: 'square', wall: cream, back: mat('#4a3f35') });
@@ -105,7 +111,17 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
   f.bulbLine(-W / 2, H + 0.3, z + 0.9, W / 2, H + 0.3, z + 0.9, 1.6);
   // Towers: centre (tall, twin globes) and the two ends
   const tower = (x: number, w: number, h: number, twin: boolean) => {
-    f.box(w, h - 4 + (w - 5) / 2 + 1, w, wall, x, 0, z - w / 2 + 1); // the shaft runs up to the top trim
+    const shaftH = h - 4 + (w - 5) / 2 + 1; // the shaft runs up to the top trim
+    if (twin) {
+      // the centre tower holds the way in: a doorway, and the passage behind it
+      for (const s of [-1, 1]) f.box(w / 2 - PW, shaftH, w, wall, x + s * (PW + (w / 2 - PW) / 2), 0, z - w / 2 + 1);
+      f.box(PW * 2, shaftH - PH, w, wall, x, PH, z - w / 2 + 1);
+      f.box(PW * 2, PH - DH, 1.5, wall, x, DH, z + 0.25);
+      for (const s of [-1, 1]) f.box(PW - DW / 2, DH, 1.5, wall, x + s * (DW / 2 + (PW - DW / 2) / 2), 0, z + 0.25);
+      f.box(DW + 2, 1, 0.8, trim(), x, DH, z + 1.2);
+      for (const s of [-1, 1]) f.box(0.8, DH, 0.8, trim(), x + s * (DW / 2 + 0.4), 0, z + 1.2);
+      sign(f, 'ENTRANCE TO THE STANDS', DW + 2, 1.4, x, DH + 1.2, z + 1.25, { bg: '#2b2620', fg: '#efe0b0', font: 'bold 64px Georgia, serif' });
+    } else f.box(w, shaftH, w, wall, x, 0, z - w / 2 + 1);
     const niche = mat('#c4baa6');
     f.box(w - 5, h - 22, 0.6, niche, x, 18, z + 1.05);
     f.mesh(new THREE.CircleGeometry((w - 5) / 2, 16, 0, Math.PI), niche, x, h - 4, z + 1.06);
@@ -130,50 +146,20 @@ export function buildFlames(ctx: BuildCtx, b: Block) {
     f.bulbLine(x - w / 2 - 0.2, 1, z + 1.2, x - w / 2 - 0.2, top, z + 1.2, 1.5);
     f.bulbLine(x + w / 2 + 0.2, 1, z + 1.2, x + w / 2 + 0.2, top, z + 1.2, 1.5);
     f.bulbPath(roundArch(w - 5, h - 22, x, 18).slice(1, -1), z + 1.2, 1.5);
-    f.solid(x, z - w / 2 + 1, w, w, 0, top + 12);
+    if (twin) {
+      for (const s of [-1, 1]) f.solid(x + s * (PW + (w / 2 - PW) / 2), z - w / 2 + 1, w / 2 - PW, w, 0, top + 12);
+      f.solid(x, z - w / 2 + 1, PW * 2, w, PH, top + 12);
+      f.solid(x, z + 0.25, PW * 2, 1.5, DH, PH);
+      for (const s of [-1, 1]) f.solid(x + s * (DW / 2 + (PW - DW / 2) / 2), z + 0.25, PW - DW / 2, 1.5, 0, DH);
+    } else f.solid(x, z - w / 2 + 1, w, w, 0, top + 12);
   };
   tower(0, 18, 78, true);
   tower(-W / 2 + 6, 12, 56, false);
   tower(W / 2 - 6, 12, 56, false);
-  // Behind the front: the fire arena (open to the sky, seen from the tower)
-  const az0 = z - fd, az1 = -D / 2;
-  const ad = az0 - az1;
-  for (const s of [-1, 1]) f.box(1.5, 28, ad, mat('#d6cdbb'), s * (W / 2 - 0.75), 0, (az0 + az1) / 2);
-  f.box(W, 28, 1.5, mat('#d6cdbb'), 0, 0, az1 + 0.75);
-  f.solid(0, (az0 + az1) / 2, W, ad, 0, 30);
-  // bleachers facing the street
-  for (let r = 0; r < 10; r++) f.box(W * 0.8, 1.8 * (r + 1), 2.6, mat('#7b6a55'), 0, 0, az0 - 1.3 - (9 - r) * 2.6);
-  f.box(W * 0.8, 1, 2.6 * 10, mat('#5d4f3f'), 0, 18, az0 - 13);
-  // cobbled street
-  f.box(W - 3, 0.3, ad - 30, mat('#8f877a', { roughness: 1 }), 0, 0, az1 + (ad - 30) / 2);
-  // painted street of buildings along the back wall
-  const streetTex = scenery('street');
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(W - 4, 50), new THREE.MeshStandardMaterial({ map: streetTex, roughness: 1 }));
-  backdrop.position.set(0, 25, az1 + 2);
-  f.add(backdrop);
-  // the iron hotel, six stories, and its neighbors
-  const hz = az1 + 22;
-  f.box(36, 70, 26, windowsMat(6, 6, '#a79c8c', '#2a2622'), 0, 0, hz);
-  f.box(37, 1.2, 27, mat('#6b5f52'), 0, 70, hz);
-  for (let y = 12; y < 70; y += 11.5) f.box(10, 0.4, 3, mat('#30302e'), 6, y, hz + 14);
-  for (const [x, w, h] of [[-40, 22, 46], [-25, 12, 52], [27, 16, 50], [44, 18, 40]]) f.box(w, h, 16, windowsMat(Math.round(w / 6), Math.round(h / 10), '#9b8c7a'), x, 0, hz + 2);
-  // the hotel's top floors alight, as the show set them every night: windows
-  // glowing from inside, scorch above them, flames out of the windows and roof
-  const ember = mat('#ff7a2a', { emissive: '#ff5a10', emissiveIntensity: 2.2, roughness: 1 });
-  const scorch = mat('#1d1916', { roughness: 1 });
-  for (const fy of [47, 58.5]) for (let k = 0; k < 6; k++) {
-    const wx = -15 + k * 6;
-    f.box(3.2, 5.4, 0.3, ember, wx, fy, hz + 13.05);
-    f.box(4.4, 3, 0.2, scorch, wx, fy + 5.6, hz + 13.1);
-  }
-  const fire = makeFire([
-    { x: 0, y: 71.2, z: hz, sx: 30, sz: 20, h: 22 },
-    { x: 0, y: 58.5, z: hz + 13.8, sx: 32, sz: 0.6, h: 11 },
-    { x: 0, y: 47, z: hz + 13.8, sx: 32, sz: 0.6, h: 9 },
-  ], 1.4);
-  f.add(fire.group, true);
+  // Behind the front: the fire arena, walk-in (flamesset.ts)
+  const update = flamesInterior(f, W, D, z, fd);
   f.finish();
-  return { update: fire.update };
+  return { update };
 }
 
 /** Boards over the shops under the Flames front; MOWGLI is legible in 4a12422, the rest are typical of the walk. */

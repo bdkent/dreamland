@@ -23,6 +23,8 @@ export interface InteriorNote {
   source?: string;
   /** The interior is modeled anyway, as an interpretation of the written accounts. */
   interpreted?: boolean;
+  /** The italic line under the heading, where it isn't "No imaging of the inside remains". */
+  lead?: string;
 }
 
 export const INTERPRETED_LINE = 'What you see here is our interpretation of the written accounts.';
@@ -30,8 +32,8 @@ export const INTERPRETED_LINE = 'What you see here is our interpretation of the 
 const NOTES: Record<string, InteriorNote> = {
   creation: {
     title: 'Inside Creation',
-    text: 'Visitors sat in boats that glided round the inside of the domed hall along a canal of about 1,000 ft, past painted scenes running back through "sixty centuries". Then, under the dome, a lecturer told the six days of Genesis with light, thunder, an erupting volcano and at last Adam and Eve. A show ran every twenty minutes.',
-    source: 'Harper\'s Weekly, 8 July 1905; J. Stanton, Coney Island History (westland.net); souvenir book p.54',
+    text: 'Visitors sat in boats that glided round the inside of the domed hall along a canal of about 1,000 ft, past painted scenes running back through "sixty centuries". Then, under the dome, a lecturer told the six days of Genesis with light, thunder, an erupting volcano and at last Adam and Eve. A show ran every twenty minutes. The stage was "a circle of stages" on a wheel turned by electricity, each brought round in turn behind the huge proscenium arch.',
+    source: 'Harper\'s Weekly, 8 July 1905; Smith\'s Magazine, Sept. 1905; J. Stanton, Coney Island History (westland.net); souvenir book p.54',
     interpreted: true,
   },
   hellgate: {
@@ -66,6 +68,12 @@ const NOTES: Record<string, InteriorNote> = {
     text: 'Japanese staff served tea in the two-storey tea house. Behind it, in a hangar, hung Santos-Dumont\'s Airship No. 9: a 60 ft cigar-shaped balloon with a 35 ft gondola, driven by a three-horsepower petrol motor.',
     source: 'J. Stanton, Coney Island History (westland.net)',
   },
+  flames: {
+    title: 'Fighting the Flames',
+    lead: 'One photograph of the inside survives',
+    text: 'From stands for about 1,500, visitors looked down on a city square: houses, streets and a six-storey hotel in the foreground. The alarm sounded and the fire companies galloped in: four engines and hose wagons, an extension ladder truck, a water tower, an ambulance and the battalion chief\'s wagon. The fire drove the hotel\'s inmates up floor by floor; there was an explosion, the roof fell in, and the firemen brought them down by scaling ladders and nets. In 1906 the show was rebuilt as the San Francisco Earthquake. The street set here follows the 1905 photograph taken from the stands.',
+    source: 'Smith\'s Magazine, Sept. 1905 (photograph); The History of Coney Island (1904)',
+  },
   'boys-in-blue': { title: 'Inside Our Boys in Blue', text: '' },
   'pikes-peak': { title: "Inside Pike's Peak Railway", text: 'A scenic railway, named on the 1907 atlas.' },
   skating: { title: 'Inside the Roller Skating rink', text: 'A roller-skating rink, named on the 1907 atlas.' },
@@ -97,6 +105,7 @@ const DOORS: Door[] = [
   { block: 'japanese', note: 'japanese', x: 0, y: 0.6, back: 8.2, w: 13, h: 8 },
   { block: 'boys-in-blue', note: 'boys-in-blue', x: 0, y: 0.6, back: 5.0, w: 11, h: 12 },
   { block: 'pikes-peak', note: 'pikes-peak', x: 0, y: 0.6, back: 7.9, w: 16, h: 14 },
+  { block: 'flames', note: 'flames', x: 0, y: 0.6, back: -1.4, w: 8, h: 10 },
   { block: 'skating', note: 'skating', x: 0, y: 0.4, back: -0.06, w: 8, h: 8.5 },
   { block: 'shows', note: 'baltimore-fire', x: showX(0) - 7, y: 0.6, back: 6.4, w: 8, h: 10 },
   { block: 'shows', note: 'illusions', x: showX(1), y: 0.6, back: 6.4, w: 12, h: 12 },
@@ -147,7 +156,7 @@ function placardTexture(n: InteriorNote, aspect: number) {
     g.font = `bold ${head}px Georgia, serif`;
     const headLines = wrap(g, n.title.toUpperCase(), tw);
     g.font = `italic ${Math.round(size * 1.15)}px Georgia, serif`;
-    const noneLines = wrap(g, 'No imaging of the inside remains', tw);
+    const noneLines = wrap(g, n.lead ?? 'No imaging of the inside remains', tw);
     g.font = `${size}px Georgia, serif`;
     const bodyLines = wrap(g, body, tw);
     g.font = `italic ${Math.round(size * 0.72)}px Georgia, serif`;
