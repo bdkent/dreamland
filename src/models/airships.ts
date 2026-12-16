@@ -19,9 +19,10 @@ const R_ST = 26; // station radius
 const DECK = 14; // deck height
 const ROOF0 = 25, ROOF1 = 33;
 const HUB = 47; // where the booms meet
-const BOOM = 60, TILT = 0.86; // boom length, angle from vertical
+const BOOM = 70, TILT = 0.6; // boom length, angle from vertical
 const N = 8;
-const CABLE = 82;
+/** Cable paid out when flying, and the angle the cars swing out to. */
+const CABLE = 40, FLY_SWING = 0.5;
 
 /** A lattice boom from the origin along +y, `len` long: three chords and zigzag bracing. */
 function boomGeo(len: number) {
@@ -200,11 +201,17 @@ export function buildAirships(ctx: BuildCtx) {
   rot.add(ball);
   const bg = boomGeo(BOOM);
   const tipR = Math.sin(TILT) * BOOM + 2.5, tipY = Math.cos(TILT) * BOOM + 3;
-  const cars: { pivot: THREE.Group; a: number }[] = [];
-  // at rest the cars sit on the rim of the station deck
-  const REST = -Math.asin((tipR - (R_ST + 2.5)) / (CABLE + 2.5));
+  // Each car is winched down to rest on the rim of the station deck for
+  // boarding (as in the souvenir plate), and hauled up as the booms turn, so
+  // in flight it swings out about 60 ft from the mast at roughly 70 ft up,
+  // well clear of the walks and the roofs round about.
+  const cars: { car: THREE.Group; cables: THREE.Mesh[]; prop: THREE.Object3D }[] = [];
+  const tipV = new THREE.Vector3(tipR, tipY, 0);
+  const restPos = new THREE.Vector3(R_ST + 1.5, DECK + 2.6 - HUB, 0);
+  const flyPos = new THREE.Vector3(tipR + Math.sin(FLY_SWING) * CABLE, tipY - Math.cos(FLY_SWING) * CABLE - 2.5, 0);
   const cg = carGeo(), pg = propGeo();
   const cableMat = mat('#2e2c29', { roughness: 0.6 });
+  const cableGeo = new THREE.CylinderGeometry(0.06, 0.06, 1, 4).translate(0, 0.5, 0);
   for (let i = 0; i < N; i++) {
     const a = (i / N) * Math.PI * 2;
     const arm = new THREE.Group();
@@ -221,30 +228,26 @@ export function buildAirships(ctx: BuildCtx) {
     stay.position.copy(head).add(tip).multiplyScalar(0.5);
     stay.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().sub(head).normalize());
     arm.add(stay);
-    // the car hangs from the tip on a pivot, so it can swing out
-    const pivot = new THREE.Group();
-    pivot.position.copy(tip);
-    arm.add(pivot);
-    for (const s of [-3.5, 3.5]) {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, CABLE, 4), cableMat);
-      c.position.set(0, -CABLE / 2, s * 0.15);
-      c.rotation.x = s * 0.0;
-      pivot.add(c);
-    }
+    // the car, hung from the boom tip on a pair of cables
     const car = new THREE.Group();
-    car.position.y = -CABLE - 2.5;
-    car.rotation.y = Math.PI / 2; // nose along the direction of travel
-    pivot.add(car);
+    car.position.copy(restPos);
+    arm.add(car);
+    const body = new THREE.Group();
+    body.rotation.y = Math.PI / 2; // nose along the direction of travel
+    car.add(body);
     const hull = new THREE.Mesh(cg, hullMat);
     hull.castShadow = true;
-    car.add(hull);
+    body.add(hull);
     const prop = new THREE.Mesh(pg, iron);
     prop.position.set(8.3, 0, 0);
-    car.add(prop);
-    pivot.rotation.z = REST;
-    cars.push({ pivot, a });
-    prop.userData.spin = true;
-    pivot.userData.prop = prop;
+    body.add(prop);
+    const cables = [-3.5, 3.5].map(() => {
+      const c = new THREE.Mesh(cableGeo, cableMat);
+      c.position.copy(tipV);
+      arm.add(c);
+      return c;
+    });
+    cars.push({ car, cables, prop });
     // bulbs up each boom (they turn with it, so they are small meshes, not the static bulb field)
   }
   const glow = new THREE.MeshBasicMaterial({ color: '#ffe6a8', toneMapped: false });
@@ -262,6 +265,19 @@ export function buildAirships(ctx: BuildCtx) {
   boomBulbs.userData.nightOnly = true;
   rot.add(boomBulbs);
 
+  const up = new THREE.Vector3(0, 1, 0);
+  const tmp = new THREE.Vector3();
+  function placeCar(c: { car: THREE.Group; cables: THREE.Mesh[] }, k: number) {
+    c.car.position.lerpVectors(restPos, flyPos, k);
+    c.cables.forEach((cb, j) => {
+      // each cable runs from the boom tip to a ring at the bow or stern of the car
+      tmp.copy(c.car.position).add(new THREE.Vector3(0, 2.3, j ? 3.5 : -3.5)).sub(tipV);
+      cb.scale.set(1, tmp.length(), 1);
+      cb.quaternion.setFromUnitVectors(up, tmp.normalize());
+    });
+  }
+  for (const c of cars) placeCar(c, 0);
+
   let t = 0;
   return {
     update(dt: number) {
@@ -270,11 +286,9 @@ export function buildAirships(ctx: BuildCtx) {
       const cyc = t % 120;
       const speed = cyc < 15 ? cyc / 15 : cyc < 85 ? 1 : cyc < 100 ? 1 - (cyc - 85) / 15 : 0;
       rot.rotation.y += dt * 0.28 * speed;
-      const swing = REST + (0.34 - REST) * speed; // the cars swing out as the booms turn
-      for (const c of cars) {
-        c.pivot.rotation.z = swing;
-        (c.pivot.userData.prop as THREE.Object3D).rotation.x += dt * 14 * speed;
-      }
+      const k = speed * speed * (3 - 2 * speed);
+      for (const c of cars) placeCar(c, k);
+      for (const c of cars) c.prop.rotation.x += dt * 14 * speed;
     },
     setNight(n: boolean) {
       boomBulbs.visible = n;
