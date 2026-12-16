@@ -73,7 +73,8 @@ const sph = (px: number, py: number, pz: number, c: V3, r: number) =>
 // 1908 Surf Avenue photograph agrees: her right arm is flung straight out to
 // her side at shoulder height, the hand open and palm down; her left elbow
 // drops beside the ribs and that hand comes up by her left shoulder; the head
-// tilts toward the raised hand (Missouri History Museum front view). The
+// tilts toward the raised hand while she looks down and away to her right
+// (Missouri History Museum front view). The
 // drapery is gathered at the hips and covers both legs. She stands on her left leg with the left hip
 // swung out, so the whole figure makes a long S.
 const R_SH: V3 = [-3.8, 31.0, -0.1], L_SH: V3 = [2.8, 31.0, -0.1];
@@ -83,7 +84,7 @@ const R_HA: V3 = [-14.3, 31.6, 1.2], L_HA: V3 = [3.7, 32.9, 1.3];
 const HEAD: V3 = [0.45, 34.7, 0.45];
 const norm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const H_FWD = norm([0.3, -0.06, 1]);
+const H_FWD = norm([-0.12, -0.22, 1]); // looking down and a little to her right
 const H_RIGHT = norm(cross([0.38, 1, 0], H_FWD)); // toward her left (+x side) when facing forward
 const H_UP = cross(H_FWD, H_RIGHT);
 
@@ -172,13 +173,14 @@ function body(x: number, y: number, z: number) {
   const mid = x - (0.1 + (y - 22) * 0.05);
   if (y > 21.6 && y < 26.4 && z > 0) d += 0.07 * Math.exp(-(mid * mid) / 0.12) * Math.sin(((y - 21.6) / 4.8) * Math.PI);
   d = smax(d, -sph(x, y, z, [0.35, 22.7, 1.95], 0.17), 0.12);
-  // breasts: small, high and wide-set, each turned a little outward, with
-  // a full lower curve that meets the chest in a soft crease
-  for (const [bx, s] of [[-2.15, -1], [1.35, 1]] as const) {
-    const c: V3 = [bx, 27.55, 1.35];
-    let br = ell(x, y, z, c, [1.12, 1.08, 1.0]);
-    br = smin(br, ell(x, y, z, [bx + s * 0.08, 27.25, 1.6], [0.98, 0.85, 0.85]), 0.35);
-    br = smin(br, sph(x, y, z, [bx + s * 0.12, 27.3, 2.48], 0.12), 0.1); // nipple
+  // breasts: full and round, as the 1904 photographs show them, set wide and
+  // fairly low on the chest and turned a little outward, with a full lower
+  // curve that meets the ribs in a soft crease
+  for (const [bx, s] of [[-2.3, -1], [1.5, 1]] as const) {
+    const c: V3 = [bx, 27.2, 1.45];
+    let br = ell(x, y, z, c, [1.4, 1.38, 1.3]);
+    br = smin(br, ell(x, y, z, [bx + s * 0.1, 26.8, 1.85], [1.2, 1.05, 1.1]), 0.4);
+    br = smin(br, sph(x, y, z, [bx + s * 0.18, 26.95, 2.95], 0.14), 0.12); // nipple
     d = smin(d, br, 0.6);
   }
   // shoulders: the round deltoid caps, and the trapezius sloping up to the neck
