@@ -43,6 +43,7 @@ const NOTES: Record<string, InteriorNote> = {
     title: 'Inside The End of the World',
     text: 'Two halls of 1,200 seats each. On a rocky stage a chorus of a hundred sang; Gabriel blew the Trumpet of Doom; thunder, lightning and darkness fell, then fire and brimstone; skeletons rose from their graves; the good flew up to heaven and the wicked slid down chutes into a lake of red fire. The audience then moved to the second hall, Purgatory, for a finale of Jacob\'s Ladder with angels playing golden harps.',
     source: 'J. Stanton, Coney Island History (westland.net); Bowery Boys, "Coney Island\'s death and destruction amusements"',
+    interpreted: true,
   },
   electricity: {
     title: 'Inside the Electricity Building',
