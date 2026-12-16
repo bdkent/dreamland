@@ -227,6 +227,12 @@ export function upgradeSurfaces(root: THREE.Object3D, q: Quality) {
         patch(m, kind, texCache.get(src)!, 0, m.userData.surfaceAngle ?? 0, { bump: BUMP[kind] });
         continue;
       }
+      if (m.userData.sculpt) {
+        // Modelled figures: fine plaster grain only, no panel joints or coarse bump.
+        m.roughness = Math.min(m.roughness, 0.78);
+        patch(m, null, null, 0.25, 0, { bump: 0.004 });
+        continue;
+      }
       if (isGold(m)) {
         // Gold leaf over staff: bright, warm, fairly glossy metal.
         m.color.set('#d29a32');

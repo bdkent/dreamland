@@ -235,20 +235,26 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   };
   wall(bw, 1, 0, z - fd + 0.5);
   for (const sx of [-1, 1]) wall(1, fd, sx * (bw / 2 - 0.5), z - fd / 2);
-  const dw = 7, dh = 9.5;
-  for (const sx of [-1, 1]) wall((bw - dw) / 2, 1, sx * (bw + dw) / 4, z - 0.5);
-  wall(dw, 1, 0, z - 0.5, dh, H1 - dh);
+  const dw = 7.4, dh = 12; // the facade's pointed doorway
+  {
+    const shp = new THREE.Shape([new THREE.Vector2(-bw / 2, 0), new THREE.Vector2(bw / 2, 0), new THREE.Vector2(bw / 2, H1), new THREE.Vector2(-bw / 2, H1)]);
+    shp.holes.push(new THREE.Path(pointedArch(dw, dh, 0, 0).reverse()));
+    const g = new THREE.ExtrudeGeometry(shp, { depth: 1, bevelEnabled: false });
+    const uv = g.attributes.uv, pos = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 4, pos.getY(i) / 4);
+    f.mesh(g, brick, 0, 0, z - 1);
+    for (const sx of [-1, 1]) f.solid(sx * (bw + dw) / 4, z - 0.5, (bw - dw) / 2, 1, 0, H1 + 10);
+  }
   // plaster linings, floor and ceiling
   f.box(x1 - x0, H1, 0.1, plaster, 0, 0, zb + 0.05);
   for (const sx of [-1, 1]) f.box((x1 - x0 - dw) / 2, H1, 0.1, plaster, sx * (dw / 2 + (x1 - x0 - dw) / 4), 0, zf - 0.05);
-  f.box(dw, H1 - dh, 0.1, plaster, 0, dh, zf - 0.05);
   for (const sx of [-1, 1]) f.box(0.1, H1, zf - zb, plaster, sx * (x1 - 0.05), 0, (zf + zb) / 2);
   f.box(x1 - x0, 0.12, zf - zb, mat('#cdbf9f', { roughness: 0.9 }), 0, 0, (zf + zb) / 2);
   f.box(x1 - x0, 0.2, zf - zb, mat('#eee7d6', { emissive: '#eee7d6', emissiveIntensity: 0.25 }), 0, H1 - 0.2, (zf + zb) / 2);
   f.box(x1 - x0, 0.6, 0.15, mat('#8a7a62'), 0, 3.2, zb + 0.15); // dado rail
   // light from the arched front windows
   const glow = mat('#f4ecd4', { emissive: '#f4ecd4', emissiveIntensity: 0.5 });
-  for (const x of [-0.4, -0.29, -0.18, 0.18, 0.29, 0.4].map((t) => t * bw)) f.box(3.4, 6.4, 0.05, glow, x, 2.8, zf - 0.12);
+  for (const x of [-25.4, -19.2, -13, 13, 19.2, 25.4]) f.box(3.4, 6.4, 0.05, glow, x, 2.8, zf - 0.12);
 
   // the side room at the +x end, behind a partition with a doorway
   const px = x1 - 18;
@@ -511,7 +517,7 @@ function bostockArena(f: Frame, r: number, dz: number, sz: number, doorW: number
   };
   for (let rad = tier0 + 7; rad < tier0 + tiers * step; rad += 9) solidRing(rad, 10, tiers * rise + 2, Math.atan2(doorW / 2 + 5, rad));
   // the drum wall
-  ringSolids(r + 1, 60, 96, 0);
+  ringSolids(r + 1, 60, 96, Math.atan2(doorW / 2 + 2.5, r + 1)); // open where the passage comes through
   // the passage from the doors to the arena, through the front range
   const pz0 = Math.min(rangeBack, dz + tier0 + tiers * step), pz1 = sz - 0.5;
   const plen = pz1 - pz0, pc = (pz0 + pz1) / 2;
@@ -563,8 +569,8 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   const tiles = tiled('tiles', [bw / 6, 4]);
   const stone = mat('#d9d0bc');
   const glass = mat('#262a2e', { roughness: 0.3, metalness: 0.2 });
-  // front range: brick below, plaster and timbers above, steep tiled roof
-  f.box(bw, H1, fd, brick, 0, 0, z - fd / 2);
+  // front range: brick below (hollow: the incubator hall), plaster and timbers above, steep tiled roof
+  incubatorHall(f, bw, fd, H1, z, brick);
   f.box(bw + 0.6, H2 - H1, fd + 0.6, plaster, 0, H1, z - fd / 2 + 0.3);
   f.box(bw + 1.6, 0.9, 1.2, beam, 0, H1 - 0.2, z + 0.4); // the bressummer the upper floor sits on
   f.mesh(gableRoof(bw + 4, fd + 6, rh), tiles, 0, H2, z - fd / 2);
@@ -590,7 +596,7 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   // the rest of the lot behind: a lower wing
   f.box(bw, H2 - 2, D - fd, mat('#8a5a46'), 0, 0, (z - fd - D / 2) / 2);
   f.box(bw + 1, 0.6, D - fd + 1, mat('#5c4a3e'), 0, H2 - 2, (z - fd - D / 2) / 2);
-  f.solid(0, 0, bw, D, 0, H2 + rh);
+  f.solid(0, (z - fd - D / 2) / 2, bw, D - fd, 0, H2 + rh);
   // ground floor: three round-arched windows each side with brick arches and stone sills
   for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
     const x = sx * (13 + k * 6.2);
@@ -659,7 +665,6 @@ export function buildIncubators(ctx: BuildCtx, b: Block) {
   for (let k = 0; k < 9; k++) f.sphere(0.45, mat(k % 3 ? '#4e6a3c' : '#e7d9c4', { roughness: 1 }), -2.4 + k * 0.6, H2 + 6.4 + Math.sin(k * 1.3) * 0.3, gz + 0.7, 6);
   // pointed doorway with a lettered tympanum and double doors folded back
   const door = pointedArch(7.4, 12, 0, 0);
-  f.mesh(solidShapePts(door), mat('#2a221c'), 0, 0, z + 0.2);
   f.mesh(archBandPts(door, 0.9), stone, 0, 0, z + 0.4);
   f.box(7.4, 0.5, 0.6, stone, 0, 8.2, z + 0.45);
   f.mesh(reliefText('INFANT INCUBATORS', 0.55, 0.06, { maxWidth: 4.6 }), mat('#ece4d0'), 0, 9.9, z + 0.3);
