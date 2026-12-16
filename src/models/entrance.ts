@@ -119,32 +119,59 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   solid(cx + IN.halfW + 1, (D.z0 + D.z1) / 2, 2.4, D.z1 - D.z0, D.h, 80);
   for (const s of [-1, 1]) solid(cx + s * (OUT.halfW + IN.halfW) / 2, z0 + faceDepth / 2, OUT.halfW - IN.halfW, faceDepth + 2, 0, 90);
 
-  // The great curved shell behind the arch: a half-round hood whose walls
-  // rise nearly to the crown and curve back from the facade, capped by a
-  // shallow half-dome.
+  // The great curved shell behind the arch. The 1908 photograph shows it as a
+  // half-dome wider and nearly as tall as the arch: past the arch's west
+  // border a broad plain surface, its front edge sweeping in one long curve
+  // from beside the crown down to the pavement, lined with a carved roll and
+  // bulbs. The passage runs straight through it.
   const shellMat = mat(STAFF_WHITE, { side: THREE.DoubleSide });
-  const wallH = 50;
-  // The passage runs straight through the hood (the 1908 photograph shows the
-  // opening dark and deep, with the crowd walking in), so the hood wall stops
-  // where it meets the vault on either side.
-  const gapA = Math.asin((IN.halfW + 2) / 44);
-  for (const [t0, len] of [[-Math.PI / 2, Math.PI / 2 - gapA], [gapA, Math.PI / 2 - gapA]]) {
-    const hood = new THREE.Mesh(new THREE.CylinderGeometry(44, 44, wallH, 20, 1, true, t0, len), shellMat);
-    hood.position.set(cx, wallH / 2, z0 + faceDepth + 1);
-    hood.scale.z = 0.95;
+  const HX = 56, HY = 72, HZ = 50, hz0 = z0 + faceDepth + 0.5;
+  {
+    const dome = new THREE.SphereGeometry(1, 64, 24, 0, Math.PI, 0, Math.PI / 2).toNonIndexed();
+    dome.scale(HX, HY, HZ);
+    // cut the passage out of the shell where it crosses the vault
+    const pw = IN.halfW + 2, pr = IN.radius + 2;
+    const passTop = (ax: number) => IN.spring + Math.sqrt(Math.max(0, pr * pr - (ax + pr - pw) ** 2));
+    const src = dome.attributes.position.array as Float32Array;
+    const keep: number[] = [];
+    for (let t = 0; t < src.length; t += 9) {
+      const sx = (src[t] + src[t + 3] + src[t + 6]) / 3, mx = Math.abs(sx), my = (src[t + 1] + src[t + 4] + src[t + 7]) / 3;
+      if (mx < pw - 0.3 && my < passTop(mx) + 0.6) continue;
+      // east of the arch the shell lies inside Creation's hall: leave it out
+      if (sx > OUT.halfW - 4) continue;
+      for (let k = 0; k < 9; k++) keep.push(src[t + k]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+    g.computeVertexNormals();
+    const hood = new THREE.Mesh(g, shellMat);
+    hood.position.set(cx, 0, hz0);
     hood.castShadow = hood.receiveShadow = true;
     root.add(hood);
+    // The carved roll along the front edge, and its bulbs
+    const edge: THREE.Vector3[] = [];
+    for (let k = 0; k <= 64; k++) {
+      const a = Math.PI / 2 + (k / 64) * (Math.PI / 2); // the west half
+      edge.push(new THREE.Vector3(cx + HX * Math.cos(a) * 1.01, HY * Math.sin(a) * 1.01, hz0 - 0.3));
+    }
+    const curve = new THREE.CatmullRomCurve3(edge);
+    const roll = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 1.1, 8, false), carved);
+    roll.castShadow = true;
+    root.add(roll);
+    const beads = new Gather();
+    const bead = new THREE.SphereGeometry(0.75, 8, 6);
+    const n = Math.round(curve.getLength() / 2.2);
+    for (let k = 0; k <= n; k++) {
+      const p = curve.getPointAt(k / n);
+      // only on the west, where the edge stands clear of the arch slab (the
+      // east side is inside Creation's hall)
+      if (p.x - cx > -(OUT.halfW + 1) && p.y < 70) continue;
+      if (p.x > cx) continue;
+      beads.add(bead, [p.x, p.y, p.z - 1.0], [0, 0, 0], [1, 1, 1]);
+      bulbs.add(p.x, p.y, p.z - 1.9);
+    }
+    root.add(beads.mesh(carved));
   }
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(44, 40, 10, 0, Math.PI, 0, Math.PI / 2), shellMat);
-  cap.position.set(cx, wallH, z0 + faceDepth + 1);
-  cap.scale.set(1, 0.42, 0.95);
-  cap.castShadow = true;
-  root.add(cap);
-  const capRing = new THREE.Mesh(new THREE.TorusGeometry(44.4, 0.9, 6, 40, Math.PI), carved);
-  capRing.rotation.set(Math.PI / 2, 0, 0);
-  capRing.position.set(cx, wallH, z0 + faceDepth + 1);
-  capRing.scale.y = 0.95;
-  root.add(capRing);
 
   // --- Crown -----------------------------------------------------------------
   const apex = OUT.spring + Math.sqrt(OUT.radius ** 2 - (OUT.radius - OUT.halfW) ** 2);
@@ -286,11 +313,9 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   root.add(angel);
   solid(cx + 11, z0 - 4.5, 14, 10, 0, 45);
 
-  // Low carved wings of wall tying the arch to the neighbouring buildings
-  for (const s of [-1, 1]) {
-    root.add(box(12, 30, 10, white, cx + s * (OUT.halfW + 6), 0, z0 + 5));
-    solid(cx + s * (OUT.halfW + 6), z0 + 5, 12, 10, 0, 30);
-  }
+  // Tie the arch to the neighbouring buildings
+  // (the half-dome's skirts now fill the gap; keep them solid)
+  for (const s of [-1, 1]) solid(cx + s * (OUT.halfW + 6), z0 + 10, 12, 4, 0, 30);
 
   return apex;
 }
