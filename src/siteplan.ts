@@ -121,9 +121,9 @@ export const BLOCKS: Block[] = [
     note: 'A round Grecian arena about 165 ft across, facing the tower, for Frank Bostock\'s trained-animal show. Traced from the atlas.',
   },
   {
-    id: 'incubators', name: 'Baby Incubators', x: -213, z: 146, w: 50, d: 159, h: 34,
+    id: 'incubators', name: 'Baby Incubators', x: -237, z: 166, w: 98, d: 159, h: 34,
     shape: 'box', color: '#b9775a', confidence: 'guess',
-    note: 'A German farmhouse: brick ground floor, half-timbered upper floor, where premature babies were cared for in incubators. Sources put it in the northwest corner; the atlas leaves this building unnamed. Kept narrow, and set back from the office, so it clears the Scenic Railway shed traced on the atlas.',
+    note: 'A German farmhouse: brick ground floor, half-timbered upper floor, where premature babies were cared for in incubators. Sources put it in the northwest corner; the atlas leaves this building unnamed.',
   },
   {
     id: 'boys-in-blue', name: 'Our Boys in Blue', x: -160, z: 150, w: 51, d: 157, h: 45,
@@ -163,9 +163,9 @@ export const BLOCKS: Block[] = [
     walkable: true,
   },
   {
-    id: 'scenic', name: 'Scenic Railway', x: -261, z: 522, w: 46, d: 637, h: 30,
+    id: 'scenic', name: 'Scenic Railway', x: -261, z: 553, w: 46, d: 575, h: 30,
     shape: 'box', color: '#e8dfca', confidence: 'measured',
-    note: 'A long scenic railway shed down the whole west edge of the park, ending in a loop by the beach. Named on the atlas.',
+    note: 'A long scenic railway shed down the whole west edge of the park, ending in a loop by the beach. Named on the atlas. Its north end is cut back to z 265 so it no longer covers the Infant Incubators front (1904 photo shows a clear walk in front of it).',
   },
   // --- East side ------------------------------------------------------------
   {
