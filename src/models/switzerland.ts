@@ -5,7 +5,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { later } from '../look/idle';
 import { band, body, dark, facingFor, gold, trim, white } from './common';
-import { addRock, figure, reliefText, rockMass, solidShape, turned } from './ornament';
+import { addRock, figure, gableRoof, reliefText, rockMass, solidShape, turned } from './ornament';
 
 // Coasting Through Switzerland, on the east walk between Venice and Fighting
 // the Flames.
@@ -107,14 +107,26 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   f.add(pano);
   f.box(ow + 4, oh + 12, 1, dark(), 0, 0, sz0 - 1);
   f.solid(0, sz0 + 6, ow, 12, 0, oh);
-  // snow banks and rocks along the foot of the panorama
-  const snow = mat('#f2f1ec', { roughness: 0.95 });
-  const rock = mat('#7d776e', { roughness: 1, flatShading: true });
-  for (let i = 0; i < 16; i++) {
-    const x = -ow / 2 + 2 + (i / 15) * (ow - 4);
-    const r = 2.6 + ((i * 37) % 7) / 3;
-    const m = f.sphere(r, i % 4 === 1 ? rock : snow, x, 0.4, sz0 + 9 + ((i * 13) % 5) * 0.8, 8);
-    m.scale.set(1.6, 0.75, 1.1);
+  // snow banks and rocks along the foot of the panorama, craggy like the peaks outside
+  for (let i = 0; i < 7; i++) {
+    const x = -ow / 2 + 4 + (i / 6) * (ow - 8);
+    addRock(f, rockMass(5 + (i % 3), 3.2 + (i % 2) * 1.6, 3.4, 60 + i, { snow: 0.2, tint: '#8a847b', pale: '#e8e6e0' }), x, 0.3, sz0 + 8 + (i % 3) * 1.2, i);
+  }
+  // the chalet in the middle of the set (p.63): two storeys of dark timber on a
+  // stone base, a balcony with a railing, a broad low gable with deep eaves
+  {
+    const cx = -2, cz = sz0 + 11, cy = 2.4;
+    const timber = mat('#5a3e2a', { roughness: 0.8 });
+    f.box(13, 2.4, 9, mat('#9a948a'), cx, cy - 2.4, cz);
+    f.box(12, 8.5, 8, timber, cx, cy, cz);
+    for (let k = -2; k <= 2; k++) f.box(1.6, 2.2, 0.2, dark(), cx + k * 2.4, cy + 1.6, cz + 4.05);
+    for (let k = -1; k <= 1; k++) f.box(1.4, 1.8, 0.2, dark(), cx + k * 3, cy + 5.6, cz + 4.05);
+    f.box(13, 0.4, 2, timber, cx, cy + 4.2, cz + 5);
+    for (let k = 0; k <= 12; k++) f.box(0.15, 1.6, 0.15, mat('#efe6d0'), cx - 6.3 + k * 1.05, cy + 4.6, cz + 5.9);
+    f.box(13, 0.25, 0.25, mat('#efe6d0'), cx, cy + 6.2, cz + 5.9);
+    f.mesh(gableRoof(10, 15, 3.6).rotateY(Math.PI / 2), mat('#4a3426'), cx, cy + 8.5, cz);
+    const snowRoof = gableRoof(10.2, 15.2, 3.7).rotateY(Math.PI / 2);
+    f.mesh(snowRoof, mat('#f4f3ee'), cx, cy + 8.75, cz);
   }
   // little pines on the banks
   for (let i = 0; i < 7; i++) {
@@ -134,16 +146,25 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
   for (let x = -ow / 2 + 1; x <= ow / 2 - 1; x += 2.4) f.box(0.25, 3.4, 0.25, mat('#3c2f24'), x, 0.6, tz + 4);
   for (const y of [2.2, 3.8]) f.box(ow - 2, 0.25, 0.2, mat('#3c2f24'), 0, y, tz + 4);
   f.solid(0, tz + 2, ow, 4, 0, 4);
-  // ticket kiosk out on the walk (round, with a 10 cents sign)
+  // ticket box out on the walk: a plain white pedestal with a round 10¢ medallion (p.63)
   const kx = 8, kz = z + 9;
-  f.cyl(2.2, 2.4, 6.5, mat('#e9e2d2'), kx, 0, kz, 14);
-  f.mesh(turned([[2.8, 0], [2.6, 0.6], [1.2, 1.8], [0, 2.4]], 14), mat('#7b2f25'), kx, 6.5, kz);
-  f.box(2.2, 1.6, 0.2, mat('#f6f0de'), kx, 4, kz + 2.3);
-  f.mesh(reliefText('10¢', 1.1, 0.1), mat('#7b2f25'), kx, 4.3, kz + 2.4);
-  f.solid(kx, kz, 4.6, 4.6, 0, 7);
+  f.box(3.4, 5, 3.4, mat('#efe9dc'), kx, 0, kz);
+  f.box(3.9, 0.5, 3.9, trim(), kx, 5, kz);
+  f.box(3.9, 0.5, 3.9, trim(), kx, 0, kz);
+  f.mesh(new THREE.CircleGeometry(1.1, 20), mat('#f6f0de'), kx, 3.0, kz + 1.72);
+  f.mesh(new THREE.TorusGeometry(1.1, 0.12, 4, 20), mat('#7b2f25'), kx, 3.0, kz + 1.74);
+  f.mesh(reliefText('10¢', 0.8, 0.08), mat('#7b2f25'), kx, 2.75, kz + 1.76);
+  f.solid(kx, kz, 3.9, 3.9, 0, 5.5);
   // a second kiosk inside the stage (p.63)
-  f.box(3, 4.6, 3, mat('#3a2b22'), ow / 2 - 8, 0.6, z - 6);
-  f.box(3.6, 0.5, 3.6, gold(), ow / 2 - 8, 5.2, z - 6);
+  {
+    const bx = ow / 2 - 8, bz = z - 6;
+    f.box(3, 2.4, 3, mat('#3a2b22'), bx, 0.6, bz);
+    for (const [dx, dz2] of [[-1.35, -1.35], [1.35, -1.35], [-1.35, 1.35], [1.35, 1.35]]) f.box(0.3, 2.6, 0.3, mat('#3a2b22'), bx + dx, 3, bz + dz2);
+    f.box(2.6, 1.6, 2.6, mat('#2b3036', { roughness: 0.25 }), bx, 3.2, bz);
+    f.box(3.6, 0.4, 3.6, gold(), bx, 5.6, bz);
+    f.mesh(new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#3a2b22'), bx, 6, bz);
+    f.sphere(0.35, gold(), bx, 7.8, bz, 8);
+  }
 
   // Alpine peaks built up over the long shed behind
   const peaks: [number, number, number, number][] = [[-8, -D * 0.05, 22, 46], [10, -D * 0.22, 18, 38], [-4, -D * 0.38, 16, 30]];
