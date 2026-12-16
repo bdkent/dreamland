@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { later } from '../look/idle';
 import { band, body, bulbRect, facingFor, trim, white } from './common';
 import { sign } from './eastside';
 import { figure, reliefText, roundArch, statue } from './ornament';
@@ -531,20 +532,28 @@ function stormMural() {
     return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v;
   };
   const fbm = (x: number, y: number) => { let t = 0, amp = 0.5, fr = 1; for (let o = 0; o < 5; o++) { t += amp * noise(x * fr, y * fr); amp *= 0.5; fr *= 2.1; } return t; };
-  const img = g.createImageData(Wd, Ht);
-  for (let y = 0; y < Ht; y++) for (let x = 0; x < Wd; x++) {
-    const n = fbm(x / 70, y / 45);
-    const lit = Math.max(0, fbm(x / 70 + 0.15, y / 45 - 0.2) - n) * 6;
-    let v = 175 + n * 80 + lit * 50 - (y / Ht) * 20;
-    v = Math.max(120, Math.min(250, v));
-    // a fire glow low down toward the north (right-hand) end
-    const fire = Math.max(0, (x / Wd - 0.55) * 2) * Math.max(0, (y / Ht - 0.45) * 2) * fbm(x / 30, y / 20);
-    const i = (y * Wd + x) * 4;
-    img.data[i] = Math.min(255, v + fire * 120); img.data[i + 1] = Math.min(255, v * 0.97 + fire * 40); img.data[i + 2] = v * 0.92 - fire * 30; img.data[i + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
   mural = new THREE.CanvasTexture(c);
   mural.colorSpace = THREE.SRGBColorSpace;
+  const tex = mural;
+  // Painted after the first frame, a few rows at a time.
+  later(function* () {
+    const img = g.createImageData(Wd, Ht);
+    for (let y = 0; y < Ht; y++) {
+      if (y % 24 === 23) yield;
+      for (let x = 0; x < Wd; x++) {
+        const n = fbm(x / 70, y / 45);
+        const lit = Math.max(0, fbm(x / 70 + 0.15, y / 45 - 0.2) - n) * 6;
+        let v = 175 + n * 80 + lit * 50 - (y / Ht) * 20;
+        v = Math.max(120, Math.min(250, v));
+        // a fire glow low down toward the north (right-hand) end
+        const fire = Math.max(0, (x / Wd - 0.55) * 2) * Math.max(0, (y / Ht - 0.45) * 2) * fbm(x / 30, y / 20);
+        const i = (y * Wd + x) * 4;
+        img.data[i] = Math.min(255, v + fire * 120); img.data[i + 1] = Math.min(255, v * 0.97 + fire * 40); img.data[i + 2] = v * 0.92 - fire * 30; img.data[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    tex.needsUpdate = true;
+  });
   return mural;
 }
 

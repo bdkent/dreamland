@@ -14,7 +14,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const CELL = 220;
 
-export function batchStatic(root: THREE.Object3D) {
+/** Returns the merged meshes, for lod.ts. */
+export function batchStatic(root: THREE.Object3D): THREE.Mesh[] {
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
   const local = new THREE.Matrix4();
@@ -52,6 +53,7 @@ export function batchStatic(root: THREE.Object3D) {
   });
 
   let calls = 0;
+  const out: THREE.Mesh[] = [];
   for (const b of buckets.values()) {
     const g = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos);
     if (!g) continue;
@@ -62,9 +64,11 @@ export function batchStatic(root: THREE.Object3D) {
     mesh.receiveShadow = b.recv;
     mesh.matrixAutoUpdate = false;
     root.add(mesh);
+    out.push(mesh);
     calls++;
     if (b.geos.length > 1) for (const x of b.geos) x.dispose();
   }
   for (const m of merged) m.removeFromParent();
   console.info(`[dreamland] batched ${merged.length} meshes into ${calls}`);
+  return out;
 }

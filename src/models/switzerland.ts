@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { later } from '../look/idle';
 import { band, body, dark, facingFor, gold, trim, white } from './common';
 import { figure, reliefText, solidShape, turned } from './ornament';
 
@@ -208,70 +209,76 @@ function alpsPanorama() {
   const c = document.createElement('canvas');
   c.width = Wd; c.height = Ht;
   const g = c.getContext('2d')!;
-  const sky = g.createLinearGradient(0, 0, 0, Ht * 0.7);
-  sky.addColorStop(0, '#9fb7cf'); sky.addColorStop(1, '#e9eef0');
-  g.fillStyle = sky; g.fillRect(0, 0, Wd, Ht);
-  // soft clouds
-  g.fillStyle = 'rgba(255,255,255,0.55)';
-  for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 457) % Wd, 60 + ((i * 97) % 120), 120, 22, 0, 0, Math.PI * 2); g.fill(); }
-  // Two ranges shaded pixel by pixel from a noise terrain: lit west faces,
-  // shadowed east faces, snow lying on the gentler, higher ground, blue haze
-  // on the far range.
-  const hash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
-  const noise = (x: number, y: number) => {
-    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
-    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-    const a = hash(xi, yi), b2 = hash(xi + 1, yi), c2 = hash(xi, yi + 1), d2 = hash(xi + 1, yi + 1);
-    return a + (b2 - a) * u + (c2 - a) * v + (a - b2 - c2 + d2) * u * v;
-  };
-  const fbm = (x: number, y: number, oct = 5) => { let t = 0, amp = 0.5, fr = 1; for (let o = 0; o < oct; o++) { t += amp * noise(x * fr, y * fr); amp *= 0.5; fr *= 2.03; } return t; };
-  const img = g.getImageData(0, 0, Wd, Ht);
-  const px = img.data;
-  const layers = [
-    { base: 380, amp: 300, fx: 0.0024, seed: 3, haze: 0.38, snow: 0.47 },
-    { base: 520, amp: 210, fx: 0.0032, seed: 11, haze: 0.12, snow: 0.6 },
-  ];
-  for (const L of layers) {
-    for (let x = 0; x < Wd; x++) {
-      const ridge = L.base - L.amp * Math.pow(fbm(x * L.fx, L.seed), 1.6) * 1.9;
-      for (let y = Math.max(0, Math.floor(ridge)); y < Ht; y++) {
-        const t = (y - ridge) / L.amp;
-        const nx = x * 0.012, ny = y * 0.02 + L.seed;
-        const hgt = fbm(nx, ny, 4);
-        const slope = fbm(nx + 0.04, ny, 4) - fbm(nx - 0.04, ny, 4);
-        const light = Math.max(0, Math.min(1, 0.62 + slope * 7 - t * 0.25));
-        const snowy = hgt * 0.7 + (1 - t) * 0.55 - Math.abs(slope) * 3 > L.snow;
-        let r: number, gg: number, bb: number;
-        if (snowy) { r = 200 + 55 * light; gg = 206 + 49 * light; bb = 220 + 35 * light; }
-        else { const k = 60 + 90 * light; r = k * 0.95; gg = k * 0.97; bb = k * 1.05; }
-        const hz = L.haze + t * 0.1;
-        const i = (y * Wd + x) * 4;
-        px[i] = r * (1 - hz) + 196 * hz; px[i + 1] = gg * (1 - hz) + 210 * hz; px[i + 2] = bb * (1 - hz) + 226 * hz;
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  // wooded slopes and the valley
-  g.fillStyle = '#4e6544';
-  g.beginPath(); g.moveTo(0, Ht);
-  for (let x = 0; x <= Wd; x += 32) g.lineTo(x, 560 + Math.sin(x * 0.004) * 30);
-  g.lineTo(Wd, Ht); g.fill();
-  for (let x = 0; x < Wd; x += 13) {
-    const y = 560 + Math.sin(x * 0.004) * 30 + (x % 5) * 4;
-    g.fillStyle = (x % 3) ? '#2c4229' : '#365236';
-    g.beginPath(); g.moveTo(x - 7, y + 20); g.lineTo(x, y - 18 - (x % 7) * 2); g.lineTo(x + 7, y + 20); g.fill();
-  }
-  g.fillStyle = '#eef0ee'; g.fillRect(0, 640, Wd, 128);
-  // the chalet
-  const cx = Wd / 2 - 60, cy = 520;
-  g.fillStyle = '#7a5232'; g.fillRect(cx, cy, 120, 60);
-  g.fillStyle = '#4a3020'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.fill();
-  g.fillStyle = '#f3f3ef'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.lineTo(cx + 120, cy - 2); g.lineTo(cx + 60, cy - 30); g.lineTo(cx, cy - 2); g.fill();
-  g.fillStyle = '#2a1e16';
-  for (let k = 0; k < 4; k++) g.fillRect(cx + 10 + k * 28, cy + 16, 14, 16);
-  g.fillStyle = '#5a3b24'; g.fillRect(cx - 6, cy + 34, 132, 5);
   panoTex = new THREE.CanvasTexture(c);
   panoTex.colorSpace = THREE.SRGBColorSpace;
   panoTex.anisotropy = 4;
+  const tex = panoTex;
+  // Shading the ranges pixel by pixel takes a while: paint after the first frame.
+  later(function* () {
+    const sky = g.createLinearGradient(0, 0, 0, Ht * 0.7);
+    sky.addColorStop(0, '#9fb7cf'); sky.addColorStop(1, '#e9eef0');
+    g.fillStyle = sky; g.fillRect(0, 0, Wd, Ht);
+    // soft clouds
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    for (let i = 0; i < 14; i++) { g.beginPath(); g.ellipse((i * 457) % Wd, 60 + ((i * 97) % 120), 120, 22, 0, 0, Math.PI * 2); g.fill(); }
+    // Two ranges shaded pixel by pixel from a noise terrain: lit west faces,
+    // shadowed east faces, snow lying on the gentler, higher ground, blue haze
+    // on the far range.
+    const hash = (x: number, y: number) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+    const noise = (x: number, y: number) => {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = hash(xi, yi), b2 = hash(xi + 1, yi), c2 = hash(xi, yi + 1), d2 = hash(xi + 1, yi + 1);
+      return a + (b2 - a) * u + (c2 - a) * v + (a - b2 - c2 + d2) * u * v;
+    };
+    const fbm = (x: number, y: number, oct = 5) => { let t = 0, amp = 0.5, fr = 1; for (let o = 0; o < oct; o++) { t += amp * noise(x * fr, y * fr); amp *= 0.5; fr *= 2.03; } return t; };
+    const img = g.getImageData(0, 0, Wd, Ht);
+    const px = img.data;
+    const layers = [
+      { base: 380, amp: 300, fx: 0.0024, seed: 3, haze: 0.38, snow: 0.47 },
+      { base: 520, amp: 210, fx: 0.0032, seed: 11, haze: 0.12, snow: 0.6 },
+    ];
+    for (const L of layers) {
+      for (let x = 0; x < Wd; x++) {
+        if (x % 48 === 47) yield;
+        const ridge = L.base - L.amp * Math.pow(fbm(x * L.fx, L.seed), 1.6) * 1.9;
+        for (let y = Math.max(0, Math.floor(ridge)); y < Ht; y++) {
+          const t = (y - ridge) / L.amp;
+          const nx = x * 0.012, ny = y * 0.02 + L.seed;
+          const hgt = fbm(nx, ny, 4);
+          const slope = fbm(nx + 0.04, ny, 4) - fbm(nx - 0.04, ny, 4);
+          const light = Math.max(0, Math.min(1, 0.62 + slope * 7 - t * 0.25));
+          const snowy = hgt * 0.7 + (1 - t) * 0.55 - Math.abs(slope) * 3 > L.snow;
+          let r: number, gg: number, bb: number;
+          if (snowy) { r = 200 + 55 * light; gg = 206 + 49 * light; bb = 220 + 35 * light; }
+          else { const k = 60 + 90 * light; r = k * 0.95; gg = k * 0.97; bb = k * 1.05; }
+          const hz = L.haze + t * 0.1;
+          const i = (y * Wd + x) * 4;
+          px[i] = r * (1 - hz) + 196 * hz; px[i + 1] = gg * (1 - hz) + 210 * hz; px[i + 2] = bb * (1 - hz) + 226 * hz;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // wooded slopes and the valley
+    g.fillStyle = '#4e6544';
+    g.beginPath(); g.moveTo(0, Ht);
+    for (let x = 0; x <= Wd; x += 32) g.lineTo(x, 560 + Math.sin(x * 0.004) * 30);
+    g.lineTo(Wd, Ht); g.fill();
+    for (let x = 0; x < Wd; x += 13) {
+      const y = 560 + Math.sin(x * 0.004) * 30 + (x % 5) * 4;
+      g.fillStyle = (x % 3) ? '#2c4229' : '#365236';
+      g.beginPath(); g.moveTo(x - 7, y + 20); g.lineTo(x, y - 18 - (x % 7) * 2); g.lineTo(x + 7, y + 20); g.fill();
+    }
+    g.fillStyle = '#eef0ee'; g.fillRect(0, 640, Wd, 128);
+    // the chalet
+    const cx = Wd / 2 - 60, cy = 520;
+    g.fillStyle = '#7a5232'; g.fillRect(cx, cy, 120, 60);
+    g.fillStyle = '#4a3020'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.fill();
+    g.fillStyle = '#f3f3ef'; g.beginPath(); g.moveTo(cx - 20, cy + 4); g.lineTo(cx + 60, cy - 40); g.lineTo(cx + 140, cy + 4); g.lineTo(cx + 120, cy - 2); g.lineTo(cx + 60, cy - 30); g.lineTo(cx, cy - 2); g.fill();
+    g.fillStyle = '#2a1e16';
+    for (let k = 0; k < 4; k++) g.fillRect(cx + 10 + k * 28, cy + 16, 14, 16);
+    g.fillStyle = '#5a3b24'; g.fillRect(cx - 6, cy + 34, 132, 5);
+    tex.needsUpdate = true;
+  });
   return panoTex;
 }

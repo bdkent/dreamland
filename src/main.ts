@@ -333,6 +333,8 @@ if (params.has('static')) {
     player,
     photos,
     placards: PLACARDS,
+    /** Resolves once deferred work (LOD copies, painted textures) is done; render scripts can await it. */
+    settle: () => look.settle(),
     view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {
       const t: TimeOfDay = when === true ? 'night' : when === false ? 'day' : when;
       if (t !== time) { time = t; applyTime(); }

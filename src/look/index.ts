@@ -9,6 +9,9 @@ import { PARK } from '../siteplan';
 import type { World } from '../world';
 import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
+import { createAdaptive } from './adaptive';
+import { flushIdle, later } from './idle';
+import { lodReady, makeLod } from './lod';
 import { buildCrowd } from './crowd';
 import { buildFlags } from './flags';
 import { detectQuality, type Quality } from './quality';
@@ -32,6 +35,8 @@ export interface Look {
   update(dt: number, viewer: THREE.Vector3): void;
   render(): void;
   setSize(w: number, h: number): void;
+  /** Finish deferred work (LOD copies); test renders await this. */
+  settle(): Promise<void>;
 }
 
 export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, world: World): Look {
@@ -39,6 +44,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   renderer.setPixelRatio(q.pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Draw the sun's shadow map once per frame, not again for the AO pass.
+  renderer.shadowMap.autoUpdate = false;
   // Khronos PBR Neutral keeps sunlit white staff white and the sky's hue true,
   // where ACES greys and yellows the highlights.
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -87,7 +94,16 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const flags = buildFlags(world.root, q.tier === 'high');
   scene.add(crowd.group, flags.group);
   // Last, once nothing else needs to find individual meshes: cut draw calls.
-  if (!new URLSearchParams(location.search).has('nobatch')) batchStatic(world.root);
+  const batched = new URLSearchParams(location.search).has('nobatch') ? [] : batchStatic(world.root);
+  // Coarse copies of the detailed cells, made in idle time after the first frame.
+  const lods = lodReady().then(() => new Promise<void>((done) => {
+    later(function* () {
+      let saved = 0;
+      for (const m of batched) { saved += makeLod(m); yield; }
+      console.info(`[dreamland] LOD: up to ${Math.round(saved / 1000)}k fewer triangles far off`);
+      done();
+    });
+  }));
 
   // --- Post-processing ----------------------------------------------------------------
   const gl = renderer.getContext();
@@ -165,6 +181,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       });
     },
     update(dt, viewer) {
+      if (dt > 0) adaptive.tick();
       atm.update(dt, viewer);
       water.update(dt);
       crowd.update(dt, viewer);
@@ -172,16 +189,34 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       grade.update(dt);
     },
     render() {
+      renderer.shadowMap.needsUpdate = true;
       composer.render();
+    },
+    async settle() {
+      await lods;
+      flushIdle();
     },
     setSize(w, h) {
       renderer.setSize(w, h);
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(w, h);
-      water.setSize(w, h);
+      water.setSize(w, h, renderer.getPixelRatio());
       grade.setSize(w, h);
     },
   };
+  const params = new URLSearchParams(location.search);
+  const adaptive = createAdaptive({
+    basePixelRatio: q.pixelRatio,
+    enabled: !params.has('static') && params.get('res') !== 'fixed',
+    apply(pr) {
+      renderer.setPixelRatio(pr);
+      look.setSize(innerWidth, innerHeight);
+    },
+    shed() {
+      if (ao && ao.enabled) { ao.enabled = false; console.info('[dreamland] slow frames: ambient occlusion off'); return true; }
+      return false;
+    },
+  });
   look.setSize(innerWidth, innerHeight);
   console.info(`[dreamland] quality ${q.tier}`);
   return look;

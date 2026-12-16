@@ -6,8 +6,17 @@ import type { Quality } from './quality';
 
 // Summer 1906 crowds: men in dark or light suits under straw boaters and
 // derbies, women in white shirtwaists, long skirts and broad hats, some under
-// parasols, children in sailor suits. Each figure is a few dozen triangles;
-// each costume is one instanced mesh. Legs and arms swing in the vertex shader.
+// parasols, children in sailor suits. Each costume is three instanced meshes:
+// the full figure for people near the viewer, a coarse one (a fifth of the
+// triangles, no ears or hat flowers) further off, and a rough one (a
+// twentieth) in the distance; people beyond FAR are not drawn at all. Legs and
+// arms swing in the vertex shader.
+
+/** Distances (ft) at which people switch to the coarse and rough figures, and beyond which they are not drawn. */
+const NEAR = 110, MID = 380, FAR = 950;
+/** Detail level the shape helpers below build: 0 full, 1 coarse, 2 rough. */
+let LOW = 0;
+const seg = (n: number, min: number) => (LOW ? Math.max(LOW > 1 ? 3 : min, Math.round(n / (LOW > 1 ? 6 : 4))) : n);
 
 const SKIN = '#d9b08c';
 const TINT = 'tint';
@@ -26,6 +35,13 @@ function part(geo: THREE.BufferGeometry, color: Col, x: number, y: number, z: nu
 }
 
 function build(parts: Part[]) {
+  if (LOW) {
+    // Drop the little things (ears, tie, flowers) nobody sees from a distance.
+    parts = parts.filter((p) => {
+      p.geo.computeBoundingSphere();
+      return p.geo.boundingSphere!.radius > (LOW > 1 ? 0.3 : 0.2);
+    });
+  }
   const geos = parts.map((p) => {
     const g = p.geo.index ? p.geo.toNonIndexed() : p.geo;
     g.deleteAttribute('uv');
@@ -49,13 +65,13 @@ function build(parts: Part[]) {
 }
 
 const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const Cyl = (rt: number, rb: number, h: number, s = 8) => new THREE.CylinderGeometry(rt, rb, h, s);
-const Sph = (r: number, ws = 10, hs = 7) => new THREE.SphereGeometry(r, ws, hs);
+const Cyl = (rt: number, rb: number, h: number, s = 8) => new THREE.CylinderGeometry(rt, rb, h, seg(s, 4));
+const Sph = (r: number, ws = 10, hs = 7) => new THREE.SphereGeometry(r, seg(ws, 4), Math.max(2, seg(hs, 3) - (LOW > 1 ? 1 : 0)));
 /** Ellipsoid. */
-const Ell = (rx: number, ry: number, rz: number, ws = 10, hs = 7) => new THREE.SphereGeometry(1, ws, hs).scale(rx, ry, rz);
+const Ell = (rx: number, ry: number, rz: number, ws = 10, hs = 7) => new THREE.SphereGeometry(1, seg(ws, 4), Math.max(2, seg(hs, 3) - (LOW > 1 ? 1 : 0))).scale(rx, ry, rz);
 /** Body of revolution from [radius, height] pairs, bottom to top; squashed front-to-back by `depth`. */
 function lathe(profile: [number, number][], segs = 12, depth = 1, forward = 0) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg(segs, 5));
   g.scale(1, 1, depth);
   if (forward) {
     // Lean the upper part forward (the S-bend of an Edwardian corset, a man's chest).
@@ -71,7 +87,7 @@ function lathe(profile: [number, number][], segs = 12, depth = 1, forward = 0) {
 }
 /** A limb: a tapered tube with rounded ends, from `top` down by `len`. */
 function limb(r0: number, r1: number, len: number) {
-  const g = new THREE.CapsuleGeometry((r0 + r1) / 2, len - (r0 + r1), 3, 8);
+  const g = new THREE.CapsuleGeometry((r0 + r1) / 2, len - (r0 + r1), LOW ? 1 : 3, seg(8, 4));
   // Taper toward the far end.
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -157,7 +173,7 @@ function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1])
     parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 3.75, 0.85));
     parts.push(part(Cyl(0.03, 0.03, 3.4, 5), '#3a2c20', 0.62, 5.35, 0.85));
     // Ribbed canopy: a shallow cone with scalloped ribs.
-    const canopy = new THREE.ConeGeometry(1.75, 0.65, 16, 1, true);
+    const canopy = new THREE.ConeGeometry(1.75, 0.65, seg(16, 8), 1, true);
     const cp = canopy.attributes.position;
     for (let i = 0; i < cp.count; i++) {
       const ang = Math.atan2(cp.getZ(i), cp.getX(i));
@@ -202,6 +218,9 @@ interface Person {
   yaw: number;
   targetYaw: number;
   scale: number;
+  /** Stride rate and phase for the vertex shader, and the tinted costume color. */
+  walk?: [number, number];
+  color?: THREE.Color;
 }
 
 /** Ground-level occupancy grid so walkers stay out of buildings. */
@@ -288,7 +307,7 @@ export function buildCrowd(world: World, q: Quality): Crowd {
   const suits = ['#1d1f26', '#24262b', '#2e2b28', '#3a3733', '#4a4236', '#2a3140', '#5b5546', '#d9d2bf', '#e8e2d0', '#3d3a44'];
   const skirts = ['#1f1f24', '#2b2d3a', '#e9e4d6', '#d8d2c2', '#4a3f36', '#3c4a5c', '#f0ece2', '#5a5048', '#e4dccb'];
   const sailor = ['#f0ede4', '#1f2a4a', '#f0ede4'];
-  const costumes: { geo: THREE.BufferGeometry; palette: string[]; share: number; scale: [number, number] }[] = [
+  const makeCostumes = (): { geo: THREE.BufferGeometry; palette: string[]; share: number; scale: [number, number] }[] => [
     { geo: man('boater', '#dcc47e', HAIR[0]), palette: suits, share: 0.2, scale: [0.95, 1.06] },
     { geo: man('boater', '#d6bf86', HAIR[2]), palette: suits, share: 0.14, scale: [0.95, 1.06] },
     { geo: man('derby', '#1e1c1c', HAIR[1]), palette: suits, share: 0.14, scale: [0.95, 1.05] },
@@ -296,7 +315,15 @@ export function buildCrowd(world: World, q: Quality): Crowd {
     { geo: woman('#2a2626', '#8d6b8f', false, HAIR[3]), palette: skirts, share: 0.12, scale: [0.94, 1.03] },
     { geo: woman('#e8dcc0', '#7f9a6b', true, HAIR[4]), palette: skirts, share: 0.1, scale: [0.94, 1.03] },
     { geo: man('boater', '#e8e2d2', HAIR[4]), palette: sailor, share: 0.12, scale: [0.55, 0.7] },
-  ];
+  ];  const costumes = makeCostumes();
+  // The same costumes again, coarse and rough, for people further off.
+  const lodGeos = [1, 2].map((level) => {
+    LOW = level;
+    const geos = makeCostumes().map((c) => c.geo);
+    LOW = 0;
+    return geos;
+  });
+
 
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
@@ -396,33 +423,36 @@ export function buildCrowd(world: World, q: Quality): Crowd {
     }
   }
 
-  // One instanced mesh per costume.
+  // Three instanced meshes per costume, near to far; people are dealt into them
+  // by distance every frame.
   const group = new THREE.Group();
   group.name = 'crowd';
   const byMesh = costumes.map(() => [] as Person[]);
   for (const p of people) byMesh[p.mesh].push(p);
-  const meshes: THREE.InstancedMesh[] = [];
-  const color = new THREE.Color();
+  type Slot = { mesh: THREE.InstancedMesh; walk: THREE.InstancedBufferAttribute };
+  const slots: Slot[][] = [];
   costumes.forEach((c, i) => {
     const list = byMesh[i];
-    const geo = c.geo.clone();
-    const walk = new Float32Array(Math.max(1, list.length) * 2);
-    list.forEach((p, j) => {
-      walk[j * 2] = p.speed ? p.speed * 1.55 / p.scale : 0;
-      walk[j * 2 + 1] = r() * Math.PI * 2;
+    for (const p of list) p.walk = [p.speed ? p.speed * 1.55 / p.scale : 0, r() * Math.PI * 2];
+    for (const p of list) p.color = new THREE.Color(c.palette[Math.floor(r() * c.palette.length)]);
+    const levels = [c.geo, lodGeos[0][i], lodGeos[1][i]].map((g0, lod): Slot => {
+      const geo = g0.clone();
+      const walk = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, list.length) * 2), 2);
+      walk.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('aWalk', walk);
+      const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
+      mesh.count = 0;
+      mesh.setColorAt(0, new THREE.Color());
+      mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+      mesh.castShadow = q.peopleCastShadows;
+      mesh.receiveShadow = lod === 0;
+      mesh.frustumCulled = false;
+      mesh.userData.noPick = true;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      group.add(mesh);
+      return { mesh, walk };
     });
-    const walkAttr = new THREE.InstancedBufferAttribute(walk, 2);
-    geo.setAttribute('aWalk', walkAttr);
-    const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
-    mesh.count = list.length;
-    list.forEach((_, j) => mesh.setColorAt(j, color.set(c.palette[Math.floor(r() * c.palette.length)])));
-    mesh.castShadow = q.peopleCastShadows;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.userData.noPick = true;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    meshes.push(mesh);
-    group.add(mesh);
+    slots.push(levels);
   });
 
   const m4 = new THREE.Matrix4();
@@ -432,16 +462,40 @@ export function buildCrowd(world: World, q: Quality): Crowd {
   const up = new THREE.Vector3(0, 1, 0);
   const eye = new THREE.Vector3(1e9, 0, 0);
   function write() {
+    // From high up (the tower, the Chutes) the near ring widens a little.
+    const lift = 1 + Math.max(0, eye.y - 20) / 300;
+    const near2 = (NEAR * lift) ** 2, mid2 = (MID * lift) ** 2, far2 = FAR * FAR;
     byMesh.forEach((list, i) => {
-      const mesh = meshes[i];
-      list.forEach((p, j) => {
+      const n = [0, 0, 0];
+      for (const p of list) {
+        const dx = eye.x - p.x, dz = eye.z - p.z, dy = eye.y - p.y;
+        const d2 = dx * dx + dz * dz + dy * dy;
+        if (d2 > far2) continue;
+        // People right on top of the viewer step out of sight.
+        if (Math.abs(dy - 5) < 6 && dx * dx + dz * dz < 3.5 * 3.5) continue;
+        const lod = d2 < near2 ? 0 : d2 < mid2 ? 1 : 2;
+        const { mesh, walk } = slots[i][lod];
+        const j = n[lod]++;
         quat.setFromAxisAngle(up, p.yaw);
         pos.set(p.x, p.y, p.z);
-        const near = Math.abs(eye.y - p.y - 5) < 6 && Math.hypot(eye.x - p.x, eye.z - p.z) < 3.5;
-        scl.setScalar(near ? 0 : p.scale);
+        scl.setScalar(p.scale);
         mesh.setMatrixAt(j, m4.compose(pos, quat, scl));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
+        mesh.setColorAt(j, p.color!);
+        walk.setXY(j, p.walk![0], p.walk![1]);
+      }
+      for (let lod = 0; lod < 3; lod++) {
+        const { mesh, walk } = slots[i][lod];
+        mesh.count = n[lod];
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, n[lod] * 16);
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor!.clearUpdateRanges();
+        mesh.instanceColor!.addUpdateRange(0, n[lod] * 3);
+        mesh.instanceColor!.needsUpdate = true;
+        walk.clearUpdateRanges();
+        walk.addUpdateRange(0, n[lod] * 2);
+        walk.needsUpdate = true;
+      }
     });
   }
   write();

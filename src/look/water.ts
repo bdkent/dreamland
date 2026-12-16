@@ -146,14 +146,38 @@ export interface WaterSurfaces {
   lagoon: Reflector;
   ocean: THREE.Mesh;
   update(dt: number): void;
-  setSize(w: number, h: number): void;
+  /** Window size in CSS pixels and the renderer's current pixel ratio. */
+  setSize(w: number, h: number, pixelRatio: number): void;
   /** Sun direction and colors from the atmosphere. */
   setLight(o: { sunDir: THREE.Vector3; sunColor: THREE.Color; horizon: THREE.Color; zenith: THREE.Color; ambient: number }): void;
 }
 
+/**
+ * Can any of this sphere be seen reflected in the lagoon? Its mirror image
+ * lies as far below the water as it stands above; follow the sight line from
+ * the eye to that image and see where it crosses the surface. Ripples bend the
+ * reflection a little, so allow a few feet of slack.
+ */
+function seenInMirror(s: THREE.Sphere, eye: THREE.Vector3, h: number, w: number, lagoon: THREE.Box3) {
+  if (s.center.y + s.radius < w) return false; // under the water
+  // The image reaches from d0 to d1 below the surface. A point of it at depth d,
+  // seen from height h, shows where the sight line crosses the water: h/(h+d)
+  // of the way out to it.
+  const d0 = Math.max(0, s.center.y - w - s.radius), d1 = s.center.y - w + s.radius;
+  const t0 = h / (h + d0), t1 = h / (h + d1);
+  const ax = eye.x + (s.center.x - eye.x) * t0, az = eye.z + (s.center.z - eye.z) * t0;
+  const bx = eye.x + (s.center.x - eye.x) * t1, bz = eye.z + (s.center.z - eye.z) * t1;
+  const pad = s.radius * t0 + 6;
+  return Math.max(ax, bx) > lagoon.min.x - pad && Math.min(ax, bx) < lagoon.max.x + pad
+    && Math.max(az, bz) > lagoon.min.z - pad && Math.min(az, bz) < lagoon.max.z + pad;
+}
+
 export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore: number, q: Quality): WaterSurfaces {
   const normals = waterNormals(q.tier === 'low' ? 256 : 512);
-  const pr = q.pixelRatio * q.reflectionScale;
+  // The ripples blur the mirror anyway, so it never needs more than about one
+  // texel per CSS pixel, even on high-DPI screens.
+  const res = (pixelRatio: number) => Math.min(pixelRatio, 1.25) * q.reflectionScale;
+  const pr = res(q.pixelRatio);
 
   // --- Lagoon ------------------------------------------------------------------
   const lagoonGeo = (lagoonMesh.geometry as THREE.PlaneGeometry).clone();
@@ -161,7 +185,7 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
     textureWidth: Math.round(innerWidth * pr),
     textureHeight: Math.round(innerHeight * pr),
     clipBias: 0.002,
-    multisample: q.tier === 'low' ? 0 : 4,
+    multisample: q.tier === 'low' ? 0 : 2,
     shader: {
       name: 'DreamlandLagoon',
       uniforms: {
@@ -187,14 +211,39 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
   lagoon.userData.noPick = false;
   lagoonMesh.parent!.add(lagoon);
   lagoonMesh.parent!.remove(lagoonMesh);
-  // On phones, refresh the reflection every other frame.
+  // The mirror is drawn from inside the lagoon's own draw call. Skip it in
+  // passes that only want the scene's depth or normals (ambient occlusion),
+  // refresh it every other frame on phones, and draw into it only what can
+  // actually be seen in the water from where the viewer stands.
   let frameN = 0;
-  if (q.reflectionEvery > 1) {
-    const draw = lagoon.onBeforeRender;
-    lagoon.onBeforeRender = function (...args) {
-      if (frameN++ % q.reflectionEvery === 0) draw.apply(this, args);
-    };
-  }
+  const draw = lagoon.onBeforeRender;
+  const hidden: THREE.Object3D[] = [];
+  const mirror = new THREE.Box3();
+  const sphere = new THREE.Sphere();
+  const eye = new THREE.Vector3();
+  lagoon.onBeforeRender = function (renderer, scene, camera, ...rest) {
+    if (scene.overrideMaterial) return;
+    if (q.reflectionEvery > 1 && frameN++ % q.reflectionEvery !== 0) return;
+    lagoon.geometry.computeBoundingBox();
+    mirror.copy(lagoon.geometry.boundingBox!).applyMatrix4(lagoon.matrixWorld);
+    const w = mirror.max.y;
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const h = eye.y - w;
+    if (h > 0.1) {
+      scene.traverseVisible((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || m === lagoon || !m.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+        const g = m.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        sphere.copy(g.boundingSphere!).applyMatrix4(m.matrixWorld);
+        if (sphere.radius > 2500) return; // sky, ground
+        if (!seenInMirror(sphere, eye, h, w, mirror)) { m.visible = false; hidden.push(m); }
+      });
+    }
+    draw.call(this, renderer, scene, camera, ...rest);
+    for (const m of hidden) m.visible = true;
+    hidden.length = 0;
+  };
 
   // --- Ocean -------------------------------------------------------------------
   const om = new THREE.ShaderMaterial({
@@ -232,8 +281,9 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
     update(dt) {
       for (const m of mats) m.uniforms.uTime.value += dt;
     },
-    setSize(w, h) {
-      lagoon.getRenderTarget().setSize(Math.round(w * pr), Math.round(h * pr));
+    setSize(w, h, pixelRatio) {
+      const k = res(pixelRatio);
+      lagoon.getRenderTarget().setSize(Math.round(w * k), Math.round(h * k));
       frameN = 0; // redraw the reflection on the next frame
     },
     setLight({ sunDir, sunColor, horizon, zenith, ambient }) {
