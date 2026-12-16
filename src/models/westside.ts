@@ -4,7 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
-import { addRock, figure, gableRoof, hipRoof, ribbedGlobe, rockMass, roundArch, scenery, spire, tiled, turned, windowsMat } from './ornament';
+import { addRock, figure, gableRoof, hipRoof, pierced, ribbedGlobe, rockMass, roundArch, scenery, solidShape, spire, tiled, turned, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
 // building, the park office and the Scenic Railway shed.
@@ -261,87 +261,148 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
 }
 
 // --- Electricity ----------------------------------------------------------------
-// Written sources: a front shaped like a dynamo armature that blazed with light
-// at night; the 1907 atlas draws it in brick. No photograph found, so the
-// armature (a great disc of radial coil bars round a hub, over the entrance)
-// is an interpretation.
+// From the 1904 photograph "Electric Plant" (Coney Island and the Jews / scit1904
+// in the sources catalog): a great horseshoe arch of concentric ribbed and
+// coffered bands round a dark horseshoe doorway, framed by a segmental band of
+// radiating rods hung with garlands, a cartouche and an urn finial on the
+// crown; two square towers with pyramid caps and carved tops either side,
+// trellis panels on their lower faces. The atlas draws the building in brick.
 export function buildElectricity(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const H = b.h, z = D / 2;
-  const brick = tiled('brick', [W / 8, H / 8]);
-  body(f, H - 6, mat('#b9806a'), mat('#8f8373'), 4);
-  f.box(W, H - 6, 2, brick, 0, 0, z - 1);
-  arcade(f, { width: W, y: 0, height: 16, n: 1, archW: 14, archH: 14, z: z + 0.2, depth: 0.6, kind: 'round', wall: white(), bulbs: 1.2 });
-  f.box(14, 14, 0.4, dark(), 0, 0, z - 0.1);
-  // the armature
-  const r = Math.min(W / 2 - 1, 19), cy = H - 4;
-  const steel = mat('#d8d0bf', { metalness: 0.5, roughness: 0.4 });
-  const copper = mat('#b8743f', { metalness: 0.7, roughness: 0.35 });
-  f.mesh(new THREE.CylinderGeometry(r, r, 2.4, 40).rotateX(Math.PI / 2), steel, 0, cy, z + 1);
-  f.mesh(new THREE.TorusGeometry(r, 0.8, 8, 48), copper, 0, cy, z + 2.4);
-  const bars = 24;
-  for (let i = 0; i < bars; i++) {
-    const a = (i / bars) * Math.PI * 2;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(r - 5, 1.1, 0.8), copper);
-    bar.position.set(Math.cos(a) * (r / 2 + 2.5), cy + Math.sin(a) * (r / 2 + 2.5), z + 2.6);
-    bar.rotation.z = a;
-    f.add(bar);
-    for (let t = 5.5; t <= r - 0.5; t += 1.5) f.bulb(Math.cos(a) * t, cy + Math.sin(a) * t, z + 3.3);
-  }
-  f.mesh(new THREE.CylinderGeometry(4.5, 4.5, 4, 24).rotateX(Math.PI / 2), copper, 0, cy, z + 3);
-  f.mesh(new THREE.CylinderGeometry(2, 2, 6, 16).rotateX(Math.PI / 2), steel, 0, cy, z + 4);
-  for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; f.bulb(Math.cos(a) * (r + 1.3), cy + Math.sin(a) * (r + 1.3), z + 2.6); }
-  // pylons
-  for (const s of [-1, 1]) {
-    f.box(4, H + 8, 4, white(), s * (W / 2 - 2), 0, z);
-    f.mesh(new THREE.SphereGeometry(2.2, 12, 8), mat('#f3efe4', { roughness: 0.2 }), s * (W / 2 - 2), H + 10.2, z);
-    f.bulbLine(s * (W / 2 - 2), 1, z + 2.2, s * (W / 2 - 2), H + 8, z + 2.2, 1.2);
-    f.bulb(s * (W / 2 - 2), H + 10.2, z + 2.3);
-  }
-  sign(f, 'ELECTRICITY', W - 12, 2.6, 0, 17, z + 0.3, { fg: '#f2e5c0', bg: '#3b2a22', font: 'bold 100px Georgia, serif' });
-  // The dynamo idea carried through: field-magnet pole shoes hug the armature
-  // left and right, and brush rockers reach in to the commutator hub.
-  const iron = mat('#3f4a42', { metalness: 0.45, roughness: 0.5 });
-  for (const s of [-1, 1]) {
-    const shoe = new THREE.Mesh(new THREE.TorusGeometry(r + 2.4, 1.5, 8, 24, Math.PI * 0.42), iron);
-    shoe.position.set(0, cy, z + 2.2);
-    shoe.rotation.z = (s > 0 ? 0 : Math.PI) - Math.PI * 0.21;
-    f.add(shoe);
-    for (let i = -2; i <= 2; i++) {
-      const a = (s > 0 ? 0 : Math.PI) + i * 0.13;
-      f.mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.8, 12).rotateX(Math.PI / 2), copper, Math.cos(a) * (r + 2.4), cy + Math.sin(a) * (r + 2.4), z + 3.4);
+  const staff = white();
+  body(f, H - 8, mat('#b9806a'), mat('#8f8373'), 4);
+  const cy = 14.6, rDoor = 4.8, ta = 0.873; // arch centre height, doorway radius, horseshoe overrun below the centre (50 deg)
+  const jx = Math.cos(Math.PI + ta) * rDoor; // doorway jamb (negative x)
+  const arcPts = (r: number, a0: number, a1: number, n = 40, oy = cy) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * (i / n); return new THREE.Vector2(Math.cos(a) * r, oy + Math.sin(a) * r); });
+  // the front wall, pierced by the horseshoe doorway
+  const door = [new THREE.Vector2(jx, 0), ...arcPts(rDoor, Math.PI + ta, -ta), new THREE.Vector2(-jx, 0)];
+  f.mesh(pierced(W - 0.2, H - 8, [door], 2), staff, 0, 0, z);
+  f.box(rDoor * 2 + 0.4, cy + rDoor + 0.2, 0.3, dark(), 0, 0, z - 3.7);
+  // concentric bands, each stepped forward of the one inside it
+  const ring = (r0: number, r1: number, front: number, m: THREE.Material) => {
+    const pts = [...arcPts(r1, Math.PI + ta, -ta), ...arcPts(r0, -ta, Math.PI + ta)];
+    f.mesh(solidShape(pts, 1.2), m, 0, 0, z + front);
+  };
+  const bands: [number, number, number][] = [[rDoor, 5.6, 0.3], [5.6, 7.9, 0.6], [7.9, 8.4, 0.9], [8.4, 10.6, 1.0], [10.6, 11.4, 1.3]];
+  bands.forEach(([r0, r1, fr], i) => ring(r0, r1, fr, i % 2 ? trim() : staff));
+  // coffers in the two broad bands: dark sunk panels set radially
+  const coffer = mat('#5d574d', { roughness: 0.9 });
+  for (const [r0, r1, fr, n] of [[5.6, 7.9, 0.6, 30], [8.4, 10.6, 1.0, 40]] as const) {
+    const rm = (r0 + r1) / 2;
+    for (let i = 0; i <= n; i++) {
+      const a = -ta + (Math.PI + 2 * ta) * (i / n);
+      const m = new THREE.Mesh(new THREE.BoxGeometry((r1 - r0) * 0.62, ((Math.PI + 2 * ta) * rm / n) * 0.5, 0.2), coffer);
+      m.position.set(Math.cos(a) * rm, cy + Math.sin(a) * rm, z + fr + 0.02);
+      m.rotation.z = a;
+      f.add(m);
     }
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), steel);
-    arm.position.set(s * 3.2, cy - 5, z + 4.2);
-    arm.rotation.z = s * 0.7;
-    f.add(arm);
-    f.box(1.6, 1.2, 1.2, copper, s * 6, cy - 8.4, z + 4.2);
   }
-  // White-and-gold palace front below the armature: gold frame round the brick
-  // panel, a rusticated plinth, a pillared doorway with a lit fanlight, and tall
-  // arched windows either side of it outlined in bulbs.
-  f.box(W - 7, 0.8, 0.6, gold(), 0, 16.2, z + 0.3);
-  f.box(W - 7, 0.8, 0.6, gold(), 0, H - 6.4, z + 0.3);
-  f.box(W + 0.4, 1.4, 1.2, white(), 0, H - 7.4, z + 0.4);
-  for (let x = -W / 2 + 4; x <= W / 2 - 4; x += 1.6) f.box(0.7, 0.6, 0.5, white(), x, H - 8, z + 1.1);
-  for (let y = 0; y < 3.2; y += 1.05) f.box(W - 7.6, 0.9, 0.5, mat('#e4ddcd'), 0, y, z + 0.3);
-  for (const s of [-1, 1]) {
-    f.mesh(turned([[1.0, 0], [0.8, 0.6], [0.72, 1], [0.7, 12], [0.95, 12.6], [1.1, 13.2]], 16), white(), s * 8.6, 0, z + 0.9);
-    f.box(2.4, 0.8, 2.2, gold(), s * 8.6, 13.4, z + 0.9);
-    const wx = s * (W / 2 - 7.5);
-    arcade(f, { x: wx, width: 6.4, y: 3.2, height: 12, n: 1, archW: 4.2, archH: 9.5, z: z + 0.25, depth: 0.5, recess: 0.4, kind: 'round', wall: white(), back: mat('#2b3436', { metalness: 0.3, roughness: 0.25 }), bulbs: 1.0 });
-    f.box(4.6, 0.5, 0.9, gold(), wx, 3.2, z + 0.6);
-    for (const dx of [-1.2, 0, 1.2]) f.box(0.15, 9, 0.2, gold(), wx + dx, 3.4, z + 0.45);
+  // plinth blocks under the band ends, each with a carved cartouche
+  for (const sx of [-1, 1]) {
+    f.box(7.4, 6.4, 2.8, staff, sx * 8.1, 0, z + 0.4);
+    f.mesh(new THREE.TorusGeometry(1.1, 0.25, 6, 16), trim(), sx * 8.1, 3.6, z + 1.85);
+    f.mesh(new THREE.CircleGeometry(1.0, 16), mat('#e6dfcf'), sx * 8.1, 3.6, z + 1.82);
   }
-  f.box(4, 2.4, 1.6, white(), 0, 13.2, z + 0.5);
-  const fan = new THREE.Mesh(new THREE.CircleGeometry(6.2, 24, 0, Math.PI), new THREE.MeshStandardMaterial({ color: '#f4dfa0', emissive: '#d9a845', emissiveIntensity: 0.7, roughness: 0.3 }));
-  fan.position.set(0, 7, z + 0.05);
-  f.add(fan);
-  for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 6, 0.2), gold()); bar.position.set(Math.cos(a) * 3, 7 + Math.sin(a) * 3, z + 0.12); bar.rotation.z = a - Math.PI / 2; f.add(bar); }
-  f.box(12.6, 0.5, 0.4, gold(), 0, 6.8, z + 0.15);
-  f.box(0.3, 6.8, 0.3, gold(), 0, 0, z + 0.15);
+  // the segmental band of radiating rods over the arch
+  const tw = 7.5, inX = W / 2 - tw; // tower width, inner face of the towers
+  const segY = 18, crown = 33.5;
+  const yc = (crown * crown - segY * segY - inX * inX) / (2 * (crown - segY)), R = crown - yc;
+  const a0 = Math.atan2(segY - yc, inX);
+  const fan = [...arcPts(R, a0, Math.PI - a0, 40, yc), ...arcPts(11.4, Math.PI - 0.12, 0.12, 40)];
+  f.mesh(solidShape(fan, 0.8), mat('#6d6556', { roughness: 0.8 }), 0, 0, z + 0.6);
+  const rod = mat('#cfc6b2', { roughness: 0.6 });
+  for (let i = 0; i <= 70; i++) {
+    const a = 0.12 + (Math.PI - 0.24) * (i / 70);
+    const ox = 0, oyy = cy - yc, od = ox * Math.cos(a) + oyy * Math.sin(a);
+    const tEnd = -od + Math.sqrt(od * od - (oyy * oyy) + R * R) - 0.3;
+    const tStart = 11.6;
+    if (tEnd <= tStart + 0.3) continue;
+    const len = tEnd - tStart, mid = (tStart + tEnd) / 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.25), rod);
+    m.position.set(Math.cos(a) * mid, cy + Math.sin(a) * mid, z + 0.75 + (i % 2) * 0.12);
+    m.rotation.z = a;
+    f.add(m);
+  }
+  // moulding round the fan, garland swags hung along it, cartouche and urn on the crown
+  const mould = new THREE.Mesh(new THREE.TorusGeometry(R, 0.45, 6, 40, Math.PI - 2 * a0), staff);
+  mould.position.set(0, yc, z + 1.2);
+  mould.rotation.z = a0;
+  f.add(mould);
+  const leaf = mat('#d9d0bc');
+  for (let k = 0; k < 8; k++) {
+    const aA = a0 + (Math.PI - 2 * a0) * (k / 8), aB = a0 + (Math.PI - 2 * a0) * ((k + 1) / 8);
+    if (Math.abs((aA + aB) / 2 - Math.PI / 2) < 0.12) continue; // the cartouche sits here
+    for (let j = 0; j <= 8; j++) {
+      const u = j / 8, a = aA + (aB - aA) * u, sag = Math.sin(u * Math.PI) * 1.6;
+      f.sphere(0.42, leaf, Math.cos(a) * (R - sag), yc + Math.sin(a) * (R - sag), z + 1.6, 6);
+    }
+  }
+  const cart = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 10), staff);
+  cart.scale.set(1, 1.35, 0.4);
+  cart.position.set(0, crown - 0.6, z + 1.6);
+  f.add(cart);
+  f.box(5, 1.2, 1.6, staff, 0, crown + 1, z + 0.8);
+  f.mesh(turned([[0.01, 0], [1.4, 0], [1.6, 0.6], [0.7, 1.4], [0.8, 2], [1.8, 3.2], [1.9, 4.2], [1.2, 5], [0.6, 5.4], [0.01, 5.6]], 14), staff, 0, crown + 2.2, z + 0.8);
+  for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.225; const m = new THREE.Mesh(new THREE.ConeGeometry(0.22, 3, 5), leaf); m.position.set(Math.sin(a) * 1.2, crown + 9 + Math.cos(a) * 0.6, z + 0.8); m.rotation.z = -a; f.add(m); }
+  // the two towers: trellis panels below the cornice line, plain shafts, carved tops, pyramid caps
+  const lat = latticeMat();
+  for (const sx of [-1, 1]) {
+    const tx = sx * (W / 2 - tw / 2);
+    f.box(tw, H - 4, 8, staff, tx, 0, z - 3.5);
+    f.box(tw + 0.8, 1.2, 8.8, trim(), tx, 17, z - 3.5);
+    f.box(tw + 0.8, 1, 8.8, trim(), tx, 0, z - 3.5);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(tw - 1.6, 13), lat);
+    pane.position.set(tx, 9, z + 0.52);
+    f.add(pane);
+    f.box(0.6, 12, 0.4, staff, tx, 2.5, z + 0.6); // the scrolled pilaster strip in each panel
+    f.mesh(new THREE.TorusGeometry(0.7, 0.2, 6, 12), staff, tx - 0.6, 14.4, z + 0.7);
+    f.mesh(new THREE.TorusGeometry(0.7, 0.2, 6, 12), staff, tx + 0.6, 14.4, z + 0.7);
+    // carved top: a cartouche panel with festoons and scrolls at the corners
+    f.box(tw + 0.6, 1, 8.6, trim(), tx, H - 11, z - 3.5);
+    f.box(4, 2, 0.4, mat('#e6dfcf'), tx, H - 10, z + 0.6);
+    for (let j = 0; j <= 6; j++) { const u = j / 6; f.sphere(0.35, leaf, tx - 2.8 + u * 5.6, H - 6.6 - Math.sin(u * Math.PI) * 1.2, z + 0.75, 6); }
+    for (const cx of [-1, 1]) f.mesh(new THREE.TorusGeometry(0.8, 0.28, 6, 12), staff, tx + cx * (tw / 2 - 0.4), H - 5.6, z + 0.6);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry((tw + 0.8) / Math.SQRT2, 4.4, 4), mat('#d6cdb8'));
+    cap.rotation.y = Math.PI / 4;
+    cap.position.set(tx, H - 4 + 2.2, z - 3.5);
+    f.add(cap);
+    f.bulbLine(tx - sx * (tw / 2 - 0.3), 1, z + 0.6, tx - sx * (tw / 2 - 0.3), H - 5, z + 0.6, 1.6);
+    f.solid(tx, z - 3.5, tw, 8, 0, H);
+  }
+  // the walls between the towers and the arch: trellis too, under the cornice line
+  for (const sx of [-1, 1]) {
+    const px = sx * (inX - 1.1);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 10), lat);
+    pane.position.set(px, 7.6, z + 0.03);
+    f.add(pane);
+  }
+  f.box(W - 2 * tw, 1, 0.8, trim(), 0, H - 8, z);
+  // bulbs: on the door band, the crown band, and along the fan's edge
+  f.bulbPath(arcPts(rDoor + 0.4, Math.PI + ta, -ta, 30), z + 1.6, 1.0);
+  f.bulbPath(arcPts(11.1, Math.PI + ta, -ta, 50), z + 2.6, 1.2);
+  f.bulbPath(arcPts(R + 0.6, a0, Math.PI - a0, 50, yc), z + 1.8, 1.3);
   f.finish();
+}
+
+let latTex: THREE.Material | null = null;
+/** Staff trellis: a diamond lattice in relief, cream on a shadowed ground. */
+function latticeMat() {
+  if (latTex) return latTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#9d9585'; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = '#efe9dc'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64);
+  g.moveTo(32, -32); g.lineTo(96, 32); g.moveTo(-32, 32); g.lineTo(32, 96); g.moveTo(32, 96); g.lineTo(96, 32); g.moveTo(-32, 32); g.lineTo(32, -32); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 5);
+  latTex = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 });
+  return latTex;
 }
 
 // --- Office -------------------------------------------------------------------
