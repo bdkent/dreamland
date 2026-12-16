@@ -3,6 +3,7 @@ import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { makeFire } from './hotelfire';
+import { caryatid } from './caryatid';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
   addRock, bulbText, cartouche, figure, frustum, reliefText, rockMass, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
@@ -283,9 +284,17 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
         // caryatid with a basket on her head, on a pedestal
         const cx2 = x + s * (sw / 2 + 4.5);
         f.box(3.6, 4, 3, ochre, cx2, 0, z + 0.9);
-        f.mesh(statue(12, 'none', 'raised'), mat('#9d8a6e'), cx2, 4, z + 1);
-        f.mesh(new THREE.CylinderGeometry(2.6, 1.6, 2.2, 12), mat('#a08c66'), cx2, 17.4, z + 1);
-        for (let k = 0; k < 6; k++) f.sphere(0.7, mat('#b5703d'), cx2 + Math.cos(k) * 1.6, 19.6, z + 1 + Math.sin(k) * 1.2, 6);
+        const cy = caryatid(11.5);
+        const cm = new THREE.Mesh(cy.body, mat('#ffffff', { vertexColors: true, roughness: 0.75 }));
+        cm.position.set(cx2, 4, z + 0.9);
+        cm.castShadow = cm.receiveShadow = true;
+        cm.userData.dynamic = true; // keeps the painted vertex colours out of the merges
+        f.add(cm, true);
+        const tm = new THREE.Mesh(cy.tray, mat('#ffffff', { vertexColors: true, roughness: 0.7 }));
+        tm.position.copy(cm.position);
+        tm.castShadow = true;
+        tm.userData.dynamic = true;
+        f.add(tm, true);
         f.box(3, 7, 0.3, white(), x + s * (w / 2 - 2.5), 0, z + 0.05); // side door
         f.box(4, 5, 0.6, mat('#ece6d8'), x + s * (sw / 2 - 4), sy, z - 5.5, s * 0.5); // folding screen
       }
@@ -297,7 +306,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       f.box(1.6, 2.6, 0.2, mat('#efe3c4'), x, sy + 4, z - 9.2); // poster on the stage
       // frieze, cornice and the vulture
       f.box(w, 4.4, 0.3, band2, x, H - 5.6, z + 0.05);
-      for (let k = -w / 2 + 2; k < w / 2 - 1; k += 2.6) if (Math.abs(k) > 5) f.mesh(figure(3), mat('#6f5d44'), x + k, H - 5.3, z + 0.3);
+      for (let k = -w / 2 + 2; k < w / 2 - 1; k += 2.6) if (Math.abs(k) > 5) { const fc = caryatid(2.4, 44); f.mesh(fc.body, mat('#6f5d44'), x + k, H - 5.4, z + 0.2); f.mesh(fc.tray, mat('#6f5d44'), x + k, H - 5.4, z + 0.2); }
       f.box(w + 1.6, 1.4, 4, mat('#cfc4ae'), x, H - 1.2, z - 1.4);
       f.sphere(1.2, mat('#5d4a33'), x, H - 2.6, z + 0.6, 10);
       for (const s of [-1, 1]) {
