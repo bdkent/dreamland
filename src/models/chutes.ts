@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { ridersMesh, type Seat } from '../look/crowd';
 import { BuildCtx, box, labelSprite, mat } from '../kit';
-import { CHUTES, GOLD, LAGOON, STAFF_WHITE } from '../siteplan';
+import { CHUTES, GOLD, LAGOON, LAKE_WALK, STAFF_WHITE } from '../siteplan';
+import { eye, registerRide } from '../rides';
 
 // The double Shoot-the-Chutes.
 //
@@ -404,13 +405,32 @@ export function buildChutes(ctx: BuildCtx): Chutes {
   label.position.set(0, top + 85, szc);
   root.add(label);
 
+  // The visitor's boat is boat 0 (see src/rides.ts): a seat at the bow, ahead
+  // of the front bench, and a clock offset that brings it to the loading stage.
+  let off0 = 0;
+  const seat = eye(boats[0].group, 0, 4.4, -8.2);
+  const tripEnd = S.load + S.roll + S.slide + S.skim + S.rest;
+  registerRide({
+    id: 'chutes',
+    name: 'Shoot-the-Chutes',
+    note: 'Down the 96 ft slide and skipping across the lagoon.',
+    board: [{ x: 0, y: top, z: szc, r: 45 }],
+    stand: { x: laneX[0], y: top, z: zLoad + 14, yaw: 0 },
+    exit: { x: LAGOON.w / 2 + LAKE_WALK.offset + 4, y: LAKE_WALK.deckY, z: zEnd, yaw: Math.PI / 2 },
+    begin() { off0 = S.load - 2.5 - t; }, // the last moments of loading
+    seat() {
+      const p = (((t + off0) % cycle) + cycle) % cycle;
+      return p < tripEnd ? seat : null;
+    },
+  });
+
   place(0, 0);
   place(1, cycle / 2);
   return {
     label,
     update(dt: number) {
       t += dt;
-      place(0, t);
+      place(0, t + off0);
       place(1, t + cycle / 2);
     },
   };

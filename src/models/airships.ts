@@ -3,6 +3,7 @@ import { ridersMesh } from '../look/crowd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildCtx, mat } from '../kit';
 import { AIRSHIP, STAFF_WHITE } from '../siteplan';
+import { eye, registerRide } from '../rides';
 
 // The Air Ships (Maxim's captive flying machines, 1905), read from the
 // souvenir plate "The Air Ships" (p.56) and Staley's Views (1908) p.19:
@@ -246,7 +247,9 @@ export function buildAirships(ctx: BuildCtx) {
     const well = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.4, 1.9), iron);
     well.position.set(0, 2.15, 0);
     body.add(well);
-    body.add(ridersMesh([-1.5, 1.5].flatMap((px) => [-0.55, 0.55].map((pz) => ({ x: px, y: 2.0, z: pz, ry: Math.PI / 2, scale: 0.85 }))), i * 17 + 5));
+    // (car 0 keeps the front left place free for the visitor: see the ride below)
+    body.add(ridersMesh([-1.5, 1.5].flatMap((px) => [-0.55, 0.55].map((pz) => ({ x: px, y: 2.0, z: pz, ry: Math.PI / 2, scale: 0.85 })))
+      .filter((r) => i !== 0 || r.x < 0 || r.z > 0), i * 17 + 5));
     const cables = [-3.5, 3.5].map(() => {
       const c = new THREE.Mesh(cableGeo, cableMat);
       c.position.copy(tipV);
@@ -285,6 +288,18 @@ export function buildAirships(ctx: BuildCtx) {
   for (const c of cars) placeCar(c, 0);
 
   let t = 0;
+  // The visitor rides car 0 (see src/rides.ts), in the front of the open cockpit on top of the hull.
+  const seat = eye(cars[0].car, -0.55, 4.6, -1.5); // the free front place in the cockpit
+  registerRide({
+    id: 'airships',
+    name: 'The Air Ships',
+    note: 'Swinging out on the booms about 70 ft over the park.',
+    board: [{ x, y: 0, z, r: R_ST + 16 }, { x, y: DECK, z, r: R_ST + 4 }],
+    stand: { x: x + R_ST + 10, y: 0, z, yaw: Math.PI / 2 },
+    exit: { x: x + R_ST + 10, y: 0, z: z + 6, yaw: Math.PI / 2 },
+    begin() { t = 0; },
+    seat: () => (t % 120 < 100 ? seat : null),
+  });
   return {
     update(dt: number) {
       t += dt;

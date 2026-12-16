@@ -3,6 +3,7 @@ import { ridersMesh } from '../look/crowd';
 import { BuildCtx, extraFloors, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
+import { eye, registerRide } from '../rides';
 import { awning, band, bulbRect, dark, flag, gold, trim, white } from './common';
 import { bulbText, figure, signMat, statue, windowsMat } from './ornament';
 
@@ -376,12 +377,32 @@ function creationInterior(f: Frame, H: number, z0: number, z1: number, wall: THR
     }
   }
 
-  let t = 0;
+  // The visitor's boat is boat 0 (see src/rides.ts): it starts abreast of the
+  // door and goes once round the canal, the others keeping their spacing.
+  let t = 0, t0 = 0;
+  const SPEED = 2.4;
+  const seat = eye(boats[0], 0, 2.9, 3.6, Math.PI);
+  const out = f.w(W / 2 + 5, 0, dc), door = f.w(W / 2 - 4, 0, dc), inner = f.w(Rx - 8, 0, dc);
+  const yawIn = Math.atan2(out.x - door.x, out.z - door.z); // facing the door from the passage
+  registerRide({
+    id: 'creation',
+    name: 'Creation',
+    note: 'By boat round the canal, past the scenes of the centuries.',
+    board: [{ x: out.x, y: 0, z: out.z, r: 10 }, { x: inner.x, y: 0, z: inner.z, r: 22 }],
+    stand: { x: out.x, y: 0, z: out.z, yaw: yawIn },
+    exit: { x: out.x, y: 0, z: out.z, yaw: yawIn + Math.PI },
+    begin() {
+      t0 = t;
+      const s0 = THREE.MathUtils.clamp(dc - za, 0, zb - za) - t * SPEED;
+      boats.forEach((b, i) => { b.userData.s = s0 + (i / boats.length) * perim; });
+    },
+    seat: () => ((t - t0) * SPEED < perim - 4 ? seat : null),
+  });
   return {
     update(dt: number) {
       t += dt;
       for (const b of boats) {
-        const p = along(b.userData.s + t * 2.4);
+        const p = along(b.userData.s + t * SPEED);
         b.position.set(p.x, 0.3, p.z);
         b.rotation.y = p.a;
       }

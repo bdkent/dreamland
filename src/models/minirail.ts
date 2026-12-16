@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BuildCtx, mat } from '../kit';
 import { ridersMesh, type Seat } from '../look/crowd';
+import { eye, registerRide } from '../rides';
 
 // --- The Miniature Railway --------------------------------------------------------
 // "The smallest locomotive and train that carries passengers": a live-steam
@@ -268,7 +269,7 @@ export function buildMiniRail(ctx: BuildCtx) {
       if (wait <= 0) s += 0.5; // pull out past the stop
     } else if (toStation < 30) {
       v = Math.max(1.2, toStation * 0.3);
-      if (toStation < 0.3) { wait = 14; v = 0; s = stationS + LOCO_FRONT; }
+      if (toStation < 0.3) { wait = 14; v = 0; s = stationS + LOCO_FRONT; trip = false; }
     }
     s += v * dt;
     place(loco.group, s - 0.4);
@@ -280,6 +281,21 @@ export function buildMiniRail(ctx: BuildCtx) {
     loco.steam.scale.setScalar(0.6 + t * 1.8);
     (loco.steam.material as THREE.MeshStandardMaterial).opacity = 0.4 * (1 - t);
   };
+  // The last car runs empty: the visitor's seat (see src/rides.ts), on its front bench.
+  let trip = false;
+  const seat = eye(cars[cars.length - 1], 0, 3.9, 1.0, Math.PI);
+  at(stationS, p);
+  registerRide({
+    id: 'minirail',
+    name: 'The Miniature Railway',
+    note: 'Behind the little live-steam engine, once round the loop down the east walk.',
+    board: [{ x: p.x, y: 0, z: p.z - 20, r: 30 }],
+    stand: { x: p.x + 5, y: 0, z: p.z - 30, yaw: Math.PI / 2 },
+    exit: { x: p.x + 5, y: 0, z: p.z - 30, yaw: 0 },
+    begin() { s = stationS + LOCO_FRONT; wait = 3; trip = true; },
+    seat: () => (trip ? seat : null),
+  });
+
   update(0);
   return { update };
 }
