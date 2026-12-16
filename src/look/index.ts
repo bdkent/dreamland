@@ -193,8 +193,10 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       composer.render();
     },
     async settle() {
-      await lods;
+      await lodReady();
+      await new Promise((r) => setTimeout(r, 0)); // let the LOD job get queued
       flushIdle();
+      await lods;
     },
     setSize(w, h) {
       renderer.setSize(w, h);

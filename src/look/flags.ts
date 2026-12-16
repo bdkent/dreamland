@@ -19,16 +19,22 @@ export function buildFlags(root: THREE.Object3D, castShadows: boolean): Flags {
   const group = new THREE.Group();
   group.name = 'flags';
   root.updateMatrixWorld(true);
-  const targets: THREE.Mesh[] = [];
+  // World boxes of every pickable mesh, so each probe only tests the few meshes right under it.
+  const targets: { mesh: THREE.Mesh; box: THREE.Box3 }[] = [];
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !m.userData.noPick) targets.push(m);
+    if (m.isMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !m.userData.noPick) {
+      targets.push({ mesh: m, box: new THREE.Box3().setFromObject(m) });
+    }
   });
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
+  const under: THREE.Mesh[] = [];
   const topAt = (x: number, z: number) => {
     ray.set(new THREE.Vector3(x, 700, z), down);
-    const hit = ray.intersectObjects(targets, false)[0];
+    under.length = 0;
+    for (const t of targets) if (x >= t.box.min.x && x <= t.box.max.x && z >= t.box.min.z && z <= t.box.max.z) under.push(t.mesh);
+    const hit = ray.intersectObjects(under, false)[0];
     return hit ? hit.point.y : 0;
   };
 

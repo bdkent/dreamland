@@ -14,6 +14,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
 npm run build:single   # one self-contained HTML file in dist-single/
+npm run perf       # draw-call and triangle budget check (docs/performance.md)
 ```
 
 ## Controls
@@ -44,6 +45,7 @@ On a phone or tablet: double-tap any spot to walk there, drag to look around, or
   - `water.ts`: the lake is a mirror (the tower and every bulb reflected), the ocean reflects the sky and has surf running up the beach.
   - `crowd.ts`, `boats.ts`, `flags.ts`: about 1,400 people in 1906 dress (450 on phones), the two Chutes boats running their full cycle with spray, and the 45-star flag of 1906 on every roof.
   - `batch.ts`: merges static meshes per material and map cell, which cuts draw calls about five-fold. **If a module animates something, set `userData.dynamic = true` on it** (or a parent) so it is not merged.
+  - `lod.ts`, `adaptive.ts`, `idle.ts`: automatic level of detail for the merged world, adaptive resolution, and work deferred until after the first frame. See [docs/performance.md](docs/performance.md) for the budget (`npm run perf`) and rules of thumb.
   - `quality.ts`: phones get smaller shadow maps, a cheaper lake reflection, fewer people and half-resolution bloom. Force a tier with `?quality=low` or `?quality=high`.
 
 Positions are still estimates. The next step is tracing building footprints from the 1907 Hyde and Bromley atlas plates and checking sightlines against period photographs.

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 // Level of detail for the batched static world (see batch.ts). Each merged
@@ -30,7 +29,7 @@ export function makeLod(mesh: THREE.Mesh): number {
   const src = mesh.geometry;
   const tris = (src.index ? src.index.count : src.attributes.position.count) / 3;
   if (tris < MIN_TRIS) return 0;
-  const geo = src.index ? src : mergeVertices(src, 1e-4);
+  const geo = src.index ? src : weld(src);
   const pos = geo.attributes.position.array as Float32Array;
   const index = new Uint32Array(geo.index!.array);
   geo.computeBoundingSphere();
@@ -80,6 +79,68 @@ function copyFlags(from: THREE.Mesh, to: THREE.Mesh, center: THREE.Vector3) {
   to.position.copy(center).negate();
   to.updateMatrix();
   to.matrixAutoUpdate = false;
+}
+
+/**
+ * Index a non-indexed geometry, sharing vertices whose position, normal and uv
+ * all match. Like BufferGeometryUtils.mergeVertices, but hashes numbers instead
+ * of building strings, which makes it many times faster on the big batches.
+ */
+function weld(src: THREE.BufferGeometry) {
+  const names = ['position', 'normal', 'uv'].filter((n) => src.attributes[n]);
+  const arrays = names.map((n) => src.attributes[n].array as Float32Array);
+  const sizes = names.map((n) => src.attributes[n].itemSize);
+  const width = sizes.reduce((a, b) => a + b, 0);
+  const count = src.attributes.position.count;
+  const q = new Int32Array(width);
+  const table = new Map<number, number[]>();
+  const out = new Float32Array(count * width); // packed unique vertices
+  const keys = new Int32Array(count * width);
+  const index = new Uint32Array(count);
+  let unique = 0;
+  for (let i = 0; i < count; i++) {
+    let k = 0, h = 2166136261;
+    for (let a = 0; a < arrays.length; a++) {
+      const arr = arrays[a], sz = sizes[a];
+      for (let c = 0; c < sz; c++, k++) {
+        q[k] = Math.round(arr[i * sz + c] * 1e4);
+        h = Math.imul(h ^ q[k], 16777619);
+      }
+    }
+    let list = table.get(h);
+    let found = -1;
+    if (list) {
+      for (const u of list) {
+        let same = true;
+        for (let c = 0; c < width; c++) if (keys[u * width + c] !== q[c]) { same = false; break; }
+        if (same) { found = u; break; }
+      }
+    } else {
+      table.set(h, (list = []));
+    }
+    if (found < 0) {
+      found = unique++;
+      list.push(found);
+      keys.set(q, found * width);
+      let o = found * width;
+      for (let a = 0; a < arrays.length; a++) {
+        const arr = arrays[a], sz = sizes[a];
+        for (let c = 0; c < sz; c++) out[o++] = arr[i * sz + c];
+      }
+    }
+    index[i] = found;
+  }
+  const geo = new THREE.BufferGeometry();
+  let off = 0;
+  names.forEach((n, a) => {
+    const sz = sizes[a];
+    const arr = new Float32Array(unique * sz);
+    for (let u = 0; u < unique; u++) for (let c = 0; c < sz; c++) arr[u * sz + c] = out[u * width + off + c];
+    geo.setAttribute(n, new THREE.BufferAttribute(arr, sz));
+    off += sz;
+  });
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  return geo;
 }
 
 /** Wait for the simplifier's WebAssembly to load. */

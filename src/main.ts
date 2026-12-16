@@ -395,8 +395,11 @@ if (params.has('static')) {
   };
   frame(0);
 } else {
-  renderer.setAnimationLoop((now) => {
+  // Compile the shaders in parallel where the browser can (KHR_parallel_shader_compile)
+  // instead of stalling on each one in the first frame.
+  const loop = () => renderer.setAnimationLoop((now) => {
     timer.update(now);
     frame(Math.min(timer.getDelta(), 0.1));
   });
+  renderer.compileAsync(scene, camera).then(loop, loop);
 }
