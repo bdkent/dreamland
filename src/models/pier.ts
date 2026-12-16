@@ -64,12 +64,24 @@ export function buildBallroom(ctx: BuildCtx, b: Block) {
     }
   };
   const g = glass();
+  // glazing bars: a centre mullion and two transoms (the arch heads hide their ends)
+  const sash = mat('#efe9dc');
   panes(D, long.n, (u, y, h, w) => {
-    for (const s of [-1, 1]) f.box(0.2, h, w, g, s * (W / 2 - t - 0.3), y, u);
+    for (const s of [-1, 1]) {
+      const x = s * (W / 2 - t - 0.3);
+      f.box(0.2, h, w, g, x, y, u);
+      f.box(0.2, h, 0.25, sash, x + s * 0.15, y, u);
+      for (const k of [0.33, 0.66]) f.box(0.2, 0.25, w, sash, x + s * 0.15, y + h * k, u);
+    }
   });
   panes(W, front.n, (u, y, h, w) => {
+    const bars = (zz: number, dz: number) => {
+      f.box(0.25, h, 0.2, sash, u, y, zz + dz);
+      for (const k of [0.33, 0.66]) f.box(w, 0.25, 0.2, sash, u, y + h * k, zz + dz);
+    };
     f.box(w, h, 0.2, g, u, y, -z + t + 0.3);
-    if (Math.abs(u) >= doorW) f.box(w, h, 0.2, g, u, y, z - t - 0.3);
+    bars(-z + t + 0.3, -0.15);
+    if (Math.abs(u) >= doorW) { f.box(w, h, 0.2, g, u, y, z - t - 0.3); bars(z - t - 0.3, 0.15); }
   });
   // colliders: the walls, leaving the door open
   f.solid(-W / 2 + t / 2, 0, t, D, 0, H);
@@ -248,8 +260,17 @@ export function buildRestaurant(ctx: BuildCtx, b: Block) {
     }
     f.box(1, 3, D - 4, white(), s * (W / 2 - 1), 0, 0);
     for (let zz = -z + 12; zz < z - 8; zz += 14) {
-      f.cyl(2, 2, 2.6, white(), s * (W / 2 - 7), 0, zz, 10); // tables
-      f.solid(s * (W / 2 - 7), zz, 4, 4, 0, 3);
+      // round tables in white cloths on the veranda, a bentwood chair either side
+      const tx = s * (W / 2 - 7);
+      f.cyl(0.25, 0.6, 2.4, mat('#3a2e24'), tx, 0, zz, 8);
+      f.cyl(1.9, 1.9, 0.12, mat('#f3efe6'), tx, 2.4, zz, 16);
+      f.cyl(1.95, 2.05, 0.7, mat('#f3efe6'), tx, 1.75, zz, 16);
+      for (const dz of [-2.6, 2.6]) {
+        f.box(1.3, 0.15, 1.3, mat('#4a3426'), tx, 1.5, zz + dz);
+        for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) f.box(0.12, 1.5, 0.12, mat('#4a3426'), tx + lx, 0, zz + dz + lz);
+        f.box(1.2, 1.4, 0.12, mat('#4a3426'), tx, 1.65, zz + dz + Math.sign(dz) * 0.6);
+      }
+      f.solid(tx, zz, 4, 7, 0, 3);
     }
     f.bulbLine(s * (W / 2 + 0.4), H - 0.4, -z, s * (W / 2 + 0.4), H - 0.4, z, 2);
   }
@@ -292,7 +313,14 @@ function diningRoom(f: Frame, w: number, d: number, h: number) {
   for (const s of [-1, 1]) {
     f.box(t, h, d, clap, s * (w / 2 - t / 2), 0, 0);
     f.box(0.1, h, d - 1, inner, s * (w / 2 - t - 0.06), 0, 0);
-    for (let z = zb + 6; z < zf - 4; z += 6) f.box(0.12, 6.5, 4.4, glass, s * (w / 2 - t - 0.13), 6, z);
+    for (let z = zb + 6; z < zf - 4; z += 6) {
+      f.box(0.12, 6.5, 4.4, glass, s * (w / 2 - t - 0.13), 6, z);
+      // the same windows seen from the veranda: sash glass in white frames
+      f.box(0.2, 7.3, 5.2, white(), s * (w / 2 + 0.05), 5.6, z);
+      f.box(0.12, 6.5, 4.4, mat('#3a4448', { metalness: 0.3, roughness: 0.2 }), s * (w / 2 + 0.17), 6, z);
+      f.box(0.16, 0.25, 4.4, white(), s * (w / 2 + 0.2), 9.1, z);
+      f.box(0.16, 6.5, 0.2, white(), s * (w / 2 + 0.2), 6, z);
+    }
     f.box(0.4, 0.5, d - 1, timber, s * (w / 2 - t - 0.3), 5.6, 0);
     f.solid(s * (w / 2 - t / 2), 0, t + 0.6, d, 0, h);
   }
