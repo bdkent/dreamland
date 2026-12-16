@@ -547,12 +547,21 @@ function stormMural() {
       for (let x = 0; x < Wd; x++) {
         const n = fbm(x / 70, y / 45);
         const lit = Math.max(0, fbm(x / 70 + 0.15, y / 45 - 0.2) - n) * 6;
-        let v = 175 + n * 80 + lit * 50 - (y / Ht) * 20;
-        v = Math.max(120, Math.min(250, v));
-        // a fire glow low down toward the north (right-hand) end
-        const fire = Math.max(0, (x / Wd - 0.55) * 2) * Math.max(0, (y / Ht - 0.45) * 2) * fbm(x / 30, y / 20);
+        // p.69 reads much darker than plain staff: a painted storm over the whole front
+        let v = 128 + n * 95 + lit * 55 - (y / Ht) * 25;
+        v = Math.max(80, Math.min(235, v));
+        // tongues of fire licking up the wall over the north (right-hand) end and
+        // between the two arches: streaked noise, stretched upward, hottest low down
+        const zone = Math.max(0, Math.min(1, (x / Wd - 0.5) * 3)) + Math.max(0, 1 - Math.abs(x / Wd - 0.42) * 12) * 0.7;
+        const yy = y / Ht; // 0 at the top, 1 at the foot of the wall
+        const tongue = fbm(x / 22, y / 30 + Math.sin(x / 40) * 0.6) * 0.8 + yy * 0.55;
+        const flame = Math.max(0, Math.min(1, (tongue - 0.78) * 5)) * zone;
         const i = (y * Wd + x) * 4;
-        img.data[i] = Math.min(255, v + fire * 120); img.data[i + 1] = Math.min(255, v * 0.97 + fire * 40); img.data[i + 2] = v * 0.92 - fire * 30; img.data[i + 3] = 255;
+        // yellow at the roots, through orange to a dull red at the tips, edged in soot
+        const fr = 200 + 50 * yy, fg = 60 + 150 * Math.pow(flame, 1.5) * yy, fb = 30;
+        const soot = Math.max(0, Math.min(1, (tongue - 0.7) * 10)) * zone * (1 - flame) * 0.5;
+        const r = (v * (1 - flame) + flame * fr) * (1 - soot), gg = (v * 0.97 * (1 - flame) + flame * fg) * (1 - soot), bb = (v * 0.92 * (1 - flame) + flame * fb) * (1 - soot);
+        img.data[i] = Math.min(255, r); img.data[i + 1] = Math.min(255, gg); img.data[i + 2] = Math.min(255, bb); img.data[i + 3] = 255;
       }
     }
     g.putImageData(img, 0, 0);
