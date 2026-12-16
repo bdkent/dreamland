@@ -6,7 +6,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { sign } from './eastside';
-import { figure, gableRoof, pointedArch, reliefText, seatedLion, spire, statue, tiled, turned } from './ornament';
+import { figure, gableRoof, pierced, pointedArch, reliefText, seatedLion, spire, statue, tiled, turned } from './ornament';
 
 // The north row, between Surf Avenue and the tower: Bostock's Arena, the Baby
 // Incubators and Our Boys in Blue.
@@ -1059,31 +1059,76 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   f.box(W - 6, H, D - 6, blue, 0, 0, -3);
   f.mesh(gableRoof(D - 6, W - 6, 10), mat('#8a8578'), 0, H, -3, Math.PI / 2);
   f.solid(0, 0, W, D, 0, H + 12);
-  // front wall with a pointed gate
-  arcade(f, { width: W - 14, y: 0, height: H + 4, n: 1, archW: 13, archH: 20, z, depth: 3, recess: 2.5, kind: 'pointed', wall: blue, back: dark(), bulbs: 1.3 });
-  for (let x = -W / 2 + 8; x <= W / 2 - 8; x += 3.4) f.box(2, 3, 3, blue, x, H + 4, z - 1.5);
-  band(f, W - 14, H + 2.6, z, white(), 1.4, 2.4);
-  const gate = pointedArch(17, 25, 0, 0);
-  f.bulbPath(gate.slice(1, -1), z + 0.6, 1.3);
-  // round towers with crenellations and conical caps
-  for (const s of [-1, 1]) {
-    const tx = s * (W / 2 - 6);
-    f.cyl(6, 6.4, H + 14, blue, tx, 0, z - 6, 20);
-    f.cyl(7, 6.4, 2.4, white(), tx, H + 14, z - 6, 20);
-    for (let a = 0; a < 10; a++) f.box(2, 3, 1.6, blue, tx + Math.cos((a / 10) * Math.PI * 2) * 6.5, H + 16.4, z - 6 + Math.sin((a / 10) * Math.PI * 2) * 6.5, -(a / 10) * Math.PI * 2);
-    f.mesh(spire(5, 12, 16), blueDark, tx, H + 16.4, z - 6);
-    for (let y = 8; y < H + 10; y += 9) f.box(1, 3.6, 0.5, dark(), tx, y, z + 0.3);
-    f.bulbLine(tx, H + 16.6, z + 0.6, tx, H + 28.4, z - 6, 1.3);
-    flag(f, tx, H + 28.4, z - 6, 8, '#b8322a');
-    f.solid(tx, z - 6, 13, 13, 0, H + 30);
+  // The front, from the 1904 photograph "Our Boys in Blue" (scit1904-fortress):
+  // a plain fortress wall with a tall pointed gate at the left, small pointed
+  // doors and bills along it, a big framed picture board and the banner NATION'S
+  // GREAT MILITARY SENSATION; over it, right of centre, one great round tower
+  // with a corbelled parapet and crenels, lettered OUR BOYS IN BLUE CO.; a small
+  // crenellated bartizan with a cannon to its left and a slim spired turret to
+  // its right. Cannon muzzles poke from the tower.
+  const fwH = 22, gx = -W / 2 + 10;
+  const gateArch = pointedArch(8, 17, gx, 0);
+  const holes = [gateArch, pointedArch(3.2, 7, -6, 0), pointedArch(3.2, 7, 10.5, 0), pointedArch(3.4, 8, W / 2 - 4.5, 0)];
+  f.mesh(pierced(W, fwH, holes, 2), blue, 0, 0, z);
+  f.box(W - 1, fwH - 0.5, 0.3, dark(), 0, 0, z - 2.3); // dark behind the openings
+  for (const [x, w2, h2] of [[gx, 8, 17], [-6, 3.2, 7], [10.5, 3.2, 7], [W / 2 - 4.5, 3.4, 8]] as const) {
+    f.bulbPath(pointedArch(w2 + 1, h2 + 0.6, x, 0).slice(1, -1), z + 0.3, 1.3);
   }
-  // a central square keep behind the gate
-  f.box(14, H + 22, 14, blue, 0, 0, z - 14);
-  for (let k = -6; k <= 6; k += 3) for (const [dx, dz] of [[k, 7], [k, -7], [7, k], [-7, k]]) f.box(1.8, 2.6, 1.8, blue, dx, H + 22, z - 14 + dz);
-  flag(f, 0, H + 22, z - 14, 16, '#e9e4d4');
-  sign(f, 'OUR BOYS IN BLUE', W - 16, 3.2, 0, H - 4, z + 0.2, { bg: '#e9e4d4', fg: '#2a3c6b', font: 'bold 70px Georgia, serif' });
-  f.mesh(figure(6), white(), -10, H + 6.6, z - 1.5);
-  f.mesh(figure(6), white(), 10, H + 6.6, z - 1.5);
+  sign(f, 'OUR BOYS IN BLUE', 6.4, 2.4, gx, 11, z - 1.9, { bg: '#e9e4d4', fg: '#2a3c6b', font: 'bold 120px Georgia, serif' });
+  // corbel table and a low parapet along the wall top
+  for (let x = -W / 2 + 1; x < W / 2; x += 1.6) f.box(0.8, 1, 0.9, blue, x, fwH - 1.6, z + 0.4);
+  f.box(W, 1.4, 1.4, blue, 0, fwH - 0.6, z - 0.1);
+  for (let x = -W / 2 + 1; x < W / 2 - 1; x += 3) if (Math.abs(x - 4) > 9) f.box(1.8, 2.4, 1.2, blue, x, fwH + 0.8, z - 0.2);
+  // bills along the wall and the banner
+  const bills = ['U.S. NAVY', 'BLUEJACKETS', 'U.S. ARMY'].map((t, i) => new THREE.MeshStandardMaterial({ map: navyPoster(t, i), roughness: 0.8 }));
+  for (const [x, k] of [[-10, 0], [-2, 1], [1.5, 2], [14, 0], [19, 1]] as const) {
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.4), bills[k]);
+    pm.position.set(x, 4.4, z + 0.05);
+    f.add(pm);
+  }
+  sign(f, "NATION'S GREAT MILITARY SENSATION", 30, 1.8, 1, 8.6, z + 0.06, { fg: '#e9e4d4', font: 'bold 70px Georgia, serif' });
+  // the great round tower
+  const tx = 4, tz = z - 6, tr = 9.5, tH = 50;
+  f.cyl(tr, tr, tH, blue, tx, 0, tz, 32);
+  for (let a = 0; a < 28; a++) { const ang = (a / 28) * Math.PI * 2; f.box(1, 1.6, 1.2, blue, tx + Math.cos(ang) * (tr + 0.3), tH - 6, tz + Math.sin(ang) * (tr + 0.3), -ang); }
+  f.cyl(tr + 1.1, tr + 1.1, 4.4, blue, tx, tH - 4.4, tz, 32);
+  for (let a = 0; a < 16; a++) { const ang = (a / 16) * Math.PI * 2; f.box(2.4, 3, 1.4, blue, tx + Math.cos(ang) * (tr + 0.6), tH, tz + Math.sin(ang) * (tr + 0.6), -ang + Math.PI / 2); }
+  f.solid(tx, tz, 2 * tr + 2, 2 * tr + 2, 0, tH + 3);
+  const tf = tz + tr + 0.15; // front face of the tower
+  sign(f, 'OUR', 5, 2.2, tx, 36, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
+  sign(f, 'BOYS IN BLUE', 12, 2.4, tx, 32.8, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
+  sign(f, 'CO.', 4, 2, tx, 30, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
+  f.box(11, 8.4, 0.4, mat('#e9e4d4'), tx, 13, tf - 0.2); // the big picture board
+  const scene = new THREE.Mesh(new THREE.PlaneGeometry(10, 7.6), new THREE.MeshStandardMaterial({ map: navyPoster('THE FLEET', 3), roughness: 0.8 }));
+  scene.position.set(tx, 17.2, tf + 0.02);
+  f.add(scene);
+  const iron = mat('#24272a', { metalness: 0.6, roughness: 0.4 });
+  for (const [cx2, cy2, ang] of [[tx - 4.5, 38, -0.5], [tx + 5.5, 41, 0.4]] as const) {
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 5, 10).rotateX(Math.PI / 2), iron);
+    gun.position.set(cx2, cy2, tf + 1.2);
+    gun.rotation.y = ang;
+    f.add(gun);
+  }
+  // the bartizan on the left, with its own cannon
+  const bx = tx - tr - 2.6, bz = z - 1.5;
+  f.mesh(new THREE.ConeGeometry(2.8, 3.4, 16).rotateX(Math.PI), blue, bx, fwH + 6.3, bz);
+  f.cyl(2.8, 2.8, 6, blue, bx, fwH + 8, bz, 16);
+  for (let a = 0; a < 8; a++) { const ang = (a / 8) * Math.PI * 2; f.box(1.2, 1.6, 0.8, blue, bx + Math.cos(ang) * 2.7, fwH + 14, bz + Math.sin(ang) * 2.7, -ang + Math.PI / 2); }
+  const gun2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 4.4, 10).rotateX(Math.PI / 2), iron);
+  gun2.position.set(bx - 1, fwH + 11, bz + 3);
+  gun2.rotation.y = -0.4;
+  f.add(gun2);
+  // the slim spired turret to the right
+  const sx2 = tx + tr + 1.6;
+  f.cyl(2.3, 2.3, 34, blue, sx2, fwH, z - 2.6, 8);
+  f.cyl(2.9, 2.6, 2, blue, sx2, fwH + 20, z - 2.6, 8);
+  for (let y = fwH + 4; y < fwH + 30; y += 7) f.box(0.5, 3, 0.3, dark(), sx2, y, z - 2.6 + 2.25);
+  f.mesh(spire(2.6, 14, 8), blueDark, sx2, fwH + 34, z - 2.6);
+  f.cyl(0.12, 0.12, 4, iron, sx2, fwH + 48, z - 2.6, 4);
+  flag(f, tx, tH + 3, tz, 10, '#e9e4d4');
+  // tall narrow dark panels on the right part of the front
+  for (const x of [W / 2 - 8.5, W / 2 - 1.5]) f.box(1.6, 12, 0.3, dark(), x, 7, z + 0.05);
+  f.bulbLine(-W / 2, fwH + 0.2, z + 0.8, W / 2, fwH + 0.2, z + 0.8, 1.6);
   // The long flanks face the walks, so they get the same fort treatment as the
   // front: a white string course, crenels, buttress turrets, arrow slits and
   // recruiting-style posters between the turrets (posters are a guess).
