@@ -52,10 +52,12 @@ export const sph = (px: number, py: number, pz: number, c: V3, r: number) => Mat
 
 /**
  * Meshes `sdf` inside the cube centred on `c` with half-size `half`, at `res`
- * voxels a side. `inBox` culls blocks that cannot hold any surface. The
+ * voxels a side. `inBox` culls blocks that cannot hold any surface, and a
+ * block is skipped when its centre lies more than `margin` (ft) beyond the
+ * reach of the block: raise it for fields that badly overstate distance. The
  * mesh is welded and given `smooth` rounds of Taubin smoothing.
  */
-export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3, half: number, res: number, inBox: (x: number, y: number, z: number) => boolean = () => true, smooth = 4) {
+export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3, half: number, res: number, inBox: (x: number, y: number, z: number) => boolean = () => true, smooth = 4, margin = 1.0) {
   const mc = new MarchingCubes(res, new THREE.MeshBasicMaterial(), false, false, 700000);
   mc.isolation = 0;
   const f = mc.field as Float32Array;
@@ -64,7 +66,7 @@ export function meshSDF(sdf: (x: number, y: number, z: number) => number, c: V3,
   const h = half / hs;
   const co = (i: number) => ((i - hs) / hs) * half;
   const B = 4;
-  const skip = Math.sqrt(3) * (B / 2) * h + 1.0;
+  const skip = Math.sqrt(3) * (B / 2) * h + margin;
   for (let k0 = 1; k0 < n - 1; k0 += B) {
     for (let j0 = 1; j0 < n - 1; j0 += B) {
       for (let i0 = 1; i0 < n - 1; i0 += B) {
