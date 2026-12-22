@@ -8,10 +8,13 @@ import { buildMiniRail } from './models/minirail';
 import { buildWalkFurniture } from './models/furniture';
 import { buildPlacards } from './interiors';
 import { buildChutes } from './models/chutes';
+import { buildForecourt } from './models/forecourt';
+import { buildPiers } from './models/piers';
+import { buildTown } from './models/town';
 import { seatedLion } from './models/ornament';
 import { buildLakeWalk } from './models/lakewalk';
 import {
-  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, IRON_PIER, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
+  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
   TOWER, surfZ,
 } from './siteplan';
 
@@ -88,8 +91,8 @@ export function buildWorld(): World {
   surf.rotation.y = -SURF.angle;
   root.add(surf);
   surf.add(plane(1800, SURF.width, road, 0, 0.06, -SURF.width / 2));
-  const rail = mat('#3b3a37', { metalness: 0.6, roughness: 0.4 });
-  for (const z of [-28, -23, -47, -42]) surf.add(box(1800, 0.3, 0.4, rail, 0, 0.06, z));
+  const rail = mat('#4a4844', { metalness: 0.2, roughness: 0.7 });
+  for (const z of [-28, -23, -47, -42]) surf.add(box(1800, 0.09, 0.3, rail, 0, 0.06, z));
 
   // Ocean
   const ocean = new THREE.Mesh(
@@ -292,77 +295,18 @@ export function buildWorld(): World {
   labels.push({ sprite: chutes.label, block: null });
   animated.push(chutes.update);
 
-  // --- Iron pier ------------------------------------------------------------
+  // --- Piers: the ballroom's deck, the Leap-Frog Railway, the Iron Pier: src/models/piers.ts
+  animated.push(buildPiers(ctx).update);
   {
-    const { x, z1, w, deckY, rampX, rampZ0, rampZ1 } = PIER;
-    const deck = mat('#a38a68', { roughness: 0.9 });
-    deck.userData.surface = 'planks';
-    root.add(box(w, 1.5, z1 - rampZ1, deck, x, deckY - 1.5, (rampZ1 + z1) / 2));
-    // Lower-deck arcades ("Dreamland's Bowery"), shown as a screen of posts
-    for (let z = rampZ1 + 10; z < z1; z += 20) {
-      for (const sx of [-w / 2 + 1, w / 2 - 1]) root.add(box(1.5, deckY + 1, 1.5, mat('#6b5a44'), x + sx, -2, z));
-    }
-    // Ramp up from the beach
-    const rampLen = Math.hypot(rampZ1 - rampZ0, deckY);
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(40, 1.5, rampLen), deck);
-    ramp.position.set(rampX, deckY / 2 - 0.75, (rampZ0 + rampZ1) / 2);
-    ramp.rotation.x = -Math.atan2(deckY, rampZ1 - rampZ0);
-    ramp.receiveShadow = true;
-    root.add(ramp);
-    // Railings
-    for (const sx of [-w / 2, w / 2]) {
-      root.add(box(0.6, 3.5, z1 - rampZ1, white, x + sx, deckY, (rampZ1 + z1) / 2));
-      bulbs.line({ x: x + sx, y: deckY + 3.6, z: rampZ1 }, { x: x + sx, y: deckY + 3.6, z: z1 }, 4);
-    }
-    // Leap-Frog Railway trestle, east of the Chutes
-    const lx = LEAPFROG.x, lz0 = LEAPFROG.z0, lz1 = LEAPFROG.z1;
-    root.add(box(14, 1.5, lz1 - lz0, deck, lx, 20, (lz0 + lz1) / 2));
-    for (let z = lz0 + 15; z < lz1; z += 30) root.add(box(1.5, 21, 1.5, mat('#6b5a44'), lx, -1, z));
-    bulbs.line({ x: lx - 7, y: 22, z: lz0 }, { x: lx - 7, y: 22, z: lz1 }, 4);
-    bulbs.line({ x: lx + 7, y: 22, z: lz0 }, { x: lx + 7, y: 22, z: lz1 }, 4);
-    // The Iron Pier next door (not part of Dreamland)
-    const ip = IRON_PIER;
-    root.add(box(ip.w, 1.5, ip.z1 - ip.z0, mat('#8a7a62'), ip.x, 12, (ip.z0 + ip.z1) / 2));
-    for (let z = ip.z0 + 15; z < ip.z1; z += 30) {
-      for (const sx of [-1, 1]) root.add(box(1.5, 13, 1.5, mat('#6b5a44'), ip.x + sx * (ip.w / 2 - 2), -1, z));
-    }
     const lab = labelSprite('Leap-Frog Railway', '1905');
-    lab.position.set(lx, 50, (lz0 + lz1) / 2);
+    lab.position.set(LEAPFROG.x, 64, (LEAPFROG.z0 + LEAPFROG.z1) / 2);
     root.add(lab);
     labels.push({ sprite: lab, block: null });
   }
 
-  // --- Neighbors (context only, not modeled) -------------------------------
-  {
-    const m = mat('#a7a196');
-    noGlow.add(m);
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // Across Surf Avenue
-    for (let x = -800; x < 800; x += 45) {
-      const h = 18 + rnd() * 30;
-      const b = box(40, h, 50, m, x, 0, -SURF.width - 40);
-      surf.add(b);
-      const L = SURF.width + 40;
-      const wx = SURF.x + x * Math.cos(SURF.angle) + L * Math.sin(SURF.angle), wz = SURF.z + x * Math.sin(SURF.angle) - L * Math.cos(SURF.angle);
-      solid(wx, wz, 44, 54, 0, h);
-    }
-    // Hotels and shops on the Surf Avenue lots in front of the park's northwest corner
-    for (let x = PARK.west + 20; x < 40; x += 42) {
-      const h = 22 + rnd() * 18;
-      const z = surfZ(x) + 22;
-      root.add(box(38, h, 36, m, x, 0, z));
-      solid(x, z, 38, 36, 0, h);
-    }
-    // Neighbors to the west (Feltman's, the Ziz coaster, baths) and east (Balmer's, W. 5th St.)
-    for (const [x0, w] of [[PARK.west - 75, 110], [PARK.east + 70, 90]]) {
-      for (let z = 60; z < 840; z += 60) {
-        const h = 14 + rnd() * 24;
-        root.add(box(w, h, 50, m, x0, 0, z));
-        solid(x0, z, w, 50, 0, h);
-      }
-    }
-  }
+  // --- Surf Avenue, the neighbors and the town beyond (context, not Dreamland) -
+  const town = buildTown(ctx, surf);
+  buildForecourt(ctx, surf);
 
   root.add(balusters.build(mat(STAFF_WHITE)));
 
@@ -440,6 +384,7 @@ export function buildWorld(): World {
     sun.visible = !night;
     for (const l of nightLights) l.visible = night;
     airships.setNight(night);
+    town.setNight(night);
     for (const m of nightTinted) {
       if (m === gold || noGlow.has(m)) continue;
       m.emissive.copy(night ? nightEmissive : new THREE.Color(0));

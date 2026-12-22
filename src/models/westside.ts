@@ -7,7 +7,7 @@ import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white 
 import { bulbWord, sign } from './eastside';
 import { glow, lit, panelDoors } from './interior';
 import { closedCurtain, lobby } from './lobby';
-import { addRock, figure, gableRoof, hipRoof, pierced, ribbedGlobe, rockMass, roundArch, scenery, solidShape, spire, tiled, turned, windowsMat } from './ornament';
+import { RockRange, figure, gableRoof, hipRoof, pierced, ribbedGlobe, roundArch, scenery, solidShape, spire, tiled, turned, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
 // building, the park office and the Scenic Railway shed.
@@ -448,26 +448,83 @@ function latticeMat() {
 // --- Office -------------------------------------------------------------------
 // Named on the 1907 atlas. Modeled as a small classical pavilion in staff.
 export function buildOffice(ctx: BuildCtx, b: Block) {
+  // No photograph shows the Office; the atlas only names it. Drawn as a park
+  // superintendent's frame cottage of the day: boarded walls, a turned-post
+  // porch with a balcony over it, sash windows, a shingled hip roof with a dormer.
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
-  const H = b.h, z = D / 2;
-  f.box(W, H, D, windowsMat(Math.round(D / 8), 2), 0, 0, 0);
+  const H = b.h - 2, z = D / 2, P = 6.5;
+  const boards = tiled('clapboard', [2, 3]), wood = trim(), paint = white();
+  const green = mat('#4a5c4b'), glass = mat('#2c363b', { roughness: 0.25, metalness: 0.2 }), blind = mat('#d9cda9');
+  f.box(W, H, D - 1, windowsMat(Math.round(D / 9), 2, '#ece4d2', '#2c363b'), 0, 0, -0.5);
+  f.box(W, H, 1, boards, 0, 0, z - 0.5);
   f.solid(0, 0, W, D, 0, H + 8);
-  f.box(W - 0.2, H, 0.5, white(), 0, 0, z);
-  arcade(f, { width: W - 6, y: 0, height: H - 4, n: 3, archW: 5, archH: 10, sill: 1, z: z + 0.6, depth: 0.6, kind: 'round', wall: trim(), back: dark(), recess: 0.4 });
-  // closed doors in the three arches, a glazed fanlight over each
-  for (const k of [-1, 0, 1]) {
-    const x = (k * (W - 6)) / 3;
-    panelDoors(f, x, 1, z + 0.35, 4.6, 7, mat('#4a3324'), mat('#61452f'), gold());
-    f.box(5, 0.35, 0.4, trim(), x, 8, z + 0.4);
+  for (const s of [-1, 1]) {
+    f.box(1, H, 1, paint, s * (W / 2 - 0.4), 0, z - 0.3);
+    f.box(1, H, 1, paint, s * (W / 2 - 0.4), 0, -z + 0.3);
   }
-  for (const s of [-1, 0.33, -0.33, 1]) f.box(1.6, H - 4, 1, white(), s * (W / 2 - 1.5), 0, z + 0.8);
-  band(f, W + 1, H - 4, z, trim(), 1.6, 1.6);
-  const ped = new THREE.Shape([new THREE.Vector2(-W / 2 - 0.6, 0), new THREE.Vector2(W / 2 + 0.6, 0), new THREE.Vector2(0, 6)]);
-  f.mesh(new THREE.ExtrudeGeometry(ped, { depth: 1.4, bevelEnabled: false }), white(), 0, H, z - 0.8);
-  f.mesh(gableRoof(D, W + 1, 6), mat('#9b917f'), 0, H, 0, Math.PI / 2);
-  sign(f, 'OFFICE', 10, 1.8, 0, H - 3.6, z + 1.2, { fg: '#3a2f22', font: 'bold 120px Georgia, serif' });
-  flag(f, 0, H + 6, z - 1, 12);
+  f.box(W + 0.4, 1.6, D + 0.4, wood, 0, 0, 0);
+  // front: door between bay windows below, four sashes above
+  const sash = (x: number, y: number, w: number, h: number) => {
+    f.box(w + 1, h + 1, 0.3, paint, x, y - 0.5, z + 0.1);
+    f.box(w + 1.8, 0.5, 0.9, paint, x, y + h + 0.5, z + 0.3);
+    f.box(w + 1.6, 0.4, 0.9, paint, x, y - 0.8, z + 0.3);
+    f.box(w, h, 0.3, glass, x, y, z + 0.16);
+    f.box(w - 0.1, h * 0.3, 0.3, blind, x, y + h * 0.7, z + 0.18);
+    f.box(w, 0.25, 0.3, paint, x, y + h / 2, z + 0.24);
+    f.box(0.18, h, 0.3, paint, x, y, z + 0.24);
+    for (const s of [-1, 1]) f.box(w * 0.42, h + 0.4, 0.18, green, x + s * (w * 0.76 + 0.3), y - 0.2, z + 0.14); // shutters
+  };
+  for (const x of [-10.5, 10.5]) sash(x, 3.4, 4, 6);
+  for (const x of [-11.5, 0, 11.5]) sash(x, 14, 3.2, 5.4);
+  f.box(5.4, 9, 0.4, paint, 0, 0.8, z + 0.1);
+  f.box(3.8, 7.4, 0.4, green, 0, 0.9, z + 0.2);
+  f.box(2.6, 2.8, 0.4, glass, 0, 4.8, z + 0.26);
+  for (const s of [-0.85, 0.85]) f.box(1.2, 2.4, 0.4, mat('#3c4c3e'), s, 1.6, z + 0.26);
+  f.sphere(0.16, gold(), 1.5, 4.2, z + 0.5, 8);
+  // the porch and its balcony
+  f.box(W - 2, 0.8, P, mat('#8b7a60'), 0, 0, z + P / 2);
+  f.box(8, 0.4, 1.4, mat('#8b7a60'), 0, 0, z + P + 0.7);
+  f.floor(0, z + P / 2, W - 2, P, 0.8);
+  f.floor(0, z + P + 0.7, 8, 1.4, 0.4);
+  f.box(W - 1, 0.7, P + 0.8, paint, 0, 11, z + P / 2);
+  f.box(W - 2, 0.9, 0.5, wood, 0, 10.2, z + P - 0.6);
+  const post = turned([[0.55, 0], [0.55, 1.6], [0.3, 1.9], [0.42, 3], [0.34, 5.6], [0.24, 7.4], [0.4, 7.7], [0.55, 8], [0.55, 9.4]], 10);
+  const px = [-W / 2 + 2, -5, 5, W / 2 - 2];
+  for (const x of px) {
+    f.mesh(post, paint, x, 0.8, z + P - 0.6);
+    f.box(0.6, 3.6, 0.6, paint, x, 11.7, z + P - 0.6);
+    f.sphere(0.45, paint, x, 15.6, z + P - 0.6, 10);
+    for (const s of [-1, 1]) if (Math.abs(x + s * 2) < W / 2 - 1) {
+      const br = new THREE.Mesh(new THREE.TorusGeometry(2, 0.14, 5, 8, Math.PI / 2), paint);
+      br.position.set(x + s * 2.2, 8.2, z + P - 0.6);
+      br.rotation.y = s > 0 ? Math.PI : 0;
+      f.add(br);
+    }
+  }
+  const pickets = (x0: number, x1: number, y: number) => {
+    f.box(x1 - x0, 0.25, 0.4, paint, (x0 + x1) / 2, y + 2.8, z + P - 0.6);
+    f.box(x1 - x0, 0.2, 0.3, paint, (x0 + x1) / 2, y + 0.4, z + P - 0.6);
+    for (let x = x0 + 0.5; x < x1; x += 0.8) f.box(0.16, 2.4, 0.16, paint, x, y + 0.5, z + P - 0.6);
+  };
+  pickets(px[0], px[3], 11.7);
+  pickets(px[0], px[1], 0.8);
+  pickets(px[2], px[3], 0.8);
+  f.solid(-W / 4 - 1, z + P / 2, W / 2 - 6, P, 0, 11);
+  f.solid(W / 4 + 1, z + P / 2, W / 2 - 6, P, 0, 11);
+  // eaves on brackets, hip roof, dormer, chimneys
+  f.box(W + 4, 0.7, D + 4, paint, 0, H, 0);
+  for (let x = -W / 2 + 1; x <= W / 2; x += 4) f.box(0.4, 1.3, 1.6, wood, x, H - 1.3, z + 0.9);
+  const shingle = mat('#6b5546', { roughness: 0.95 });
+  f.mesh(hipRoof(W + 5, D + 5, 11), shingle, 0, H + 0.7, 0);
+  f.box(9, 6, 9, boards, 0, H + 1.4, z - 7);
+  f.mesh(gableRoof(12, 11, 4), shingle, 0, H + 7.4, z - 7.4, Math.PI / 2);
+  for (const x of [-1.9, 1.9]) { f.box(2.8, 4, 0.3, paint, x, H + 2.6, z - 2.4); f.box(2.2, 3.4, 0.3, glass, x, H + 2.9, z - 2.3); }
+  const brick = tiled('brick', [1, 2]);
+  for (const [x, zc] of [[7, -14], [-7, 12]]) { f.box(2.6, 15, 2.6, brick, x, H, zc); f.box(3.2, 0.7, 3.2, wood, x, H + 15, zc); }
+  sign(f, 'OFFICE', 10, 1.9, 0, 9.2, z + P - 0.2, { bg: '#2f4536', fg: '#efe3c0', font: 'bold 96px Georgia, serif' });
+  bulbRect(f, 0, 0.8, W - 4, 10.6, z + P - 0.1, 2.2);
+  flag(f, 0, H + 11.4, 0, 12);
   f.finish();
 }
 
@@ -481,12 +538,29 @@ export function buildScenic(ctx: BuildCtx, b: Block) {
   f.box(W, H, D, tiled('clapboard', [W / 8, H / 6]), 0, 0, 0);
   f.mesh(gableRoof(W, D + 2, 8), mat('#8f8676'), 0, H, 0);
   f.solid(0, 0, W, D, 0, H + 8);
+  // battens over the roof boards, a ridge cap and gutters
+  const batten = mat('#6f675a');
+  for (const s of [-1, 1]) {
+    const sl = Math.hypot(D / 2 + 1, 8), a = Math.atan2(8, D / 2 + 1);
+    for (let x = -W / 2 + 4; x < W / 2; x += 8) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, sl), batten);
+      r.position.set(x, H + 4.1, (s * (D / 2 + 1)) / 2);
+      r.rotation.x = s * a;
+      r.castShadow = r.receiveShadow = true;
+      f.add(r);
+    }
+    f.box(W, 0.6, 0.7, batten, 0, H - 0.4, s * (D / 2 + 1.2));
+  }
+  f.box(W, 0.5, 1.4, batten, 0, H + 7.8, 0);
   // painted rock peaks along the ridge, in craggy papier-mache
   let k = 0;
+  let range: RockRange | undefined; // three peaks to a mesh, so each stretch picks its own level of detail
   for (let x = -W / 2 + 30; x < W / 2 - 20; x += 70, k++) {
     const h = 22 + ((Math.round(x) * 7) % 20 + 20) % 20;
-    addRock(f, rockMass(20, h, Math.min(D / 2, 18), 40 + k, { tint: '#8a847b', pale: '#cec8bd' }), x, H - 2, 0);
+    if (k % 3 === 0) { range?.addTo(f); range = new RockRange(); }
+    range!.add([20, h, Math.min(D / 2, 18), 40 + k, { tint: '#8a847b', pale: '#cec8bd' }], x, H - 1, 0, k * 1.7);
   }
+  range?.addTo(f);
   // pilasters and a cornice break up the long clapboard flank
   for (const s of [-1, 1]) for (let x = -W / 2 + 6; x < W / 2 - 4; x += 24) {
     f.box(2.4, H, 0.8, white(), x, 0, s * (D / 2 + 0.3));

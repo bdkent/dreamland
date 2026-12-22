@@ -5,7 +5,7 @@ import { Frame } from './frame';
 import { eye, registerRide } from '../rides';
 import { ridersMesh } from '../look/crowd';
 import { panelDoors } from './interior';
-import { band, dark, facingFor, gold, white } from './common';
+import { band, dark, facingFor, gold, white, roofscape, dressWall } from './common';
 import { archBand, cuspedOgee, pierced, pointedArch, quatrefoil, reliefText, solidShape, tiled, turned, veniceBackdrop } from './ornament';
 
 // Canals of Venice: a reduced Doge's Palace on the east walk.
@@ -45,6 +45,9 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   for (const s of [-1, 1]) f.box(sideW, roofY, massD, mass, s * (hallW / 2 + sideW / 2), 0, (zb - D / 2) / 2);
   f.box(hallW, roofY, hallZ0 + D / 2, mass, 0, 0, (hallZ0 - D / 2) / 2);
   f.box(W + 1, 0.8, massD + 1, mat('#8f8676'), 0, roofY, (zb - D / 2) / 2);
+  roofscape(f, W + 1, massD + 1, roofY + 0.8, 0, (zb - D / 2) / 2);
+  for (const s of [-1, 1]) dressWall(f, (s * W) / 2, -D / 2, (s * W) / 2, zb, s, 0, roofY);
+  dressWall(f, -W / 2, -D / 2, W / 2, -D / 2, 0, -1, roofY);
   for (const s of [-1, 1]) f.solid(s * (hallW / 2 + sideW / 2), (zb - D / 2) / 2, sideW, massD, 0, H + 6);
   f.solid(0, (hallZ0 - D / 2) / 2, hallW, hallZ0 + D / 2, 0, H + 6);
 

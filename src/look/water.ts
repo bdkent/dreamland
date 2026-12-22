@@ -232,6 +232,8 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, shore:
     if (h > 0.1) {
       scene.traverseVisible((o) => {
         const m = o as THREE.Mesh;
+        // the distant town never shows between the buildings round the lake
+        if (m.isMesh && m.userData.noMirror) { m.visible = false; hidden.push(m); return; }
         if (!m.isMesh || m === lagoon || !m.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
         const g = m.geometry;
         if (!g.boundingSphere) g.computeBoundingSphere();

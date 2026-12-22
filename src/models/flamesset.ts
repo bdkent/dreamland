@@ -3,7 +3,7 @@ import { extraFloors, mat } from '../kit';
 import { INDOOR_LOD, ridersMesh, Seat } from '../look/crowd';
 import { Frame } from './frame';
 import { makeFire } from './hotelfire';
-import { gold } from './common';
+import { gold, dressWall } from './common';
 import { scenery, signMat, windowsMat } from './ornament';
 
 // Behind the Fighting the Flames / San Francisco Earthquake front: the open-air
@@ -63,6 +63,7 @@ export function flamesInterior(f: Frame, W: number, D: number, z: number, fd: nu
   for (const s of [-1, 1]) {
     f.box(1.5, 28, ad, fence, s * (W / 2 - 0.75), 0, (az0 + az1) / 2);
     f.solid(s * (W / 2 - 0.75), (az0 + az1) / 2, 1.5, ad, 0, 30);
+    dressWall(f, (s * W) / 2, (az0 + az1) / 2 - ad / 2, (s * W) / 2, (az0 + az1) / 2 + ad / 2, s, 0, 28, { windows: false, bay: 12 });
   }
   f.box(W, 28, 1.5, fence, 0, 0, az1 + 0.75);
   f.solid(0, az1 + 0.75, W, 1.5, 0, 30);

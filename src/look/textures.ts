@@ -163,8 +163,9 @@ export function settsTexture(size: number, anisotropy: number) {
     const col = Math.floor(xo / cw);
     const ex = Math.min(xo % cw, cw - (xo % cw)), ey = Math.min(y % rh, rh - (y % rh));
     const edge = Math.min(ex, ey);
-    const base: RGB = [104, 98, 90];
-    if (edge < 1.5) return shade([78, 72, 62], 0.9 + n[i] * 0.2);
+    // pale with dust and grit, as in the 1908 photograph of Surf Avenue
+    const base: RGB = [150, 141, 126];
+    if (edge < 1.5) return shade([118, 108, 92], 0.9 + n[i] * 0.2);
     const k = (0.9 + (tones[row * cols + col] - 0.97) * 0.5) * (edge < 4 ? 0.93 : 1) * (0.9 + n[i] * 0.2);
     return shade(base, k);
   });

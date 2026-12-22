@@ -144,7 +144,11 @@ if ( uBump > 0.0 ) {
   vec3 r1 = cross( dpdy, normal ), r2 = cross( normal, dpdx );
   float dt = dot( dpdx, r1 ) * faceDirection;
   vec3 grad = sign( dt ) * ( dhx * r1 + dhy * r2 );
-  normal = normalize( abs( dt ) * normal - grad );
+  vec3 bumped = abs( dt ) * normal - grad;
+  // On slivers seen edge-on (a trolley rail far down the street) the derivatives vanish or blow up;
+  // normalizing that gives NaN, which bloom then spreads over the whole frame.
+  float bl = dot( bumped, bumped );
+  if ( bl > 1e-20 && bl < 1e20 ) normal = bumped / sqrt( bl );
 }
 `;
 

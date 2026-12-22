@@ -31,8 +31,9 @@ export function buildEntrance(ctx: BuildCtx, cx: number, depth: number, front = 
   const innerPts = pointedArchPoints(IN.halfW, IN.spring, IN.radius);
 
   // --- Facade: pointed arch slab with the opening cut out ----------------------
-  const shape = new THREE.Shape(outerPts);
-  shape.holes.push(new THREE.Path([...innerPts].reverse()));
+  // One outline, up the outside and back down the opening: cut as a hole, the
+  // opening's foot left a white sill lying across the passage.
+  const shape = new THREE.Shape([...outerPts, ...[...innerPts].reverse()]);
   const facade = new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape, { depth: faceDepth, bevelEnabled: true, bevelThickness: 1, bevelSize: 1, bevelSegments: 2 }),
     white,

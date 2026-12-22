@@ -3,6 +3,7 @@ import { BuildCtx, mat } from '../kit';
 import { INDOOR_LOD, ridersMesh, Seat } from '../look/crowd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Block } from '../siteplan';
+import { Gather } from './carving';
 import { Frame } from './frame';
 import { arcade, band, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { sign } from './eastside';
@@ -295,6 +296,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   const blanket = mat('#f6f2e8', { roughness: 1 });
   const metal = mat('#55534e', { metalness: 0.5, roughness: 0.5 });
   const brass = mat('#b49556', { metalness: 0.6, roughness: 0.4 });
+  const panes = new Gather(); // all the glass in one mesh: see-through pieces are never merged later
   const incubator = (x: number, zz: number, ry: number, k: number) => {
     const g = new THREE.Group();
     const add = (geo: THREE.BufferGeometry, m: THREE.Material, px2: number, py: number, pz: number) => { const o = new THREE.Mesh(geo, m); o.position.set(px2, py, pz); g.add(o); return o; };
@@ -302,7 +304,8 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
     add(new THREE.BoxGeometry(3.2, 3.8, 2.2), cab, 0, 3.8, 0);
     add(new THREE.BoxGeometry(3.3, 0.25, 2.3), cab, 0, 5.8, 0);
     for (const dx of [-0.75, 0.75]) {
-      add(new THREE.BoxGeometry(1.3, 1.9, 0.05), glass, dx, 4.2, 1.13);
+      const c = Math.cos(ry), s = Math.sin(ry);
+      panes.add(new THREE.BoxGeometry(1.3, 1.9, 0.05), [x + dx * c + 1.13 * s, 4.2, zz - dx * s + 1.13 * c], [0, ry, 0]);
       add(new THREE.BoxGeometry(1.0, 0.04, 1.4), metal, dx, 3.45, 0.2); // the wire tray
       if ((k + (dx > 0 ? 1 : 0)) % 3 !== 2) add(new THREE.SphereGeometry(0.42, 8, 6), blanket, dx, 3.7, 0.3).scale.set(1.1, 0.6, 1.4);
     }
@@ -325,6 +328,7 @@ function incubatorHall(f: Frame, bw: number, fd: number, H1: number, z: number, 
   let k = 0;
   for (let x = x0 + 9; x < px - 3; x += 4.6) incubator(x, zb + 1.4, 0, k++);
   for (let zz = zb + 6; zz < zf - 6; zz += 4.6) incubator(x0 + 1.4, zz, Math.PI / 2, k++);
+  f.add(panes.mesh(glass));
   rail(x0 + 5.5, zb + 5.6, px - 1, zb + 5.6);
   rail(x0 + 5.6, zb + 5.6, x0 + 5.6, zf - 4);
   // the duct under the ceiling the vent pipes run up to

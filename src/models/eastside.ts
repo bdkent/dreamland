@@ -8,9 +8,9 @@ import { hauntedSwing, SWING_DEPTH } from './hauntedswing';
 import { lit, panelDoors } from './interior';
 import { lobby, pharaohStage } from './lobby';
 import { HALL, teaHouseInside, teaHouseShell } from './teahouse';
-import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
+import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white, dressWall, roofscape } from './common';
 import {
-  addRock, bulbText, cartouche, figure, frustum, reliefText, rockMass, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
+  bulbText, cartouche, figure, frustum, reliefText, RockRange, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
 } from './ornament';
 
 // The east side of the park: the Shows row, Coasting Through Switzerland,
@@ -236,6 +236,8 @@ export function buildShows(ctx: BuildCtx, b: Block) {
   // the row's end walls, and one roof over everything
   for (const s of [-1, 1]) f.box(0.6, rh, 50, back, s * (W / 2 - 0.3), 0, z - 27);
   f.box(W + 1, 0.6, D - 1, mat('#9d927f'), 0, rh, -1);
+  roofscape(f, W + 1, D - 11, rh + 0.6, 0, -5.5);
+  for (const s of [-1, 1]) dressWall(f, (s * W) / 2, -D / 2, (s * W) / 2, z - 3, s, 0, rh);
   f.finish();
   inner.finishHiddenBeyond(190);
   return update && { update };
@@ -724,9 +726,15 @@ export function buildGreatDivide(ctx: BuildCtx, b: Block) {
     [-62, -18, 46, 78, 34, 1], [-14, -26, 52, 96, 38, 2], [38, -20, 48, 86, 36, 3], [80, -10, 30, 60, 28, 4],
     [-84, 6, 26, 46, 24, 5], [-40, 16, 34, 48, 26, 6], [8, 14, 36, 54, 26, 7], [52, 18, 32, 44, 24, 8],
   ];
-  for (const [x, zz, rx, ry, rz, sd] of masses) addRock(f, rockMass(rx, ry, rz, sd, { snow: 0.66, tint: '#8a847b', pale: '#c9c3b8' }), x, 0, zz, sd * 0.7);
+  const range = new RockRange();
+  for (const [x, zz, rx, ry, rz, sd] of masses) range.add([rx, ry, rz, sd, { snow: 0.66, tint: '#8a847b', pale: '#c9c3b8' }], x, 0, zz, sd * 0.7);
   // a rock skirt so the masses read as one range
-  addRock(f, rockMass(W / 2 - 4, 18, D / 2 - 8, 11, { tint: '#857f77', pale: '#c8c2b7' }), 0, 0, -4);
+  // (loose boulders along its foot; one wide low mass left a shelf hanging over the walk)
+  for (let i = 0; i < 13; i++) {
+    const t = (i + 0.5) / 13, r = 8 + ((i * 5) % 4) * 2.4;
+    range.add([r, r * 0.8, r * 0.85, 120 + i, { tint: '#857f77', pale: '#c8c2b7' }], -W / 2 + 12 + (W - 24) * t, 0, z - 20 - ((i * 7) % 5) * 2.2, i);
+  }
+  range.addTo(f);
   // the viaduct across the face
   arcade(f, { width: W - 40, y: 0, height: 34, n: 11, archW: 10, archH: 18, z: z - 18, depth: 6, kind: 'round', wall: darkRock, back: dark() });
   f.box(W - 40, 2, 7, darkRock, 0, 34, z - 21);
@@ -753,12 +761,15 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   end.position.set(0, H / 2, -D / 2 + W / 2);
   f.add(end);
   f.box(W + 1, 0.8, D - W / 2 + 1, mat('#9d927f'), 0, H, W / 4);
+  roofscape(f, W + 1, D - W / 2 - 100, H + 0.8, 0, W / 4 + 46);
   f.solid(0, (lb - D / 2) / 2, W, lb + D / 2, 0, H + 10);
   for (const s of [-1, 1]) f.solid(s * (W / 4 + 5), (z + lb) / 2, W / 2 - 10, z - lb, 0, H + 10);
   // the painted peak over the shed, in craggy papier-mache like the Great Divide's
-  addRock(f, rockMass(30, 62, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }), -4, H - 6, -D / 2 + W / 2 + 14);
-  addRock(f, rockMass(22, 36, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }), 16, H - 4, -D / 2 + W / 2 + 62);
-  addRock(f, rockMass(18, 26, 16, 23, { tint: '#8a847b', pale: '#c9c3b8' }), -14, H - 4, 8);
+  const peaks = new RockRange();
+  peaks.add([30, 62, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }], -4, H - 6, -D / 2 + W / 2 + 14);
+  peaks.add([22, 36, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }], 16, H - 4, -D / 2 + W / 2 + 62);
+  peaks.add([18, 26, 16, 23, { tint: '#8a847b', pale: '#c9c3b8' }], -14, H - 4, 8);
+  peaks.addTo(f);
   // the Surf Avenue front: a staff frontispiece with pilasters, a cornice and a
   // segmental pediment, a deep entrance arch with a keystone, bulbs on every line
   const staff = white();

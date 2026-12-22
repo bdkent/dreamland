@@ -103,10 +103,9 @@ export function offsetPath(pts: THREE.Vector2[], d: number) {
  * A carved leaf (acanthus-like): base at the origin, tip at +y (length 1),
  * width `w`, with lobed edges, a sunk midrib and the tip curling out toward +z.
  */
-export function leafGeometry(w = 0.55, lobes = 3, curl = 0.35) {
+export function leafGeometry(w = 0.55, lobes = 3, curl = 0.35, N = 24) {
   const s = new THREE.Shape();
   const half = w / 2;
-  const N = 24;
   const edge = (t: number) => half * Math.sin(Math.PI * Math.pow(t, 0.8)) * (0.78 + 0.22 * Math.abs(Math.cos(t * Math.PI * lobes)));
   s.moveTo(0, 0);
   for (let i = 1; i <= N; i++) { const t = i / N; s.lineTo(edge(t), t); }

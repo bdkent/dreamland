@@ -4,7 +4,7 @@ import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { later } from '../look/idle';
-import { band, body, bulbRect, facingFor, trim, white } from './common';
+import { band, body, bulbRect, facingFor, trim, white, roofscape, dressWall } from './common';
 import { sign } from './eastside';
 import { glow as lampGlass } from './interior';
 import { closedCurtain } from './lobby';
@@ -80,7 +80,9 @@ export function buildEndOfWorld(ctx: BuildCtx, b: Block) {
   let x0 = -W / 2;
   for (const [h0, h1] of [...holes].sort((p, q) => p[0] - q[0])) { f.solid((x0 + h0) / 2, z - 1, h0 - x0, 2, 0, H + 4); x0 = h1; }
   f.solid((x0 + W / 2) / 2, z - 1, W / 2 - x0, 2, 0, H + 4);
-  const halls = endHalls(f, H, z - 9, big, grotto);
+  // the halls inside, on a frame of their own drawn only from near by
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  const halls = endHalls(inner, H, z - 9, big, grotto);
 
   // --- The great arch: cloud billows, human forest, the angel ------------------
   const ring = (a: { x: number; w: number; h: number }, r0: number, r1: number, m: THREE.Material, n: number, out: number) => {
@@ -153,6 +155,7 @@ export function buildEndOfWorld(ctx: BuildCtx, b: Block) {
   f.mesh(reliefText('THE END OF THE WORLD', 2.4, 0.3, { maxWidth: W * 0.5 }), mat('#5b5244'), 0, H - 4, z + 0.8);
   sign(f, 'ACCORDING TO THE DREAM OF DANTE', 18, 1.4, big.x, big.h - big.w / 2 + 0.6, z - 8.4, { bg: '#2b2620', fg: '#e8d9b0', font: 'bold 60px Georgia, serif' });
   f.finish();
+  inner.finishHiddenBeyond(260);
   return halls;
 }
 
@@ -166,6 +169,8 @@ function shell(f: Frame, h: number, wall: THREE.Material, roof: THREE.Material) 
     f.solid(sx * (W / 2 - 0.5), -1, 1, D - 2, 0, h + 4);
   }
   f.box(W + 1, 0.6, D + 1, roof, 0, h, 0);
+  roofscape(f, W + 1, D - 5, h + 0.6, 0, -3);
+  for (const s of [-1, 1]) dressWall(f, (s * W) / 2, -D / 2, (s * W) / 2, D / 2 - 6, s, 0, h);
 }
 
 type Arch = { x: number; w: number; h: number };

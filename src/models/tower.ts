@@ -748,7 +748,7 @@ function eagleGeometry() {
   g.add(body, [0, 0, 0.05], [0, 0, 0], [1, 1.7, 0.8]);
   g.add(new THREE.SphereGeometry(0.12, 8, 6), [0.06, 0.42, 0.1]);
   g.add(new THREE.ConeGeometry(0.05, 0.14, 6), [0.17, 0.42, 0.12], [0, 0, -Math.PI / 2]);
-  const feather = leafGeometry(0.35, 1, 0.15);
+  const feather = leafGeometry(0.35, 1, 0.15, 8); // few points: dozens of feathers to an eagle, dozens of eagles
   for (const s of [-1, 1]) {
     for (let row = 0; row < 3; row++) {
       for (let i = 0; i < 6; i++) {
@@ -775,7 +775,7 @@ function displayedEagleGeometry() {
   g.add(sphere, [0, -0.02, 0.06], [0, 0, 0], [0.17, 0.34, 0.14]); // breast and body
   g.add(sphere, [0, 0.33, 0.08], [0, 0, 0], [0.1, 0.11, 0.1]); // head
   g.add(new THREE.ConeGeometry(0.045, 0.16, 6), [0.13, 0.32, 0.1], [0, 0, -Math.PI / 2 - 0.4]); // hooked beak, turned right
-  const feather = leafGeometry(0.35, 1, 0.15);
+  const feather = leafGeometry(0.35, 1, 0.15, 8); // few points: dozens of feathers to an eagle, dozens of eagles
   for (const s of [-1, 1]) {
     // shoulder of the wing, then the feathers fanning from it
     g.add(sphere, [s * 0.2, 0.17, 0.04], [0, 0, -s * 0.5], [0.15, 0.09, 0.08]);
