@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
+import { pikesPeak } from './pikespeak';
+import { rink } from './rink';
 import { Frame } from './frame';
 import { FLAMES_DOOR, flamesInterior } from './flamesset';
 import { caryatid } from './caryatid';
 import { hauntedSwing, SWING_DEPTH } from './hauntedswing';
 import { lit, panelDoors } from './interior';
-import { lobby, pharaohStage } from './lobby';
+import { lobby } from './lobby';
+import { inUse } from './playhouse';
+import { ariel, baltimoreFire, mowgli, pharaohsDaughter, stAnthony } from './sideshows';
 import { HALL, teaHouseInside, teaHouseShell } from './teahouse';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white, dressWall, roofscape } from './common';
 import {
@@ -192,11 +196,18 @@ export function buildShows(ctx: BuildCtx, b: Block) {
   const { W, D } = f;
   const H = b.h, z = D / 2;
   const back = mat('#e3dac6'), rh = H - 8;
-  // What is behind each front: solid from `depth` ft behind its wall, with the
-  // room (if there is one) in between. Rooms go on a frame of their own, drawn
-  // only from near by.
+  // What is behind each front: a lobby, and the show's room behind that. Rooms
+  // go on frames of their own, drawn only from near by; where there is none the
+  // block is solid from `depth` ft behind its wall.
   const inner = Frame.forBlock(ctx, b, facingFor(b));
-  let update: ((dt: number) => void) | undefined;
+  const updates: ((dt: number) => void)[] = [];
+  /** A show's room, drawn (and run) only while the visitor is within `near` ft of its middle. */
+  const show = (x: number, zm: number, near: number, build: (g: Frame) => (dt: number) => void) => {
+    const g = Frame.forBlock(ctx, b, facingFor(b));
+    const tick = build(g), lod = g.finishHiddenBeyond(near, { x, z: zm });
+    updates.push((dt) => { if (inUse(lod)) tick(dt); });
+  };
+  const zEnd = -D / 2 + 1, RH = rh - 1.6;
   let x0 = -W / 2;
   SHOW_FRONTS.forEach(([name, kind, frac]) => {
     const fw = W * frac, x = x0 + fw / 2;
@@ -206,26 +217,30 @@ export function buildShows(ctx: BuildCtx, b: Block) {
     if (kind === 'swing') {
       depth = SWING_DEPTH;
       door = 14;
-      update = hauntedSwing(inner, x, z - 2, fw, rh - 0.6);
+      updates.push(hauntedSwing(inner, x, z - 2, fw, rh - 0.6));
     } else if (kind === 'castle') {
       // the lobby lies beside the round tower
-      depth = 14; door = 10; dx = -7;
-      lobby(inner, { x: x - 8.6, z: z - 2, w: 12, d: depth, h: 14.6, doorX: x - 7, wall: '#5f6f86', velvet: '#8c2a2a', title: 'BALTIMORE FIRE', bills, desk: -1 });
+      depth = D; door = 10; dx = -7;
+      const way = lobby(inner, { x: x - 8.6, z: z - 2, w: 12, d: 14, h: 14.6, doorX: x - 7, wall: '#5f6f86', velvet: '#8c2a2a', title: 'BALTIMORE FIRE', bills, desk: -1 });
+      show(x, 2, 85, (g) => baltimoreFire(g, x, fw - 1.4, way, zEnd + 12, RH));
     } else if (kind === 'moorish') {
       // between the two towers, then a room behind them
-      depth = 21; door = 6;
-      lobby(inner, { x, z: z - 9.1, w: 26, d: depth - 7.1, h: 18.4, wall: '#3f6a68', velvet: '#6a2348', title: 'ILLUSIONS', bills, desk: 1 });
+      depth = D; door = 6;
+      const way = lobby(inner, { x, z: z - 9.1, w: 26, d: 12, h: 18.4, wall: '#3f6a68', velvet: '#6a2348', title: 'ILLUSIONS', bills, desk: 1 });
+      show(x, -10, 85, (g) => ariel(g, x, fw - 1.4, way, zEnd, RH));
       const pale = lit('#e9dcbd', 0.38);
       for (const s of [-1, 1]) { f.solid(x + s * 8.25, z - 4.5, 10.5, 9, 0, H); inner.box(0.1, 18.2, 7.1, pale, x + s * 2.98, 0, z - 5.55); }
       inner.box(6, 0.2, 7.1, pale, x, 18.2, z - 5.55); inner.box(5, 0.22, 7.6, lit('#7a2328', 0.34), x, 0, z - 5.3);
     } else if (kind === 'arched') {
-      depth = 14; door = 16;
-      lobby(inner, { x, z: z - 2, w: 28, d: depth, h: 20.4, wall: '#6f7a4a', velvet: '#8a4a22', title: 'THE MISSING LINK', bills, desk: 1 });
-    } else if (kind === 'egyptian') pharaohStage(inner, x, z, (fw - 1) * 0.46, 14, 2.4);
+      depth = D; door = 16;
+      const way = lobby(inner, { x, z: z - 2, w: 28, d: 14, h: 20.4, wall: '#6f7a4a', velvet: '#8a4a22', title: 'THE MISSING LINK', bills, desk: 1 });
+      show(x, 4, 80, (g) => mowgli(g, x, fw - 1.4, way, 17));
+    } else if (kind === 'egyptian') show(x, z, 110, (g) => pharaohsDaughter(g, x, z, (fw - 1) * 0.46, 14, 2.4));
     const zf = z - 2 - depth;
-    f.box(fw, rh, zf + D / 2, back, x, 0, (zf - D / 2) / 2);
+    if (depth < D) f.box(fw, rh, zf + D / 2, back, x, 0, (zf - D / 2) / 2);
+    else f.box(fw, rh, 0.8, back, x, 0, -D / 2 + 0.4);
     if (door) {
-      f.solid(x, (zf - D / 2) / 2, fw, zf + D / 2, 0, H - 4);
+      if (depth < D) f.solid(x, (zf - D / 2) / 2, fw, zf + D / 2, 0, H - 4);
       for (const s of [-1, 1]) {
         const pw = fw / 2 - door / 2 - s * dx;
         f.solid(x + dx + s * (door / 2 + pw / 2), z - 1, pw, 2, 0, H - 4);
@@ -234,13 +249,13 @@ export function buildShows(ctx: BuildCtx, b: Block) {
     x0 += fw;
   });
   // the row's end walls, and one roof over everything
-  for (const s of [-1, 1]) f.box(0.6, rh, 50, back, s * (W / 2 - 0.3), 0, z - 27);
+  for (const s of [-1, 1]) f.box(0.6, rh, D - 2, back, s * (W / 2 - 0.3), 0, -1);
   f.box(W + 1, 0.6, D - 1, mat('#9d927f'), 0, rh, -1);
   roofscape(f, W + 1, D - 11, rh + 0.6, 0, -5.5);
   for (const s of [-1, 1]) dressWall(f, (s * W) / 2, -D / 2, (s * W) / 2, z - 3, s, 0, rh);
   f.finish();
   inner.finishHiddenBeyond(190);
-  return update && { update };
+  return { update: (dt: number) => { for (const u of updates) u(dt); } };
 }
 
 function showFront(f: Frame, kind: string, name: string, x: number, w: number, H: number, z: number) {
@@ -478,24 +493,36 @@ export function buildSkating(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const H = b.h - 8, z = D / 2;
-  f.box(W, H, D, windowsMat(Math.round(D / 10), 2), 0, 0, 0);
-  f.solid(0, 0, W, D, 0, H + W / 2);
+  const K = 0.32, wt = 1, dw = 10, dh = 12; // the roof's rise over its half width; the walls; the middle door
+  for (const s of [-1, 1]) {
+    f.box(wt, H, D, windowsMat(Math.round(D / 10), 2), s * (W / 2 - wt / 2), 0, 0);
+    f.box((W - dw) / 2 - wt, H, wt, white(), s * (dw / 2 + ((W - dw) / 2 - wt) / 2), 0, z - wt / 2);
+    f.solid(s * (W / 4 + dw / 4), z - 0.2, (W - dw) / 2, 1.6, 0, H + 22);
+    f.solid(s * (W / 2 - 0.5), 0, 1, D, 0, H + 22);
+  }
+  f.box(dw, H - dh, wt, white(), 0, dh, z - wt / 2);
+  f.box(W - wt * 2, H, wt, white(), 0, 0, -z + wt / 2);
+  f.solid(0, -z + 0.5, W, 1, 0, H + 22); f.solid(0, 0, W, D, H, H + 22);
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  const skate = rink(inner, W - wt * 2 - 0.6, D - wt * 2 - 0.4, H, (W / 2) * K - 1, { w: dw, h: dh });
+  const lod = inner.finishHiddenBeyond(105);
   const roof = new THREE.Mesh(new THREE.CylinderGeometry(W / 2 + 1, W / 2 + 1, D + 2, 24, 1, false, -Math.PI / 2, Math.PI), mat('#a7a39a', { metalness: 0.3, roughness: 0.6 }));
   roof.rotation.x = -Math.PI / 2; // half-cylinder arched upward over the walls
-  roof.scale.set(1, 1, 0.45);
+  roof.scale.set(1, 1, K);
   roof.position.set(0, H, 0);
   f.add(roof);
   // front: gable wall with a lunette and a sign
   const gable = new THREE.Mesh(new THREE.CircleGeometry(W / 2 + 1, 24, 0, Math.PI), white());
-  gable.scale.y = 0.45;
+  gable.scale.y = K;
   gable.position.set(0, H, z + 0.3);
   f.add(gable);
   arcade(f, { width: W, y: 0, height: H, n: 3, archW: 10, archH: 14, z: z + 0.8, depth: 0.8, recess: 0, kind: 'round', wall: white(), bulbs: 1.6 });
+  for (const s of [-1, 1]) panelDoors(f, (s * W) / 3, 0, z + 0.15, 10, 14, mat('#5b3f2c'), mat('#6f4e37'), mat('#24272a', { metalness: 0.6, roughness: 0.4 }));
   f.mesh(new THREE.CircleGeometry(9, 20, 0, Math.PI), dark(), 0, H + 1, z + 0.4);
   f.mesh(new THREE.TorusGeometry(9, 0.6, 6, 20, Math.PI), gold(), 0, H + 1, z + 0.6);
   sign(f, 'ROLLER SKATING', W * 0.6, 3.4, 0, H - 5.5, z + 0.9, { fg: '#2e2a22', font: 'bold 72px Georgia, serif' });
-  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; f.bulb(Math.cos(a) * (W / 2 + 1.2), H + Math.sin(a) * (W / 2 + 1.2) * 0.45, z + 0.8); }
-  flag(f, 0, H + W * 0.225, z - 1, 14);
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; f.bulb(Math.cos(a) * (W / 2 + 1.2), H + Math.sin(a) * (W / 2 + 1.2) * K, z + 0.8); }
+  flag(f, 0, H + (W / 2) * K, z - 1, 14);
   // flanks: a plinth, pilasters between the window bays and a cornice under the vault
   const bay = D / Math.round(D / 10);
   for (const sx of [-1, 1]) {
@@ -505,9 +532,9 @@ export function buildSkating(ctx: BuildCtx, b: Block) {
     for (let zz = -D / 2; zz <= D / 2 + 0.1; zz += bay) f.box(1.4, H - 1.4, 1.6, trim(), sx * (W / 2 + 0.5), 0, zz);
   }
   // iron ribs over the vault and a louvred ventilating monitor along the crown
-  const rib = new THREE.TorusGeometry(W / 2 + 1.25, 0.35, 4, 24, Math.PI).scale(1, 0.45, 1);
+  const rib = new THREE.TorusGeometry(W / 2 + 1.25, 0.35, 4, 24, Math.PI).scale(1, K, 1);
   for (let zz = -D / 2 + bay; zz < D / 2 - 1; zz += bay) f.mesh(rib.clone(), mat('#6f6b63', { metalness: 0.4, roughness: 0.5 }), 0, H, zz);
-  const crown = H + (W / 2 + 1) * 0.45;
+  const crown = H + (W / 2 + 1) * K;
   f.box(7, 3.2, D * 0.7, dark(), 0, crown - 0.6, 0);
   for (let zz = -D * 0.35 + 2; zz < D * 0.35; zz += 4) f.box(7.2, 2.6, 0.4, white(), 0, crown - 0.3, zz);
   f.mesh(gableRoof(D * 0.7 + 1, 9, 2).rotateY(Math.PI / 2), mat('#7d786f'), 0, crown + 2.6, 0);
@@ -521,6 +548,7 @@ export function buildSkating(ctx: BuildCtx, b: Block) {
     f.bulbLine(px, 1, z + 0.6, px, H + 7, z + 0.6, 1.5);
   }
   f.finish();
+  return { update: (dt: number) => { if (inUse(lod)) skate(dt); } };
 }
 
 // --- Bathing Pavilion ----------------------------------------------------------
@@ -635,7 +663,9 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   teaHouseShell(f, z, panel, post, plaster);
   const inner = Frame.forBlock(ctx, b, facingFor(b));
   teaHouseInside(inner, z);
-  lobby(inner, { x: 21.9, z: z - core - 0.5, w: 27, d: 15, h: 11.8, doorX: 24, wall: '#6a5a78', velvet: '#5a2348', title: 'TEMPTATIONS OF ST. ANTHONY', bills: [0, 1, 2].map((i) => showBill('ST. ANTHONY', i)), desk: -1 });
+  const way = lobby(inner, { x: 21.9, z: z - core - 0.5, w: 27, d: 12, h: 11.8, doorX: 24, wall: '#6a5a78', velvet: '#5a2348', title: 'TEMPTATIONS OF ST. ANTHONY', bills: [0, 1, 2].map((i) => showBill('ST. ANTHONY', i)), desk: -1 });
+  const small = Frame.forBlock(ctx, b, facingFor(b));
+  const lecture = stAnthony(small, 21.9, 26.8, way, z - TD + 0.8, 11.6);
   // balcony slab, posts at its edge and the railing round the upper floor
   f.box(TW, 1, TD, wood, 0, H1, z - TD / 2);
   for (let x = -TW / 2 + 0.6; x <= TW / 2 - 0.5; x += (TW - 1.2) / 8) {
@@ -704,6 +734,8 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   flag(f, hx, hh + 1.4, hz0 - 4, 14);
   f.finish();
   inner.finishHiddenBeyond(200);
+  const lod = small.finishHiddenBeyond(75, { x: 22, z: z - 26 });
+  return { update: (dt: number) => { if (inUse(lod)) lecture(dt); } };
 }
 
 // --- The Great Divide -----------------------------------------------------------
@@ -752,23 +784,26 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   const shed = mat('#e3d9c4');
   // the shed stops short of the front, where the lobby is let into it
   const LW = 24, LH = 22.6, LD = 20, lb = z - 3 - LD; // the lobby: width, height, depth, and the z of its back
-  f.box(W, H, lb + D / 2 - W / 2, windowsMat(Math.round((D - W / 2) / 14), 1, '#e3d9c4', '#5b5248'), 0, 0, (lb - D / 2 + W / 2) / 2);
+  const zs = -D / 2 + W / 2, st = 1; // the shed's straight part ends at zs; inside is one hall
+  for (const s of [-1, 1]) f.box(st, H, lb - zs, windowsMat(Math.round((D - W / 2) / 14), 1, '#e3d9c4', '#5b5248'), s * (W / 2 - st / 2), 0, (lb + zs) / 2);
   for (const s of [-1, 1]) f.box((W - LW) / 2, H, LD, shed, s * (LW / 2 + (W - LW) / 4), 0, lb + LD / 2);
   f.box(LW, H - LH, LD, shed, 0, LH, lb + LD / 2);
   const inner = Frame.forBlock(ctx, b, facingFor(b));
-  lobby(inner, { x: 0, z: z - 3, w: LW, d: LD, h: LH, wall: '#6d7f8f', velvet: '#2f4a6a', title: "PIKE'S PEAK RAILWAY", bills: [0, 1, 2].map((i) => showBill("PIKE'S PEAK", i)), desk: 1 });
+  const way = lobby(inner, { x: 0, z: z - 3, w: LW, d: LD, h: LH, wall: '#6d7f8f', velvet: '#2f4a6a', title: "PIKE'S PEAK RAILWAY", bills: [0, 1, 2].map((i) => showBill("PIKE'S PEAK", i)), desk: 1 });
   const end = new THREE.Mesh(new THREE.CylinderGeometry(W / 2, W / 2, H, 24, 1, false, Math.PI / 2, Math.PI), shed);
   end.position.set(0, H / 2, -D / 2 + W / 2);
   f.add(end);
   f.box(W + 1, 0.8, D - W / 2 + 1, mat('#9d927f'), 0, H, W / 4);
   roofscape(f, W + 1, D - W / 2 - 100, H + 0.8, 0, W / 4 + 46);
-  f.solid(0, (lb - D / 2) / 2, W, lb + D / 2, 0, H + 10);
+  f.solid(0, zs / 2 - D / 4, W, zs + D / 2, 0, H + 10);
+  for (const s of [-1, 1]) f.solid(s * (W / 2 - 0.5), (lb + zs) / 2, 1, lb - zs, 0, H + 10);
+  f.solid(0, (lb + zs) / 2, W, lb - zs, H, H + 10);
   for (const s of [-1, 1]) f.solid(s * (W / 4 + 5), (z + lb) / 2, W / 2 - 10, z - lb, 0, H + 10);
   // the painted peak over the shed, in craggy papier-mache like the Great Divide's
-  const peaks = new RockRange();
-  peaks.add([30, 62, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }], -4, H - 6, -D / 2 + W / 2 + 14);
-  peaks.add([22, 36, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }], 16, H - 4, -D / 2 + W / 2 + 62);
-  peaks.add([18, 26, 16, 23, { tint: '#8a847b', pale: '#c9c3b8' }], -14, H - 4, 8);
+  const peaks = new RockRange(), PB = 0.155; // each rock's floor lies this far below its foot: keep it clear of the hall's ceiling
+  peaks.add([30, 52, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }], -4, H + 52 * PB, -D / 2 + W / 2 + 14);
+  peaks.add([22, 32, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }], 16, H + 32 * PB, -D / 2 + W / 2 + 62);
+  peaks.add([18, 22, 16, 23, { tint: '#8a847b', pale: '#c9c3b8' }], -14, H + 22 * PB, 8);
   peaks.addTo(f);
   // the Surf Avenue front: a staff frontispiece with pilasters, a cornice and a
   // segmental pediment, a deep entrance arch with a keystone, bulbs on every line
@@ -801,6 +836,10 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   f.solid(W / 2 - 9, z + 4, 6, 5, 0, 10);
   f.finish();
   inner.finishHiddenBeyond(280);
+  const hall = Frame.forBlock(ctx, b, facingFor(b));
+  const line = pikesPeak(hall, W - st * 2 - 0.8, way, zs + 0.8, H - 0.9);
+  const lod = hall.finishHiddenBeyond(128, { x: 0, z: 8 });
+  return { update: (dt: number) => { if (inUse(lod) || line.riding()) line.update(dt); } };
 }
 
 const billCache = new Map<string, THREE.Material>();

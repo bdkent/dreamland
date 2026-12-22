@@ -201,7 +201,7 @@ export const BLOCKS: Block[] = [
     note: 'A scenic railway through a range of papier-mache peaks with a stone viaduct across its face. The 1907 panorama from the Chutes and the 1908 view of the tea garden show it rising behind the Japanese pagoda; its outline here is sized from those views. It stands in the unnamed atlas footprint where the model once guessed the Fall of Pompeii, a 1905 show that 1905 photographs place on the west side and that seems to have closed by 1907.',
   },
   {
-    id: 'skating', name: 'Roller Skating', x: 327, z: 822, w: 138, d: 100, h: 32,
+    id: 'skating', name: 'Roller Skating', x: 327, z: 822, w: 138, d: 100, h: 32, facing: 'north',
     shape: 'box', color: '#efe8d8', confidence: 'guess',
     note: 'A roller skating hall. The 1907 atlas labels the footprint at the lake\'s southeast corner Roller Skating, but photographs from 1904, 1907 and 1908 all show the Japanese tea house and pagoda there, so the rink is placed in the unnamed footprint to the southeast as a guess.',
   },

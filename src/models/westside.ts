@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BuildCtx, mat } from '../kit';
 import { Block } from '../siteplan';
+import { inUse } from './playhouse';
+import { belshazzar } from './spectacles';
 import { Frame } from './frame';
 import { powerHall } from './powerhouse';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
@@ -20,6 +22,7 @@ import { RockRange, figure, gableRoof, hipRoof, pierced, ribbedGlobe, roundArch,
 // of about 300 residents. The village is walkable through the town gate.
 export function buildLilliputia(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
+  let feast: ((dt: number) => void) | undefined, feastLod: THREE.LOD | undefined;
   const { W, D } = f;
   const z = D / 2;
   const timber = tiled('timber', [1, 1]);
@@ -120,7 +123,11 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     // north half, so that side is hollow behind it, for the lobby.
     const xo = W / 2 - 21.5, xl = cx - aw / 2, xr = cx + aw / 2, zo = z - 14, lobbyH = 13;
     f.box(xo - xl, ph, pd - 5, staff, (xo + xl) / 2, 0, back + (pd - 5) / 2);
-    f.box(xr - xo, ph, zo - back, staff, (xr + xo) / 2, 0, (zo + back) / 2);
+    // through its back runs the passage from the Orient's lobby to the theatre behind
+    const px = W / 2 - 11, pw = 8, phh = 11;
+    f.box(xr - xo, ph - phh, zo - back, staff, (xr + xo) / 2, phh, (zo + back) / 2);
+    f.box(px - pw / 2 - xo, phh, zo - back, staff, (px - pw / 2 + xo) / 2, 0, (zo + back) / 2);
+    f.box(xr - px - pw / 2, phh, zo - back, staff, (xr + px + pw / 2) / 2, 0, (zo + back) / 2);
     f.box(xr - xo, ph - lobbyH, 9, staff, (xr + xo) / 2, lobbyH, z - 9.5);
     for (const s of [-1, 1]) {
       f.box(aw / 2 - R, ph, 5, staff, cx + s * (R + (aw / 2 - R) / 2), 0, z - 2.5); // piers
@@ -196,21 +203,42 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     const ly = domeY + dr * 1.2 - 0.5;
     f.mesh(turned([[0.01, 0], [2.2, 0], [2.6, 1], [1.4, 2.2], [1.2, 3], [2.8, 4.6], [3.2, 6.4], [2.6, 8.2], [1.2, 9], [0.6, 10.4], [1, 11.4], [0.01, 12]], 14), staff, cx, ly - 0.5, dz);
     f.solid((xo + xl) / 2, back + pd / 2, xo - xl, pd, 0, ly + 12);
-    f.solid((xr + xo) / 2, (zo + back) / 2, xr - xo, zo - back, 0, ly + 12);
+    f.solid((px - pw / 2 + xo) / 2, (zo + back) / 2, px - pw / 2 - xo, zo - back, 0, ly + 12);
+    f.solid((xr + px + pw / 2) / 2, (zo + back) / 2, xr - px - pw / 2, zo - back, 0, ly + 12);
+    f.solid(px, (zo + back) / 2, pw, zo - back, phh, ly + 12);
     f.solid((xr + xo) / 2, z - 7, xr - xo, 14, lobbyH, ly + 12);
     // the ELLIS' ORIENT front under its small fluted dome
     const ox = W / 2 - 11, ow = 21, oh = 20;
     // a shell round the lobby
     f.box(ow, oh - 13, 14, staff, ox, 13, z - 7);
-    f.box(ow, 13, 1, staff, ox, 0, z - 13.5);
+    for (const s of [-1, 1]) f.box((ow - pw) / 2, 13, 1, staff, ox + (s * (ow + pw)) / 4, 0, z - 13.5);
+    f.box(pw, 13 - phh, 1, staff, ox, phh, z - 13.5);
     for (const s of [-1, 1]) {
       f.box(1, 13, 13, staff, ox + s * (ow / 2 - 0.5), 0, z - 6.5);
       f.box((ow - 9) / 2, 13, 0.6, staff, ox + s * (4.5 + (ow - 9) / 4), 0, z - 0.3);
       f.solid(ox + s * (4.5 + (ow - 9) / 4), z - 0.3, (ow - 9) / 2, 1.2, 0, oh);
       f.solid(ox + s * (ow / 2 - 0.5), z - 7, 1, 14, 0, oh);
     }
-    f.solid(ox, z - 13.6, ow, 1, 0, oh);
-    lobby(inner, { x: ox, z: z - 0.6, w: 15, d: 12.4, h: 13, wall: '#a3623c', velvet: '#2f5d6a', title: "ELLIS' ORIENT", desk: 1 });
+    for (const s of [-1, 1]) f.solid(ox + (s * (ow + pw)) / 4, z - 13.6, (ow - pw) / 2, 1, 0, oh);
+    const way = lobby(inner, { x: ox, z: z - 0.6, w: 15, d: 12.4, h: 13, wall: '#a3623c', velvet: '#2f5d6a', title: "ELLIS' ORIENT", desk: 1 });
+    // the passage, and the theatre in a plain hall at the back of the building
+    {
+      const cream = lit('#e2c88c', 0.34), zp = (way.z + back) / 2, lp = way.z - back;
+      for (const s of [-1, 1]) inner.box(0.15, phh, lp, lit('#a3623c', 0.3), px + s * (pw / 2 - 0.08), 0, zp);
+      inner.box(pw, 0.15, lp, cream, px, phh - 0.16, zp); inner.box(pw, 0.2, lp, lit('#7a2328', 0.32), px, 0, zp);
+      inner.sphere(0.55, glow(), px, phh - 1.1, zp, 10);
+      const x0 = W / 2 - 44, x1 = W / 2 - 1.6, xm = (x0 + x1) / 2, hw = x1 - x0, hh = 28, zb = -D / 2 + 2, ht = 0.7;
+      for (const s of [-1, 1]) { f.box(ht, hh, back - zb, staff, xm + s * (hw / 2 - ht / 2), 0, (back + zb) / 2); }
+      f.box(hw, hh, ht, staff, xm, 0, zb + ht / 2);
+      f.mesh(gableRoof(hw + 2, back - zb + 1, 7), slate, xm, hh, (back + zb) / 2);
+      f.box(hw - 0.2, 0.5, back - zb - 0.4, staff, xm, hh - 0.5, (back + zb) / 2);
+      f.box(1, 1.2, back - zb, trim(), x0 - 0.2, hh - 1.4, (back + zb) / 2); f.box(0.8, 2.4, back - zb, stoneBase, x0 - 0.2, 0, (back + zb) / 2);
+      for (let q = zb + 5; q < back - 2; q += 11) { f.box(0.8, hh - 1.4, 1.4, trim(), x0 - 0.2, 0, q); f.box(0.3, 8, 3.4, mat('#3a2c22'), x0 - 0.05, 11, q + 5.5); }
+      f.solid(xm, (back + zb) / 2, hw, back - zb, hh - 1, hh + 7);
+      const hall = Frame.forBlock(ctx, b, facingFor(b));
+      feast = belshazzar(hall, xm, hw - ht * 2 - 0.7, { x: px, z: back, w: way.w, h: way.h }, zb + 1.2, 26);
+      feastLod = hall.finishHiddenBeyond(80, { x: xm, z: (back + zb) / 2 });
+    }
     inner.finishHiddenBeyond(260);
     f.box(ow + 1, 1, 15, trim(), ox, oh, z - 7);
     // a pointed Moorish doorway with a bulb outline, latticed windows either side,
@@ -288,6 +316,7 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
   // strings of bulbs across the lanes
   for (let lz = innerZ0 + 2; lz > backZ + 10; lz -= 26) f.bulbLine(-W / 2 + 2, 14, lz, W / 2 - 2, 14, lz, 2.2);
   f.finish();
+  return { update: (dt: number) => { if (feast && feastLod && inUse(feastLod)) feast(dt); } };
 }
 
 // --- Electricity ----------------------------------------------------------------

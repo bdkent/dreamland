@@ -89,9 +89,13 @@ export interface Crowd {
   update(dt: number, viewer: THREE.Vector3): void;
 }
 
+/** Places the strolling crowd stays out of (world x0, x1, z0, z1), though the visitor may walk there. */
+export const keepOut: [number, number, number, number][] = [];
+
 export function buildCrowd(world: World, q: Quality): Crowd {
   const r = rng(2024);
-  const blocked = occupancy(world.colliders);
+  const hard = occupancy(world.colliders);
+  const blocked = (x: number, z: number, f: number) => hard(x, z, f) || keepOut.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   const rect = (x0: number, x1: number, z0: number, z1: number) => (): [number, number] => [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)];
   const grid: [number, number][] = [[1, 0], [0, 1]];
   const sa = Math.cos(SURF.angle), sb = Math.sin(SURF.angle);
