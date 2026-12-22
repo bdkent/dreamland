@@ -343,11 +343,17 @@ export function buildWorld(): World {
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(40, 1400, 24, 1, true),
     new THREE.MeshBasicMaterial({
-      color: '#fff3d6', transparent: true, opacity: 0.022, fog: false, blending: THREE.AdditiveBlending,
+      color: '#fff3d6', transparent: true, opacity: 0.03, fog: false, vertexColors: true, blending: THREE.AdditiveBlending,
       depthWrite: false, side: THREE.DoubleSide,
     }),
   );
   beam.geometry.translate(0, -700, 0);
+  {
+    // Bright at the lamp, gone by the far end.
+    const p = beam.geometry.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) c.fill(Math.max(0, 1 + p.getY(i) / 1400), i * 3, i * 3 + 3);
+    beam.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  }
   beam.userData.noPick = true;
   const beamPivot = new THREE.Group();
   beamPivot.userData.dynamic = true;

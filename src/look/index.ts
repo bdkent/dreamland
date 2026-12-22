@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { nightTinted } from '../kit';
+import { SHORE } from '../siteplan';
 import type { World } from '../world';
 import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
@@ -168,6 +169,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   // Test hook for the render scripts (see ?static in main.ts).
   if (new URLSearchParams(location.search).has('static')) (window as unknown as Record<string, unknown>).__look = { renderer, THREE, lookUniforms };
+  const viewFrustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
+  const seaBox = new THREE.Box3(new THREE.Vector3(-15000, -10, SHORE.z0 - 2), new THREE.Vector3(15000, 8, 17000));
   const rainLight = new THREE.Color();
   /** Hand the current weather to the water, the ground, the rain and the picture. */
   function applyWeather() {
@@ -238,6 +241,10 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       grade.update(dt);
     },
     render() {
+      // The sea reaches the horizon, so its bounding sphere never leaves the view; test its box instead.
+      camera.updateMatrixWorld();
+      viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      water.ocean.visible = viewFrustum.intersectsBox(seaBox);
       renderer.shadowMap.needsUpdate = true;
       composer.render();
     },
