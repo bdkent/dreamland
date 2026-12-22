@@ -113,10 +113,10 @@ function toggleRide() {
 
 function useElevator() {
   if (rides.riding) return;
-  const nearBase = Math.abs(player.pos.x - TOWER.x) < 40 && Math.abs(player.pos.z - TOWER.z) < 40 && player.pos.y < 1;
+  const nearBase = Math.abs(player.pos.x - TOWER.x) < 40 && Math.abs(player.pos.z - TOWER.z) < 40 && player.pos.y < 7;
   const onDeck = player.pos.y > TOWER.deckY - 1;
   if (onDeck) {
-    player.teleport(TOWER.x, 0, TOWER.z - 30, player.yaw);
+    player.teleport(TOWER.x, 6, TOWER.z + 14, Math.PI); // inside the open base, facing the lake
     say('Down the elevator to the base of the tower');
   } else if (nearBase) {
     player.teleport(TOWER.x, TOWER.deckY, TOWER.z + 18, Math.PI);
@@ -355,7 +355,7 @@ function updateInfo() {
     html = `<h3>${here.name}</h3><p>${here.note}</p><small>${rideKey} to board.</small>`;
   } else if (pl) {
     const n = pl.note;
-    html = `<h3>${n.title}</h3><p><em>${n.lead ?? 'No imaging of the inside remains'}.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
+    html = `<h3>${n.title}</h3><p><em>${n.lead ?? 'No imaging of the inside remains'}.</em> ${n.text || 'No written description of the inside has been found either.'}${n.interpreted ? ' ' + INTERPRETED_LINE : ''}${n.hint ? ' ' + n.hint : ''}</p>${n.source ? `<small>Source: ${n.source}</small>` : ''}`;
   } else if (best) {
     const conf = { measured: 'Size from period sources', described: 'Position described in sources, size estimated', guess: 'Placement is a guess' }[best.confidence];
     html = `<h3>${best.name}</h3><p>${best.note}</p><small>${conf}</small>`;

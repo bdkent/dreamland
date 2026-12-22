@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { BuildCtx, box, labelSprite, mat, roundArchShape } from '../kit';
+import { BuildCtx, box, extraFloors, labelSprite, mat, roundArchShape } from '../kit';
 import { GOLD, STAFF_WHITE, TOWER } from '../siteplan';
-import { Gather, latticeMaterial, leafGeometry, rosetteGeometry, along } from './carving';
-import { roundArch } from './ornament';
+import { Gather, latticeMaterial, leafGeometry, rockGeometry, rosetteGeometry, along } from './carving';
+import { cartouche, roundArch } from './ornament';
 
 // The Beacon Tower.
 //
@@ -88,94 +88,211 @@ export function buildTower(ctx: BuildCtx) {
   const shaftTop = at(0.585);
   const panelW = W * 0.43, p0 = at(0.186) + 2.2, p1 = shaftTop;
   const pz = hw - 1.5; // face of the recessed window panel
-  // The core is set back 1.5 ft; the wall either side of the window panel and
-  // the portal zone below it stand proud to full width.
-  group.add(box(W - 3, shaftTop, W - 3, white, 0, 0, 0));
-  for (const sd of [-1, 1]) fbox(gW, sd * (panelW / 2 + (hw - panelW / 2) / 2), 0, hw, hw - panelW / 2, shaftTop, 1.6);
-  fbox(gW, 0, 0, hw, panelW + 0.2, p0, 1.6);
-  // Plinth, with a balustrade round it
+  // Portal opening. Measured on the 1905 glass negatives (LoC 4a17571, 4a12420):
+  // 0.42 of the tower's width across, and 1.4 times as tall as it is wide.
+  const F0 = 6; // floor of the terrace the tower stands on
+  const pw = W * 0.42, ph = pw * 1.42, R = pw / 2, spring = F0 + ph - R;
+  const archTop = F0 + ph;
+  // The core is set back 1.5 ft, and starts above the open base; the wall either
+  // side of the window panel stands proud to full width.
+  group.add(box(W - 3, shaftTop - archTop - 1.5, W - 3, white, 0, archTop + 1.5, 0));
+  for (const sd of [-1, 1]) fbox(gW, sd * (panelW / 2 + (hw - panelW / 2) / 2), p0, hw, hw - panelW / 2, shaftTop - p0, 1.6);
+
+  // --- The open base ---------------------------------------------------------
+  // The tower stands on arches: every photograph taken square on (4a17571,
+  // 4a12418, 4a12420) looks clean through it. Behind each portal is a deep
+  // vaulted passage; four pale piers stand inside, leaving a narrow gap on the
+  // axis, and the oblique views (4a12419) show daylight past their outer sides.
+  const wallN = hw - 8; // inner face of the 8 ft thick outer walls
+  const coreA = 4, coreB = R; // the inner piers, |u| and |v| from coreA to coreB
+  const plaster = mat('#efe8d8', { emissive: '#efe2c4', emissiveIntensity: 0.12, side: THREE.DoubleSide });
+  {
+    const wallG = new THREE.Shape([new THREE.Vector2(-hw + 0.04, F0), new THREE.Vector2(hw - 0.04, F0), new THREE.Vector2(hw - 0.04, p0), new THREE.Vector2(-hw + 0.04, p0)]);
+    wallG.holes.push(new THREE.Path(roundArch(pw, ph, 0, F0, 24).reverse()));
+    gW.add(new THREE.ExtrudeGeometry(wallG, { depth: 8, bevelEnabled: false }), [0, 0, wallN]);
+    // the vault: two barrels crossing over the middle. Each face builds the web
+    // from its wall in to the diagonal groins.
+    const pos: number[] = [], N = 24;
+    for (let i = 0; i < N; i++) {
+      const A = Math.PI - (i / N) * Math.PI, B = Math.PI - ((i + 1) / N) * Math.PI;
+      const ua = Math.cos(A) * R, ya = spring + Math.sin(A) * R, ub = Math.cos(B) * R, yb = spring + Math.sin(B) * R;
+      const na = Math.abs(ua), nb = Math.abs(ub), n1 = wallN + 0.02;
+      pos.push(ua, ya, na, ub, yb, n1, ua, ya, n1, ua, ya, na, ub, yb, nb, ub, yb, n1);
+    }
+    const web = new THREE.BufferGeometry();
+    web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    web.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    web.computeVertexNormals();
+    faces(web, plaster);
+    // flat ceilings over the four corners of the walk round the piers
+    const cs = wallN - R, cc = R + cs / 2;
+    for (const su of [-1, 1]) for (const sv of [-1, 1]) {
+      group.add(box(cs + 0.1, 1, cs + 0.1, plaster, su * cc, spring, sv * cc));
+      const pc = (coreA + coreB) / 2, ps = coreB - coreA;
+      group.add(box(ps, archTop - F0 + 0.5, ps, plaster, su * pc, F0, sv * pc));
+      group.add(box(ps + 0.5, 1.6, ps + 0.5, trim, su * pc, F0, sv * pc));
+      group.add(box(ps + 0.5, 0.8, ps + 0.5, trim, su * pc, spring - 0.8, sv * pc));
+      solid(x + su * pc, z + sv * pc, ps, ps, 0, archTop + 2);
+      // the outer corners, an L of thick wall
+      solid(x + su * (R + hw) / 2, z + sv * (wallN + hw) / 2, hw - R, hw - wallN, 0, archTop + 2);
+      solid(x + su * (wallN + hw) / 2, z + sv * (R + hw) / 2, hw - wallN, hw - R, 0, archTop + 2);
+    }
+    // bulbs round the vault: the outer edge, the inner edge of the wall and the groin side (4a12424)
+    for (const n of [hw - 0.6, hw - 4.5, wallN]) fbPath(roundArch(pw - 0.5, ph - 0.25, 0, F0, 24).slice(1, -1), n, 1.4);
+    // Lift gates: two elevators ran to the deck and there were no stairs. No
+    // photograph shows where they opened, so the gates here are a guess.
+    const iron = mat('#3a332a', { metalness: 0.5, roughness: 0.5 });
+    const gate = new Gather();
+    for (const s of [-1, 1]) {
+      const gx = s * (coreA - 0.06), gz = (coreA + coreB) / 2;
+      gate.add(cube, [gx, F0 + 8.3, gz], [0, 0, 0], [0.3, 0.5, 5.4]);
+      gate.add(cube, [gx, F0 + 4.6, gz], [0, 0, 0], [0.24, 0.2, 5]);
+      for (let k = -5; k <= 5; k++) gate.add(cube, [gx, F0 + 4.1, gz + k * 0.48], [0, 0, 0], [0.2, 8.2, 0.12]);
+      gate.add(new THREE.TorusGeometry(1.3, 0.12, 5, 20, Math.PI), [gx, F0 + 8.7, gz], [0, Math.PI / 2, 0]);
+    }
+    group.add(gate.mesh(iron));
+  }
+
+  // --- The terrace, with stairs on three sides and a balcony over the lake ----
   group.add(box(W + 6, 5, W + 6, trim, 0, 0, 0));
   group.add(box(W + 7, 1, W + 7, trim, 0, 5, 0));
-  // balustrade round the plinth, open in front of each portal, with steps up
   {
-    const hb = (W + 5) / 2, gap = W * 0.36 / 2 + 2;
+    const edge = hw + 3, hb = (W + 5) / 2, gap = pw / 2 + 2;
+    const stairRun = 6.6, balc = 6.5;
+    // the terrace's own bulk: cut back at the stairs, so the top step is not in the way
+    const inner = edge - 2.5;
+    solid(x, z, inner * 2, inner * 2, 0, F0);
     for (let k = 0; k < 4; k++) {
       const c = Math.cos((k * Math.PI) / 2), sn = Math.sin((k * Math.PI) / 2);
       const P = (u: number, n: number) => [x + u * c + n * sn, z - u * sn + n * c] as const;
+      /** Collider on this face: centre u, from n0 to n1 outward. */
+      const wall = (u: number, w: number, n0: number, n1: number, y0: number, y1: number) => {
+        const [wx, wz] = P(u, (n0 + n1) / 2);
+        const across = k % 2 === 0;
+        solid(wx, wz, across ? w : n1 - n0, across ? n1 - n0 : w, y0, y1);
+      };
+      const lake = k === 0;
       for (const [u0, u1] of [[-hb, -gap], [gap, hb]]) {
         const [ax, az] = P(u0, hb), [bx, bz] = P(u1, hb);
-        balusters.run(root, trim, ax, az, bx, bz, 6, 1.6);
+        balusters.run(root, trim, ax, az, bx, bz, F0, 1.6);
+        wall((u0 + u1) / 2, Math.abs(u1 - u0) + 1, inner, edge, 0, F0 + 4);
       }
       // newel posts at the opening
-      for (const u of [-gap, gap]) { const [px, pz] = P(u, hb); root.add(box(1.6, 4.4, 1.6, trim, px, 6, pz)); }
-      // steps down from the plinth
-      for (let i = 0; i < 6; i++) {
-        const [sx, sz] = P(0, W / 2 + 3 + 0.5 + i * 1.1);
-        const st = box(2 * gap, 6 - (i + 1) * (6 / 7), 1.2, trim, sx, 0, sz);
-        st.rotation.y = (k * Math.PI) / 2;
-        root.add(st);
+      for (const u of [-gap, gap]) { const [px, pz] = P(u, hb); root.add(box(1.6, 4.4, 1.6, trim, px, F0, pz)); }
+      if (lake) {
+        // a balustraded balcony on brackets, bowed out over the walk (4a17571, 4a12420)
+        wall(0, 2 * gap, inner, edge, 0, F0);
+        const pts: THREE.Vector2[] = [];
+        for (let i = 0; i <= 8; i++) { const t = -1 + i / 4; pts.push(new THREE.Vector2(t * gap, edge + balc - 2.2 * t * t)); }
+        const deck = new THREE.Shape([new THREE.Vector2(-gap, edge - 0.5), ...pts, new THREE.Vector2(gap, edge - 0.5)]);
+        const dg = new THREE.ExtrudeGeometry(deck, { depth: 1.1, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, F0, 0);
+        const dm = new THREE.Mesh(dg, trim);
+        dm.castShadow = dm.receiveShadow = true;
+        group.add(dm);
+        for (let i = 0; i < 8; i++) {
+          const a = pts[i], b = pts[i + 1], [ax, az] = P(a.x, a.y - 0.6), [bx, bz] = P(b.x, b.y - 0.6);
+          balusters.run(root, trim, ax, az, bx, bz, F0, 1.4);
+          wall((a.x + b.x) / 2, Math.abs(b.x - a.x) + 0.1, Math.min(a.y, b.y) - 1, Math.max(a.y, b.y), F0 - 1, F0 + 4);
+        }
+        for (const s of [-1, 1]) {
+          const [ax, az] = P(s * gap, edge), [bx, bz] = P(s * gap, pts[0].y - 0.6);
+          balusters.run(root, trim, ax, az, bx, bz, F0, 1.4);
+          wall(s * (gap + 0.3), 1, edge, pts[0].y, F0 - 1, F0 + 4);
+          for (const u of [0.35, 0.9]) { const [px, pz] = P(s * gap * u, edge + 1.8); root.add(box(1.2, 2.6, 3.6, trim, px, F0 - 3.7, pz)); }
+        }
+      } else {
+        // steps down from the terrace, between low walls
+        for (let i = 0; i < 6; i++) {
+          const [sx, sz] = P(0, edge + 0.5 + i * 1.1);
+          const st = box(2 * gap, 6 - (i + 1) * (6 / 7), 1.2, trim, sx, 0, sz);
+          st.rotation.y = (k * Math.PI) / 2;
+          root.add(st);
+        }
+        for (const s of [-1, 1]) {
+          const [px, pz] = P(s * (gap + 0.75), edge + stairRun / 2);
+          const w = box(1.5, 6.6, stairRun, trim, px, 0, pz);
+          w.rotation.y = (k * Math.PI) / 2;
+          root.add(w);
+          wall(s * (gap + 0.75), 1.5, edge, edge + stairRun, 0, F0 + 4);
+        }
       }
     }
+    extraFloors.push((wx, wz) => {
+      const dx = wx - x, dz = wz - z, ax = Math.abs(dx), az = Math.abs(dz);
+      if (ax <= edge && az <= edge) return F0;
+      if (ax <= gap && dz > edge) { const t = dx / gap; return dz <= edge + balc - 2.2 * t * t ? F0 : null; }
+      const n = Math.max(ax, az), u = Math.min(ax, az);
+      if (u > gap || dz > edge) return null;
+      return n < edge + stairRun ? F0 * (1 - (n - edge) / stairRun) : null;
+    });
   }
   // Corner strips: the faces are framed by slightly proud bands at the corners
-  for (const s of [-1, 1]) fbox(gT, s * (hw - 2.6), 6, hw + 0.5, 5.2, shaftTop - 6, 1.5);
-  // String course over the portal zone
-  fbox(gT, 0, at(0.186), hw + 1.2, W + 2.4, 2.2, 2.4);
+  for (const s of [-1, 1]) fbox(gT, s * (hw - 2.6), spring + 6, hw + 0.5, 5.2, shaftTop - spring - 6, 1.5);
 
-  // Portal: a deep round arch, its carved surround and a crest of foliage
-  const pw = W * 0.36, ph = at(0.135);
-  // a stepped reveal: two proud arch bands inside the carved surround
-  for (const [off, dz] of [[0, 1.2], [1.6, 0.7]] as const) {
-    const sh = new THREE.Shape(roundArch(pw + 1.2 + off * 2, ph + 0.6 + off, 0, 6, 20));
-    sh.holes.push(new THREE.Path(roundArch(pw + off * 2 - 0.4, ph + off - 0.2, 0, 6, 20).reverse()));
-    gT.add(new THREE.ExtrudeGeometry(sh, { depth: dz, bevelEnabled: false, curveSegments: 20 }), [0, 0, hw]);
+  // Channelled stonework from the terrace up to the springing of the arch, with a ledge on top
+  for (const s of [-1, 1]) {
+    const cw = hw - R - 0.4, cu = s * (R + 0.4 + cw / 2);
+    for (let y = F0; y < spring - 1.5; y += 2.6) fbox(gT, cu, y, hw + 0.7, cw + (y === F0 ? 0.5 : 0), Math.min(2.25, spring - 1.2 - y), 0.9);
+    fbox(gT, cu, spring - 1.2, hw + 1.3, cw + 0.6, 1.2, 1.6);
   }
-  // the wall in front of the recess is the shaft itself, so cut the opening
-  // visually with a dark plane just inside the face (the shaft box is solid)
-  {
-    const s = new THREE.Shape(roundArch(pw, ph, 0, 6, 16));
-    const g = new THREE.ShapeGeometry(s, 16);
-    g.translate(0, 0, hw + 0.02);
-    faces(g, dark);
-  }
-  const leaf = leafGeometry(0.6, 3, 0.4);
+
   // The archivolt is a broad band set with big daisy rosettes, between a leaf
-  // moulding inside and a bead outside (souvenir plate "The Tower Walk", LoC
-  // det 4a12424).
+  // moulding inside and a bead outside (LoC det 4a12424, 4a12420).
+  const leaf = leafGeometry(0.6, 3, 0.4);
+  const arcAt = (r: number, a: number, n: number): [number, number, number] => [Math.sin(a) * r, spring + Math.cos(a) * r, n];
   {
-    const band = new THREE.Shape(roundArch(pw + 9.5, ph + 4.75, 0, 6, 28));
-    band.holes.push(new THREE.Path(roundArch(pw + 2.2, ph + 1.1, 0, 6, 28).reverse()));
-    gT.add(new THREE.ExtrudeGeometry(band, { depth: 1.4, bevelEnabled: false, curveSegments: 28 }), [0, 0, hw]);
+    const ring = (r0: number, r1: number, d: number) => {
+      const sh = new THREE.Shape();
+      sh.absarc(0, spring, r1, 0, Math.PI, false);
+      sh.absarc(0, spring, r0, Math.PI, 0, true);
+      gT.add(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 28 }), [0, 0, hw]);
+    };
+    ring(R + 0.02, R + 0.9, 1.3);
+    ring(R + 0.9, R + 5, 0.7);
+    ring(R + 5, R + 5.9, 1.5);
+    // sunburst rosettes: ten round the arch, and one beyond each shoulder cartouche
     const ros = rosetteGeometry(14);
-    along(roundArch(pw + 5.8, ph + 2.9, 0, 6, 28).slice(1, -1), 3.4, (p) => gC.add(ros, [p.x, p.y, hw + 1.5], [0, 0, 0], 1.5));
-    along(roundArch(pw + 9.7, ph + 4.85, 0, 6, 28).slice(1, -1), 0.7, (p, ang) => gT.add(new THREE.SphereGeometry(0.32, 6, 4), [p.x, p.y, hw + 1.4], [0, 0, ang]));
+    for (let i = 0; i < 10; i++) {
+      const a = (i - 4.5) * 0.29 + Math.sign(i - 4.5) * 0.09;
+      gC.add(ros, arcAt(R + 3, a, hw + 0.8), [0, 0, 0], 1.95);
+    }
+    for (const s of [-1, 1]) gC.add(ros, [s * (hw - 2.7), spring + 2.6, hw + 0.9], [0, 0, 0], 2.1);
+    for (let a = -1.5; a <= 1.501; a += 0.05) gT.add(new THREE.SphereGeometry(0.3, 6, 4), arcAt(R + 5.45, a, hw + 1.6));
+    for (let a = -1.5; a <= 1.501; a += 0.0835) gC.add(leaf, arcAt(R + 0.5, a, hw + 1.1), [0, 0, -a], [1.5, 1.7, 1.4]);
   }
-  along(roundArch(pw + 1.5, ph + 0.75, 0, 6, 24).slice(1, -1), 0.9, (p, ang) => gC.add(leaf, [p.x, p.y, hw + 0.4], [0, 0, ang], [1.6, 2.2, 1.6]));
-  fbPath(roundArch(pw + 10.6, ph + 5.3, 0, 6, 28).slice(1, -1), hw + 1.9, 1.4);
-  // keystone cartouche and the crest of carved foliage over the portal
-  fbox(gC, 0, 6 + ph - 1, hw + 2.2, 4, 7, 3);
-  gC.add(rosetteGeometry(10), [0, 6 + ph + 3, hw + 2.4], [0, 0, 0], 1.8);
-  // a crest of acanthus leaves fanning up from the keystone
-  // a great shell of fanned ribs over the arch, a mask at its heart, and an
-  // urn with a flame at either shoulder
-  for (let i = 0; i < 15; i++) {
-    const a = -1.35 + (i * 2.7) / 14;
-    gC.add(leaf, [Math.sin(a) * 2, 6 + ph + 4, hw + 2 - Math.abs(a) * 0.4], [0, 0, -a], [3.4, 10 - Math.abs(a) * 3.2, 2.8]);
+  fbPath(roundArch(2 * R + 11.8, ph + 5.9, 0, F0, 28).slice(1, -1), hw + 1.9, 1.4);
+  for (let i = 0; i < 10; i++) {
+    const a = (i - 4.5) * 0.29 + Math.sign(i - 4.5) * 0.09;
+    for (let k = 0; k < 6; k++) { const p = arcAt(R + 3, a, hw + 1.9); fb(p[0] + Math.sin(k * 1.047) * 1.2, p[1] + Math.cos(k * 1.047) * 1.2, p[2]); }
   }
-  gC.add(new THREE.SphereGeometry(1.6, 12, 10), [0, 6 + ph + 6.5, hw + 3.2], [0, 0, 0], [1, 1.2, 0.7]);
+  // the keystone cartouche, and the great fan of fluted ribs over the arch,
+  // edged with scrolls, between two torch-bearers standing on rocks
+  gC.add(cartouche(8, 9.5, 1.4), [0, archTop - 0.8, hw + 1.4]);
+  for (let i = -8; i <= 8; i++) {
+    const a = i * 0.085, len = 7.6 - Math.abs(i) * 0.22;
+    const p = arcAt(R + 5.9 + len / 2, a, hw + 0.9);
+    gC.add(cube, p, [-0.14, 0, -a], [0.95, len, 0.9]);
+    if (i < 8) { const q = arcAt(R + 5.9 + len / 2 - 0.4, a + 0.0425, hw + 0.4); gC.add(cube, q, [-0.14, 0, -a], [0.5, len - 1, 0.7]); }
+    const t = arcAt(R + 6.3 + len, a, hw + 1.7);
+    gC.add(new THREE.TorusGeometry(0.62, 0.27, 5, 10), t);
+    gC.add(new THREE.SphereGeometry(0.42, 6, 5), [t[0], t[1] + 0.8, t[2]]);
+  }
   for (const s of [-1, 1]) {
-    const ux = s * (pw / 2 + 4.6), uy = 6 + ph + 3.6;
-    // a draped figure standing on a corbel at each shoulder of the arch
-    // (Wemlinger's 1906 photograph from the lake)
-    fbox(gT, ux, uy - 1.2, hw + 2.8, 3.2, 1.2, 3.0);
-    gC.add(statueGeometry(s > 0 ? 1 : 0), [ux, uy, hw + 1.6], [0, -s * 0.25, 0], 0.85);
-  }
-  // flanking panels, each with a draped figure on a bracket under a canopy
-  for (const s of [-1, 1]) {
-    fbox(gT, s * (pw / 2 + 5.5), 6, hw + 1, 5, ph + 2, 1.2);
-    fbox(gT, s * (pw / 2 + 5.5), 6 + ph * 0.25, hw + 3, 4, 1, 3);
-    fbox(gC, s * (pw / 2 + 5.5), 6 + ph * 0.25 + 10.5, hw + 3, 4.4, 0.8, 3.2);
-    gC.add(statueGeometry(s > 0 ? 0 : 1), [s * (pw / 2 + 5.5), 6 + ph * 0.25 + 1, hw + 1.8], [0, 0, 0], 1.2);
+    const ux = s * (R + 4.6), uy = spring + 9.6;
+    gC.add(rockGeometry(s > 0 ? 3 : 5), [ux, uy - 1.2, hw + 1.2], [0, 0, 0], [2.9, 1.8, 1.7]);
+    gC.add(statueGeometry(s > 0 ? 1 : 0), [ux, uy, hw + 1.6], [0, -s * 0.25, 0], 1.2);
+    // shoulder cartouche on the ledge, lion masks and drops of fruit below it
+    gC.add(cartouche(7, 8.5, 1.2), [s * (R + 7.4), spring, hw + 1]);
+    for (const u of [R + 2.6, hw - 1.9]) {
+      gC.add(new THREE.SphereGeometry(1.25, 10, 8), [s * u, spring - 1.6, hw + 1.3], [0, 0, 0], [1, 1.1, 0.8]);
+      gC.add(new THREE.SphereGeometry(0.6, 8, 6), [s * u, spring - 2.1, hw + 2.3]);
+      for (let k = 0; k < 9; k++) gC.add(new THREE.SphereGeometry(0.62 - k * 0.035, 6, 5), [s * u + (k % 2 ? 0.35 : -0.35), spring - 3.6 - k * 0.75, hw + 1.1]);
+    }
+    // a scroll-prowed basin of flowers hung on the pier (4a12420, 4a12424)
+    const bx = s * (R + 7);
+    gC.add(new THREE.SphereGeometry(2.6, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), [bx, F0 + 6.6, hw + 1.4], [0, 0, 0], [1, 1.35, 0.8]);
+    gC.add(cube, [bx, F0 + 6.8, hw + 1.6], [0, 0, 0], [5.4, 0.6, 4]);
+    gC.add(new THREE.TorusGeometry(1.5, 0.5, 6, 14, Math.PI * 1.3), [bx - s * 1.2, F0 + 8.8, hw + 1.9], [0, 0, s > 0 ? 0.6 : -0.3]);
   }
 
   // Window panel up the middle of the face
@@ -593,7 +710,7 @@ export function buildTower(ctx: BuildCtx) {
     solid(x + dx, z + dz, w, d, A1, A1 + 4);
   }
   solid(x, z, bw, bw, A1 + 0.5, H);
-  solid(x, z, W + 6, W + 6, 0, A1 - 1);
+  solid(x, z, W, W, archTop + 2, A1 - 1);
 
   const lab = labelSprite('Beacon Tower', `${H} ft`);
   lab.position.set(x, H + 20, z);

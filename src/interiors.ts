@@ -25,11 +25,20 @@ export interface InteriorNote {
   interpreted?: boolean;
   /** The italic line under the heading, where it isn't "No imaging of the inside remains". */
   lead?: string;
+  /** Said in the info box only (keys to press here). */
+  hint?: string;
 }
 
 export const INTERPRETED_LINE = 'What you see here is our interpretation of the written accounts.';
 
 const NOTES: Record<string, InteriorNote> = {
+  'tower-base': {
+    title: 'Under the Beacon Tower',
+    lead: 'Photographed only from outside',
+    text: 'The tower stood on open arches: the 1905 photographs look straight through from the lake to the cafe tables beyond, between pale piers under a vault lined with bulbs. Two elevators, and no stairs, carried visitors to the deck. Where the elevators opened is not recorded, so the gates here are a guess.',
+    source: 'Detroit Publishing Co. photographs, 1905 (Library of Congress); J. Stanton, Coney Island History (westland.net)',
+    hint: 'Press <b>E</b> (or <b>Lift</b>) to ride up.',
+  },
   creation: {
     title: 'Inside Creation',
     text: 'Visitors sat in boats that glided round the inside of the domed hall along a canal of about 1,000 ft, past painted scenes running back through "sixty centuries". Then, under the dome, a lecturer told the six days of Genesis with light, thunder, an erupting volcano and at last Adam and Eve. A show ran every twenty minutes. The stage was "a circle of stages" on a wheel turned by electricity, each brought round in turn behind the huge proscenium arch.',
@@ -119,6 +128,8 @@ const DOORS: Door[] = [
 const WORLD_DOORS: { note: string; x: number; y: number; z: number; ry: number; w: number; h: number }[] = [
   // Creation's placard, beside its doorway in the east wall of the entrance passage
   { note: 'creation', x: 117.8, y: 1.5, z: 98.5, ry: -Math.PI / 2, w: 10, h: 11 },
+  // on one of the piers inside the tower's open base, facing the lake
+  { note: 'tower-base', x: 7.25, y: 8.4, z: 438.6, ry: 0, w: 5.2, h: 6 },
 ];
 
 /** Where each placard stands, for the info box. */
