@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pointedArchPoints, mat } from '../kit';
+import { sculptedSeatedLion, sculptedStatue } from './statues';
 
 // Shared ornament and roof shapes for the promenade buildings.
 
@@ -139,28 +140,9 @@ export function ribbedGlobe(r: number, ribs = 12) {
   return g;
 }
 
-/** A standing figure about `h` tall (helmeted fireman, saint, guardsman): enough to read at a distance. */
+/** A standing figure about `h` tall (guardsman, saint): the sculpted capped figure. */
 export function figure(h: number) {
-  const s = h / 6;
-  const parts: THREE.BufferGeometry[] = [];
-  const body = new THREE.LatheGeometry(
-    [[0.01, 0], [1.0, 0], [0.9, 1.5], [0.7, 3.0], [0.85, 4.0], [0.9, 4.4], [0.45, 4.7], [0.01, 4.8]].map(([r, y]) => new THREE.Vector2(r * s, y * s)),
-    10,
-  );
-  parts.push(body);
-  const head = new THREE.SphereGeometry(0.5 * s, 10, 8);
-  head.translate(0, 5.3 * s, 0);
-  parts.push(head);
-  const hat = new THREE.CylinderGeometry(0.45 * s, 0.75 * s, 0.4 * s, 10);
-  hat.translate(0, 5.8 * s, 0);
-  parts.push(hat);
-  for (const side of [-1, 1]) {
-    const arm = new THREE.CylinderGeometry(0.22 * s, 0.28 * s, 2.4 * s, 6);
-    arm.rotateZ(side * 0.25);
-    arm.translate(side * 1.05 * s, 3.4 * s, 0.1 * s);
-    parts.push(arm);
-  }
-  return mergeAll(parts);
+  return sculptedStatue(h, 'cap', 'rest');
 }
 
 export function mergeAll(parts: THREE.BufferGeometry[]) {
@@ -582,99 +564,12 @@ export function veniceBackdrop() {
 }
 
 /**
- * A staff statue about `h` tall, modeled well enough to hold up close: legs,
- * a coat to the knee, shoulders, bent arms, neck and head. `hat` picks the
- * headgear: a fireman's helmet with its long back brim, a soldier's cap, or none.
+ * A staff statue about `h` tall, sculpted (statues.ts): a robed classical
+ * figure when bareheaded, or a uniformed man in a fireman's helmet or a cap.
+ * `pose` raises the left arm or has him hold an axe across the body.
  */
 export function statue(h: number, hat: 'fireman' | 'cap' | 'none' = 'none', pose: 'rest' | 'axe' | 'raised' = 'rest') {
-  const s = h / 6;
-  const parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry) => { parts.push(g); return g; };
-  // legs and boots
-  for (const side of [-1, 1]) {
-    const leg = new THREE.CylinderGeometry(0.2 * s, 0.26 * s, 2.0 * s, 8);
-    leg.translate(side * 0.3 * s, 1.1 * s, 0);
-    add(leg);
-    const boot = new THREE.BoxGeometry(0.36 * s, 0.24 * s, 0.6 * s);
-    boot.translate(side * 0.3 * s, 0.12 * s, 0.1 * s);
-    add(boot);
-  }
-  // coat skirt and torso
-  add(turned([[0.62, 1.4], [0.7, 1.6], [0.62, 2.6], [0.58, 3.2], [0.66, 3.8], [0.72, 4.25], [0.5, 4.45], [0.2, 4.55], [0, 4.56]].map(([r, y]) => [r * s, y * s] as [number, number]), 14));
-  // belt
-  const belt = new THREE.CylinderGeometry(0.61 * s, 0.61 * s, 0.14 * s, 14);
-  belt.translate(0, 3.05 * s, 0);
-  add(belt);
-  // shoulders
-  for (const side of [-1, 1]) {
-    const sh = new THREE.SphereGeometry(0.26 * s, 8, 6);
-    sh.translate(side * 0.68 * s, 4.25 * s, 0);
-    add(sh);
-  }
-  // arms: upper arm down, forearm forward or raised
-  for (const side of [-1, 1]) {
-    const up = new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 1.25 * s, 8);
-    up.translate(0, -0.62 * s, 0);
-    up.rotateZ(side * 0.12);
-    up.translate(side * 0.72 * s, 4.25 * s, 0);
-    add(up);
-    const raised = pose === 'raised' && side > 0;
-    const fore = new THREE.CylinderGeometry(0.14 * s, 0.17 * s, 1.15 * s, 8);
-    fore.translate(0, -0.58 * s, 0);
-    if (raised) fore.rotateX(Math.PI - 0.3);
-    else fore.rotateX(pose === 'axe' ? -1.1 : -0.5);
-    fore.translate(side * 0.8 * s, 3.05 * s, 0.05 * s);
-    add(fore);
-    const hand = new THREE.SphereGeometry(0.15 * s, 6, 5);
-    if (raised) hand.translate(side * 0.8 * s, 4.1 * s, -0.3 * s);
-    else hand.translate(side * 0.8 * s, pose === 'axe' ? 2.7 * s : 2.55 * s, pose === 'axe' ? 1.0 * s : 0.55 * s);
-    add(hand);
-  }
-  if (pose === 'axe') {
-    const haft = new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 3.2 * s, 6);
-    haft.rotateZ(0.2);
-    haft.translate(0, 3.2 * s, 1.05 * s);
-    add(haft);
-    const head = new THREE.BoxGeometry(0.9 * s, 0.35 * s, 0.1 * s);
-    head.translate(-0.3 * s, 4.7 * s, 1.05 * s);
-    add(head);
-  }
-  // neck, head, face plane
-  const neck = new THREE.CylinderGeometry(0.17 * s, 0.2 * s, 0.35 * s, 8);
-  neck.translate(0, 4.7 * s, 0);
-  add(neck);
-  const head = new THREE.SphereGeometry(0.36 * s, 12, 10);
-  head.scale(0.92, 1.12, 1);
-  head.translate(0, 5.15 * s, 0.02 * s);
-  add(head);
-  const nose = new THREE.ConeGeometry(0.06 * s, 0.18 * s, 4);
-  nose.rotateX(Math.PI / 2);
-  nose.translate(0, 5.1 * s, 0.38 * s);
-  add(nose);
-  if (hat === 'fireman') {
-    const dome = new THREE.SphereGeometry(0.42 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    dome.scale(1, 1.05, 1.08);
-    dome.translate(0, 5.32 * s, 0);
-    add(dome);
-    const brim = new THREE.CylinderGeometry(0.55 * s, 0.6 * s, 0.06 * s, 14);
-    brim.scale(1, 1, 1.35);
-    brim.translate(0, 5.3 * s, -0.22 * s);
-    add(brim);
-    const comb = new THREE.BoxGeometry(0.08 * s, 0.22 * s, 0.8 * s);
-    comb.translate(0, 5.72 * s, -0.02 * s);
-    add(comb);
-    const shield = new THREE.BoxGeometry(0.34 * s, 0.4 * s, 0.05 * s);
-    shield.translate(0, 5.55 * s, 0.44 * s);
-    add(shield);
-  } else if (hat === 'cap') {
-    const cap = new THREE.CylinderGeometry(0.4 * s, 0.38 * s, 0.32 * s, 12);
-    cap.translate(0, 5.5 * s, 0);
-    add(cap);
-    const peak = new THREE.BoxGeometry(0.5 * s, 0.04 * s, 0.25 * s);
-    peak.translate(0, 5.36 * s, 0.38 * s);
-    add(peak);
-  }
-  return mergeAll(parts);
+  return sculptedStatue(h, hat, pose);
 }
 
 /**
@@ -716,46 +611,10 @@ export function cartouche(w: number, h: number, depth = 0.8) {
 
 /**
  * A seated staff lion, upright on its haunches as on Bostock's attic and parapets,
- * facing +z, about `h` tall to the top of the mane, base center at the origin.
+ * facing +z, about `h` tall to the top of the mane, base center at the origin (statues.ts).
  */
 export function seatedLion(h: number) {
-  const s = h / 6;
-  const parts: THREE.BufferGeometry[] = [];
-  const blob = (r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rx = 0) => {
-    const g = new THREE.SphereGeometry(r * s, 12, 9);
-    g.scale(sx, sy, sz);
-    if (rx) g.rotateX(rx);
-    g.translate(x * s, y * s, z * s);
-    parts.push(g);
-  };
-  const plinth = new THREE.BoxGeometry(2.6 * s, 0.5 * s, 4.2 * s);
-  plinth.translate(0, 0.25 * s, 0.2 * s);
-  parts.push(plinth);
-  blob(1.15, 1, 0.8, 1.15, 0, 1.35, -0.8); // haunches
-  for (const side of [-1, 1]) blob(0.75, 0.7, 1, 1.2, side * 0.75, 1.2, -0.5); // thighs
-  blob(1.0, 0.95, 1.35, 0.9, 0, 2.7, 0.15, -0.35); // chest and body rising
-  // mane: a ruff of overlapping lobes around the head
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2;
-    blob(0.5, 1, 1, 0.8, Math.cos(a) * 0.62, 4.55 + Math.sin(a) * 0.62, 0.35);
-  }
-  blob(0.95, 1, 1.05, 0.9, 0, 4.4, 0.1); // mane mass
-  blob(0.55, 0.9, 0.95, 1.1, 0, 4.5, 0.85); // face
-  blob(0.32, 1.05, 0.8, 1.1, 0, 4.2, 1.35); // muzzle
-  for (const side of [-1, 1]) blob(0.16, 1, 1, 0.6, side * 0.42, 5.05, 0.75); // ears
-  // forelegs and paws
-  for (const side of [-1, 1]) {
-    const leg = new THREE.CylinderGeometry(0.26 * s, 0.32 * s, 2.4 * s, 8);
-    leg.translate(side * 0.5 * s, 1.7 * s, 1.0 * s);
-    parts.push(leg);
-    blob(0.34, 1, 0.6, 1.4, side * 0.5, 0.65, 1.3);
-  }
-  // tail curled round the plinth
-  const tail = new THREE.TorusGeometry(1.0 * s, 0.13 * s, 5, 12, Math.PI);
-  tail.rotateX(Math.PI / 2);
-  tail.translate(0.9 * s, 0.65 * s, -0.4 * s);
-  parts.push(tail);
-  return mergeAll(parts);
+  return sculptedSeatedLion(h);
 }
 
 // --- Rock masses for the papier-mache mountains ------------------------------------
