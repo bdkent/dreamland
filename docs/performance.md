@@ -61,7 +61,7 @@ render passes.** If you go over, look at which pass grew.
 |---|---|
 | `src/look/batch.ts` | Merges static meshes per material per 220-ft map cell, so frustum culling still works and draw calls drop several-fold. |
 | `src/look/lod.ts` | Each merged cell over 2,500 triangles becomes a `THREE.LOD` with two copies simplified by meshoptimizer (0.35 ft and 1.6 ft error), switched at about 1.5 px of on-screen error. Made after the first frame in idle time. |
-| `src/look/crowd.ts` | Three detail levels per costume: full within 110 ft, a fifth of the triangles to 380 ft, a twentieth to 950 ft, none beyond. |
+| `src/look/crowd.ts`, `src/look/figures.ts` | Four figures (man, woman, boy, girl) at four detail levels: about 11,000 triangles within 24 ft, 2,800 to 80 ft, 650 to 270 ft, 200 to 950 ft, none beyond. That is at most 16 draw calls per pass for the whole crowd: hats, whiskers, canes and parasols are all part of the figure, and each person hides the ones they don't have. People past 270 ft cast no shadow. |
 | `src/look/water.ts` | The lake mirror is drawn once per frame (not again in the AO pass), and only objects whose mirror image can fall on the lagoon from where you stand are drawn into it. Its resolution is capped near one texel per CSS pixel. |
 | `src/look/index.ts` | The sun's shadow map is drawn once per frame (three.js would otherwise redraw it for the AO pass). |
 | `src/look/adaptive.ts` | Adaptive resolution: under ~48 fps it lowers the pixel ratio, at 1x it turns off AO, and below that it goes down to 0.65x; it creeps back up when there is headroom. `?fps` shows frame time and resolution; `?res=fixed` turns it off. |

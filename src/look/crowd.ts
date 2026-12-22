@@ -3,211 +3,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Collider, World } from '../world';
 import { CHUTES, COURT, FOOTBRIDGE, LAGOON, LAKE_WALK, PARK, PIER, SURF, TOWER, surfZ } from '../siteplan';
 import type { Quality } from './quality';
+import {
+  bakedMaterial, bakeFigure, BALLOON_ARM, CHILD, crowdDepthMaterial, crowdMaterial, dress, figure, figureTime, LEVELS, MAN, PARASOL_ARM, wear, WOMAN,
+  type Arm, type Dress, type FigureKind,
+} from './figures';
 
-// Summer 1906 crowds: men in dark or light suits under straw boaters and
-// derbies, women in white shirtwaists, long skirts and broad hats, some under
-// parasols, children in sailor suits. Each costume is three instanced meshes:
-// the full figure for people near the viewer, a coarse one (a fifth of the
-// triangles, no ears or hat flowers) further off, and a rough one (a
-// twentieth) in the distance; people beyond FAR are not drawn at all. Legs and
-// arms swing in the vertex shader.
+// Summer 1906 crowds, strolling, talking and looking about. The figures
+// themselves are in figures.ts; this file decides who they are, where they
+// stand and walk, and how detailed a copy of each one is drawn.
 
-/** Distances (ft) at which people switch to the coarse and rough figures, and beyond which they are not drawn. */
-const NEAR = 110, MID = 380, FAR = 950;
-/** Detail level the shape helpers below build: 0 full, 1 coarse, 2 rough. */
-let LOW = 0;
-const seg = (n: number, min: number) => (LOW ? Math.max(LOW > 1 ? 3 : min, Math.round(n / (LOW > 1 ? 6 : 4))) : n);
-
-const SKIN = '#d9b08c';
-const TINT = 'tint';
-type Col = string | typeof TINT;
-
-interface Part {
-  geo: THREE.BufferGeometry;
-  color: Col;
-  /** Swing amplitude (radians, signed) and pivot height. */
-  swing?: [number, number];
-}
-
-function part(geo: THREE.BufferGeometry, color: Col, x: number, y: number, z: number, swing?: [number, number]): Part {
-  geo.translate(x, y, z);
-  return { geo, color, swing };
-}
-
-function build(parts: Part[]) {
-  if (LOW) {
-    // Drop the little things (ears, tie, flowers) nobody sees from a distance.
-    parts = parts.filter((p) => {
-      p.geo.computeBoundingSphere();
-      return p.geo.boundingSphere!.radius > (LOW > 1 ? 0.3 : 0.2);
-    });
-  }
-  const geos = parts.map((p) => {
-    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo;
-    g.deleteAttribute('uv');
-    const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3);
-    const tint = new Float32Array(n);
-    const swing = new Float32Array(n * 2);
-    const c = new THREE.Color(p.color === TINT ? '#ffffff' : p.color);
-    for (let i = 0; i < n; i++) {
-      col.set([c.r, c.g, c.b], i * 3);
-      tint[i] = p.color === TINT ? 1 : 0;
-      swing[i * 2] = p.swing?.[0] ?? 0;
-      swing[i * 2 + 1] = p.swing?.[1] ?? 0;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
-    g.setAttribute('aSwing', new THREE.BufferAttribute(swing, 2));
-    return g;
-  });
-  return mergeGeometries(geos)!;
-}
-
-const B = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-const Cyl = (rt: number, rb: number, h: number, s = 8) => new THREE.CylinderGeometry(rt, rb, h, seg(s, 4));
-const Sph = (r: number, ws = 10, hs = 7) => new THREE.SphereGeometry(r, seg(ws, 4), Math.max(2, seg(hs, 3) - (LOW > 1 ? 1 : 0)));
-/** Ellipsoid. */
-const Ell = (rx: number, ry: number, rz: number, ws = 10, hs = 7) => new THREE.SphereGeometry(1, seg(ws, 4), Math.max(2, seg(hs, 3) - (LOW > 1 ? 1 : 0))).scale(rx, ry, rz);
-/** Body of revolution from [radius, height] pairs, bottom to top; squashed front-to-back by `depth`. */
-function lathe(profile: [number, number][], segs = 12, depth = 1, forward = 0) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg(segs, 5));
-  g.scale(1, 1, depth);
-  if (forward) {
-    // Lean the upper part forward (the S-bend of an Edwardian corset, a man's chest).
-    const p = g.attributes.position;
-    const y0 = profile[0][1], y1 = profile[profile.length - 1][1];
-    for (let i = 0; i < p.count; i++) {
-      const t = (p.getY(i) - y0) / (y1 - y0);
-      p.setZ(i, p.getZ(i) + Math.sin(t * Math.PI) * forward);
-    }
-    g.computeVertexNormals();
-  }
-  return g;
-}
-/** A limb: a tapered tube with rounded ends, from `top` down by `len`. */
-function limb(r0: number, r1: number, len: number) {
-  const g = new THREE.CapsuleGeometry((r0 + r1) / 2, len - (r0 + r1), LOW ? 1 : 3, seg(8, 4));
-  // Taper toward the far end.
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const t = 0.5 - p.getY(i) / len; // 0 at top, 1 at bottom
-    const k = (r0 + (r1 - r0) * Math.min(1, Math.max(0, t))) / ((r0 + r1) / 2);
-    p.setX(i, p.getX(i) * k);
-    p.setZ(i, p.getZ(i) * k);
-  }
-  g.computeVertexNormals();
-  g.translate(0, -len / 2, 0);
-  return g;
-}
-const HAIR = ['#2a1c14', '#4a3222', '#6b4a2e', '#1c1612', '#8a6a48'];
-
-function man(hat: 'boater' | 'derby', hatColor: string, hair = HAIR[0], seated = false) {
-  const hip = 2.85, sh = 4.8;
-  const legs: Part[] = seated
-    ? [-0.25, 0.25].flatMap((x) => [
-      // Thighs forward along the seat, shins straight down, feet flat.
-      part(limb(0.26, 0.21, 1.85).rotateX(-Math.PI / 2), TINT, x, hip - 0.05, -0.05),
-      part(limb(0.21, 0.17, 2.45), TINT, x, hip - 0.1, 1.62),
-      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', x, 0.35, 1.8),
-    ])
-    : [
-      // Trousers and shoes.
-      part(limb(0.25, 0.18, 2.85), TINT, -0.25, hip, 0, [0.45, hip]),
-      part(limb(0.25, 0.18, 2.85), TINT, 0.25, hip, 0, [-0.45, hip]),
-      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', -0.25, 0.1, 0.12, [0.45, hip]),
-      part(Ell(0.2, 0.13, 0.4, 8, 5), '#17130f', 0.25, 0.1, 0.12, [-0.45, hip]),
-    ];
-  const parts: Part[] = [
-    ...legs,
-    // Sack coat: skirts over the hips, nipped waist, full chest, sloping shoulders.
-    part(lathe([[0.6, 2.35], [0.6, 2.8], [0.56, 3.3], [0.64, 4.0], [0.66, 4.45], [0.5, 4.85], [0.22, 5.0]], 14, 0.66, 0.06), TINT, 0, 0, 0),
-    // Shirt front, collar and tie in the V of the lapels.
-    part(B(0.3, 0.5, 0.05), '#f2efe8', 0, 4.68, 0.4),
-    part(Cyl(0.2, 0.21, 0.2, 10), '#f2efe8', 0, 5.0, 0.02),
-    part(B(0.09, 0.36, 0.04), '#3a2a30', 0, 4.66, 0.43),
-    // Arms with hands.
-    part(Sph(0.19, 8, 6), TINT, -0.52, 4.7, 0, [-0.35, sh]),
-    part(Sph(0.19, 8, 6), TINT, 0.52, 4.7, 0, [0.35, sh]),
-    part(limb(0.18, 0.14, 2.0).rotateZ(-0.06), TINT, -0.6, 4.75, 0, [-0.35, sh]),
-    part(limb(0.18, 0.14, 2.0).rotateZ(0.06), TINT, 0.6, 4.75, 0, [0.35, sh]),
-    part(Ell(0.1, 0.19, 0.14, 6, 5), SKIN, -0.7, 2.7, 0.02, [-0.35, sh]),
-    part(Ell(0.1, 0.19, 0.14, 6, 5), SKIN, 0.7, 2.7, 0.02, [0.35, sh]),
-    // Neck, head, ears, hair at the back and sides under the hat.
-    part(Cyl(0.15, 0.17, 0.3, 8), SKIN, 0, 5.12, 0),
-    part(Ell(0.34, 0.43, 0.39, 12, 9), SKIN, 0, 5.52, 0.02),
-    part(Ell(0.06, 0.11, 0.05, 5, 4), SKIN, -0.34, 5.5, -0.02),
-    part(Ell(0.06, 0.11, 0.05, 5, 4), SKIN, 0.34, 5.5, -0.02),
-    part(Ell(0.355, 0.3, 0.38, 10, 6).translate(0, 0, -0.06), hair, 0, 5.62, 0),
-  ];
-  if (hat === 'boater') {
-    parts.push(part(Cyl(0.68, 0.68, 0.05, 18), hatColor, 0, 5.82, 0.02));
-    parts.push(part(Cyl(0.4, 0.41, 0.3, 16), hatColor, 0, 5.98, 0.02));
-    parts.push(part(Cyl(0.413, 0.413, 0.11, 16), '#1c1c22', 0, 5.89, 0.02));
-  } else {
-    // Derby: curled brim, domed crown.
-    parts.push(part(lathe([[0.4, 0.0], [0.56, 0.0], [0.6, 0.06], [0.56, 0.03], [0.4, 0.02]], 18), hatColor, 0, 5.8, 0.02));
-    parts.push(part(lathe([[0.4, 0], [0.41, 0.2], [0.36, 0.36], [0.2, 0.45], [0.0, 0.47]], 16), hatColor, 0, 5.8, 0.02));
-  }
-  return build(parts);
-}
-
-function woman(hatColor: string, trim: string, parasol: boolean, hair = HAIR[1], seated = false) {
-  const sh = 4.4;
-  const skirt: Part[] = seated
-    ? [
-      // Seated: the skirt over the lap, then falling from the knees to the floor.
-      part(Ell(0.62, 0.42, 1.08, 14, 8), TINT, 0, 3.0, 0.5),
-      part(lathe([[0.0, 0.3], [0.86, 0.3], [0.8, 0.6], [0.66, 2.0], [0.6, 2.95], [0.0, 3.0]], 16, 0.62), TINT, 0, 0, 1.2),
-      part(Ell(0.14, 0.1, 0.3, 6, 4), '#1a1512', -0.22, 0.32, 1.8),
-      part(Ell(0.14, 0.1, 0.3, 6, 4), '#1a1512', 0.22, 0.32, 1.8),
-    ]
-    : [
-      // Gored walking skirt, flared at the hem and sweeping the ground.
-      part(lathe([[0.0, 0.02], [1.08, 0.02], [1.05, 0.25], [0.86, 1.2], [0.62, 2.4], [0.44, 3.2], [0.0, 3.21]], 18, 0.92), TINT, 0, 0, 0),
-    ];
-  const parts: Part[] = [
-    ...skirt,
-    part(Cyl(0.45, 0.45, 0.16, 12).scale(1, 1, 0.8), '#2a2420', 0, 3.22, 0),
-    // Shirtwaist: the pouched "pigeon" front of 1906, small waist, narrow shoulders.
-    part(lathe([[0.44, 3.2], [0.5, 3.55], [0.6, 3.95], [0.55, 4.25], [0.42, 4.45], [0.16, 4.62]], 14, 0.72, 0.16), '#f3f0e8', 0, 0, 0),
-    part(Cyl(0.15, 0.16, 0.24, 10), '#f3f0e8', 0, 4.66, 0.02),
-    // Leg-of-mutton sleeves.
-    part(Ell(0.24, 0.42, 0.24, 8, 6), '#f3f0e8', -0.55, 4.05, 0, [0.25, sh]),
-    part(limb(0.15, 0.12, 1.25), '#f3f0e8', -0.6, 3.8, 0, [0.25, sh]),
-    part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, -0.62, 2.57, 0.02, [0.25, sh]),
-    part(Ell(0.24, 0.42, 0.24, 8, 6), '#f3f0e8', 0.55, 4.05, 0, [-0.25, sh]),
-    part(Cyl(0.15, 0.16, 0.24, 8), SKIN, 0, 4.78, 0.02),
-    part(Ell(0.3, 0.38, 0.34, 12, 9), SKIN, 0, 5.1, 0.03),
-    // Gibson-girl pompadour, full at the sides with a knot at the back.
-    part(Ell(0.37, 0.28, 0.4, 10, 7), hair, 0, 5.28, -0.04),
-    part(Sph(0.18, 8, 6), hair, 0, 5.3, -0.36),
-    // Broad hat, tilted forward, with flowers.
-    part(Cyl(1.0, 1.0, 0.05, 20).rotateX(0.08), hatColor, 0, 5.47, 0.06),
-    part(Cyl(0.4, 0.44, 0.26, 14), hatColor, 0, 5.6, 0.02),
-    part(Sph(0.22, 7, 5), trim, 0.32, 5.66, 0.22),
-    part(Sph(0.17, 7, 5), trim, -0.12, 5.7, 0.33),
-    part(Sph(0.14, 7, 5), trim, 0.1, 5.72, 0.36),
-  ];
-  if (parasol && !seated) {
-    parts.push(part(limb(0.15, 0.12, 1.0).rotateX(-1.2), '#f3f0e8', 0.6, 3.95, 0.05));
-    parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 3.75, 0.85));
-    parts.push(part(Cyl(0.03, 0.03, 3.4, 5), '#3a2c20', 0.62, 5.35, 0.85));
-    // Ribbed canopy: a shallow cone with scalloped ribs.
-    const canopy = new THREE.ConeGeometry(1.75, 0.65, seg(16, 8), 1, true);
-    const cp = canopy.attributes.position;
-    for (let i = 0; i < cp.count; i++) {
-      const ang = Math.atan2(cp.getZ(i), cp.getX(i));
-      if (cp.getY(i) < 0) cp.setY(i, cp.getY(i) + Math.abs(Math.sin(ang * 4)) * 0.12);
-    }
-    canopy.computeVertexNormals();
-    parts.push(part(canopy, '#f4f0e4', 0.62, 7.1, 0.85));
-  } else {
-    parts.push(part(limb(0.15, 0.12, 1.25), '#f3f0e8', 0.6, 3.8, 0, [-0.25, sh]));
-    parts.push(part(Ell(0.09, 0.17, 0.13, 6, 5), SKIN, 0.62, 2.57, 0.02, [-0.25, sh]));
-  }
-  return build(parts);
-}
+/** Distances (ft) at which people switch to the next coarser figure; beyond the last they are not drawn. */
+const STEPS = [24, 80, 270, 950];
 
 /** Pick a reasonably safe random generator so the crowd is the same every load. */
 function rng(seed: number) {
@@ -227,21 +33,26 @@ interface Zone {
 }
 
 interface Person {
-  mesh: number;
+  kind: number;
+  dress: Dress;
   ox: number; oz: number; // origin of the walk line
   dx: number; dz: number; // walking direction
   t: number; // position along the line
   a: number; b: number; // walk interval along the line
+  /** Sidestep off the line, and where it is heading, to pass other people. */
+  off: number; offTo: number;
   x: number; z: number; y: number;
   dir: number; // +1 / -1
   speed: number;
   pause: number;
   yaw: number;
   targetYaw: number;
-  scale: number;
-  /** Stride rate and phase for the vertex shader, and the tinted costume color. */
-  walk?: [number, number];
-  color?: THREE.Color;
+  /** Walking on the arm of someone: who, and which side of them. */
+  with?: Person; side: number;
+  /** Stride phase, how far into the stride (0 standing, 1 walking), and a number of their own for idle habits. */
+  phase: number; amp: number; seed: number;
+  /** Per-instance numbers that never change: arms, body, colours. */
+  fixed: Float32Array;
 }
 
 /** Ground-level occupancy grid so walkers stay out of buildings. */
@@ -324,66 +135,23 @@ export function buildCrowd(world: World, q: Quality): Crowd {
     return !Number.isNaN(f) && !blocked(x, z, f);
   };
 
-  // Costumes: [geometry, palette for the tinted part, share of the crowd]
-  const suits = ['#1d1f26', '#24262b', '#2e2b28', '#3a3733', '#4a4236', '#2a3140', '#5b5546', '#d9d2bf', '#e8e2d0', '#3d3a44'];
-  const skirts = ['#1f1f24', '#2b2d3a', '#e9e4d6', '#d8d2c2', '#4a3f36', '#3c4a5c', '#f0ece2', '#5a5048', '#e4dccb'];
-  const sailor = ['#f0ede4', '#1f2a4a', '#f0ede4'];
-  const makeCostumes = (): { geo: THREE.BufferGeometry; palette: string[]; share: number; scale: [number, number] }[] => [
-    { geo: man('boater', '#dcc47e', HAIR[0]), palette: suits, share: 0.2, scale: [0.95, 1.06] },
-    { geo: man('boater', '#d6bf86', HAIR[2]), palette: suits, share: 0.14, scale: [0.95, 1.06] },
-    { geo: man('derby', '#1e1c1c', HAIR[1]), palette: suits, share: 0.14, scale: [0.95, 1.05] },
-    { geo: woman('#f1ede2', '#c9a7a0', false, HAIR[1]), palette: skirts, share: 0.18, scale: [0.94, 1.03] },
-    { geo: woman('#2a2626', '#8d6b8f', false, HAIR[3]), palette: skirts, share: 0.12, scale: [0.94, 1.03] },
-    { geo: woman('#e8dcc0', '#7f9a6b', true, HAIR[4]), palette: skirts, share: 0.1, scale: [0.94, 1.03] },
-    { geo: man('boater', '#e8e2d2', HAIR[4]), palette: sailor, share: 0.12, scale: [0.55, 0.7] },
-  ];  const costumes = makeCostumes();
-  // The same costumes again, coarse and rough, for people further off.
-  const lodGeos = [1, 2].map((level) => {
-    LOW = level;
-    const geos = makeCostumes().map((c) => c.geo);
-    LOW = 0;
-    return geos;
-  });
-
-
-  const uniforms = { uTime: { value: 0 } };
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  material.userData.noLook = false;
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uniforms.uTime;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute float tint;
-        attribute vec2 aSwing;
-        attribute vec2 aWalk;
-        uniform float uTime;`)
-      .replace('#include <begin_vertex>', `
-        vec3 transformed = vec3( position );
-        {
-          float ang = sin( uTime * aWalk.x + aWalk.y ) * aSwing.x * step( 0.01, aWalk.x );
-          float py = aSwing.y;
-          float yy = transformed.y - py, zz = transformed.z;
-          float c = cos( ang ), s = sin( ang );
-          transformed.y = py + yy * c - zz * s;
-          transformed.z = yy * s + zz * c;
-        }`)
-      .replace('#include <color_vertex>', `
-        vColor = vec4( 1.0 );
-        vColor.rgb *= color;
-        #ifdef USE_INSTANCING_COLOR
-          vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, tint );
-        #endif`);
-  };
-  material.customProgramCacheKey = () => 'crowd';
+  const kinds: FigureKind[] = ['man', 'woman', 'boy', 'girl'];
+  const pickKind = () => { const t = r(); return t < 0.47 ? 0 : t < 0.87 ? 1 : t < 0.94 ? 2 : 3; };
 
   // Lay people out zone by zone.
   const total = q.crowd;
   const people: Person[] = [];
   const totalW = zones.reduce((s, z) => s + z.weight, 0);
-  const pickCostume = () => {
-    let t = r(), i = 0;
-    while (i < costumes.length - 1 && t > costumes[i].share) { t -= costumes[i].share; i++; }
-    return i;
+  const person = (kind: number, x: number, z: number, y: number, yaw: number, arms: 'walk' | 'stand' | 'left' | 'right', withChild = false): Person => {
+    const d = dress(kinds[kind], r);
+    const [armL, armR] = holdArms(d, arms, r, withChild);
+    const head = arms === 'stand' ? (r() - 0.5) * 0.7 : 0;
+    const packed = d.face + d.front * 16 + d.pattern * 256;
+    return {
+      kind, dress: d, ox: x, oz: z, dx: 1, dz: 0, t: 0, a: 0, b: 0, off: 0, offTo: 0, x, z, y, dir: r() < 0.5 ? -1 : 1,
+      speed: 0, pause: 0, yaw, targetYaw: yaw, side: 0, phase: r() * Math.PI * 2, amp: 0, seed: r(),
+      fixed: new Float32Array([...armL, ...armR, head, d.build, packed, arms === 'stand' ? (r() - 0.5) * 0.05 : 0.01, ...d.colors]),
+    };
   };
   for (const zone of zones) {
     const n = Math.round((zone.weight / totalW) * total);
@@ -393,88 +161,104 @@ export function buildCrowd(world: World, q: Quality): Crowd {
       const [x, z] = zone.sample();
       if (!free(x, z, zone.y)) continue;
       const walking = r() < zone.walkers;
-      const mesh = pickCostume();
-      const [s0, s1] = costumes[mesh].scale;
       const [dx, dz] = zone.dirs[Math.floor(r() * zone.dirs.length)];
-      const p: Person = {
-        mesh, ox: x, oz: z, dx, dz, t: 0, a: 0, b: 0, x, z, y: floorNear(x, z, zone.y), dir: r() < 0.5 ? -1 : 1,
-        speed: 0, pause: 0, yaw: r() * Math.PI * 2, targetYaw: 0, scale: s0 + r() * (s1 - s0),
-      };
+      const y0 = floorNear(x, z, zone.y);
       if (walking) {
-        // Find the free stretch of the walk line through this point.
+        // Couples need room for two abreast.
+        const couple = r() < 0.34, half = couple ? 2 : 0;
+        const clear = (px: number, pz: number, y: number) => {
+          const ny = floorNear(px, pz, y);
+          if (Number.isNaN(ny) || blocked(px, pz, ny)) return NaN;
+          if (half) for (const s of [-half, half]) {
+            const sy = floorNear(px + dz * s, pz - dx * s, y);
+            if (Number.isNaN(sy) || blocked(px + dz * s, pz - dx * s, sy)) return NaN;
+          }
+          return ny;
+        };
         // March out both ways from the start, carrying the height along, so the
         // stretch only includes ground reachable step by step (up stairs, not off decks).
-        const y0 = floorNear(x, z, zone.y);
         const march = (dirn: number) => {
           let t = 0, y = y0;
           while (Math.abs(t) < zone.maxRun) {
-            const nt = t + dirn * 2;
-            const ny = floorNear(x + dx * nt, z + dz * nt, y);
-            if (Number.isNaN(ny) || blocked(x + dx * nt, z + dz * nt, ny)) break;
-            t = nt; y = ny;
+            const ny = clear(x + dx * (t + dirn * 2), z + dz * (t + dirn * 2), y);
+            if (Number.isNaN(ny)) break;
+            t += dirn * 2; y = ny;
           }
           return t;
         };
         let a = march(-1), b = march(1);
         if (b - a > zone.maxRun) { a = Math.max(a, -zone.maxRun / 2); b = a + zone.maxRun; }
         if (b - a > 24) {
-          p.a = a; p.b = b;
-          p.speed = (3.2 + r() * 1.6) * (p.scale < 0.8 ? 1.15 : 1);
-          p.yaw = Math.atan2(dx * p.dir, dz * p.dir);
+          const side = r() < 0.5 ? -1 : 1;
+          // The lady on the gentleman's arm, or two women together; sometimes a parent and child.
+          const kind = couple ? (r() < 0.8 ? 0 : 1) : pickKind();
+          const mate = r() < 0.16 ? 2 + Math.floor(r() * 2) : 1;
+          const p = person(kind, x, z, y0, 0, couple ? (side > 0 ? 'right' : 'left') : 'walk', couple && mate > 1);
+          Object.assign(p, { dx, dz, a, b });
+          p.speed = couple ? 2.6 + r() * 1 : (3.1 + r() * 1.7) * (p.dress.scale < 0.8 ? 0.95 : 1);
+          p.yaw = p.targetYaw = Math.atan2(dx * p.dir, dz * p.dir);
+          people.push(p);
+          made++;
+          if (couple) {
+            const q = person(mate, x, z, y0, p.yaw, side > 0 ? 'left' : 'right');
+            q.with = p; q.side = side; q.speed = p.speed; q.phase = p.phase;
+            people.push(q);
+            made++;
+          }
+          continue;
         }
       }
-      p.targetYaw = p.yaw;
+      const p = person(pickKind(), x, z, y0, r() * Math.PI * 2, 'stand');
       people.push(p);
       made++;
-      // Standing people often come in twos and threes.
-      if (!p.speed && r() < 0.55) {
-        const k = 1 + Math.floor(r() * 2);
+      // Standing people often come in twos, threes and fours, facing one another.
+      if (r() < 0.62) {
+        const k = 1 + Math.floor(r() * 3), first = r() * Math.PI * 2;
+        const ring = k === 1 ? 2.5 : 2.9;
+        let sx = 0, sz = 0;
         for (let i = 0; i < k && made < n; i++) {
-          const ang = r() * Math.PI * 2;
-          const qx = x + Math.cos(ang) * 2.6, qz = z + Math.sin(ang) * 2.6;
+          const ang = first + i * (k === 1 ? 0 : 1.05) + (r() - 0.5) * 0.3;
+          const qx = x + Math.cos(ang) * ring, qz = z + Math.sin(ang) * ring;
           if (!free(qx, qz, zone.y)) continue;
-          const m2 = pickCostume();
-          const [t0, t1] = costumes[m2].scale;
-          const yaw = Math.atan2(x - qx, z - qz);
-          people.push({ ...p, mesh: m2, ox: qx, oz: qz, x: qx, z: qz, y: floorNear(qx, qz, zone.y), yaw, targetYaw: yaw, scale: t0 + r() * (t1 - t0) });
+          people.push(person(pickKind(), qx, qz, floorNear(qx, qz, zone.y), Math.atan2(x - qx, z - qz) + (r() - 0.5) * 0.5, 'stand'));
           made++;
-          p.yaw = p.targetYaw = Math.atan2(qx - x, qz - z);
+          sx += qx - x; sz += qz - z;
         }
+        if (sx || sz) p.yaw = p.targetYaw = Math.atan2(sx, sz);
       }
     }
   }
 
-  // Three instanced meshes per costume, near to far; people are dealt into them
-  // by distance every frame.
+  // One instanced mesh per kind of person and detail level; people are dealt
+  // into them by distance every frame.
   const group = new THREE.Group();
   group.name = 'crowd';
-  const byMesh = costumes.map(() => [] as Person[]);
-  for (const p of people) byMesh[p.mesh].push(p);
-  type Slot = { mesh: THREE.InstancedMesh; walk: THREE.InstancedBufferAttribute };
-  const slots: Slot[][] = [];
-  costumes.forEach((c, i) => {
-    const list = byMesh[i];
-    for (const p of list) p.walk = [p.speed ? p.speed * 1.55 / p.scale : 0, r() * Math.PI * 2];
-    for (const p of list) p.color = new THREE.Color(c.palette[Math.floor(r() * c.palette.length)]);
-    const levels = [c.geo, lodGeos[0][i], lodGeos[1][i]].map((g0, lod): Slot => {
-      const geo = g0.clone();
-      const walk = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, list.length) * 2), 2);
-      walk.setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute('aWalk', walk);
-      const mesh = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
-      mesh.count = 0;
-      mesh.setColorAt(0, new THREE.Color());
-      mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = q.peopleCastShadows;
-      mesh.receiveShadow = lod === 0;
-      mesh.frustumCulled = false;
-      mesh.userData.noPick = true;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      group.add(mesh);
-      return { mesh, walk };
-    });
-    slots.push(levels);
-  });
+  const byKind = kinds.map((_, k) => people.filter((p) => p.kind === k));
+  // Per-instance attributes and where their numbers sit in Person.fixed.
+  const FIXED: [string, number, number][] = [['aArmL', 4, 0], ['aArmR', 4, 4], ['aBody', 4, 8], ['aColA', 3, 12], ['aColB', 3, 15]];
+  type Slot = { mesh: THREE.InstancedMesh; walk: THREE.InstancedBufferAttribute; fixed: THREE.InstancedBufferAttribute[] };
+  const dynamic = (n: number, size: number) => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size);
+    a.setUsage(THREE.DynamicDrawUsage);
+    return a;
+  };
+  const slots: Slot[][] = kinds.map((kind, k) => Array.from({ length: LEVELS }, (_, level): Slot => {
+    const n = Math.max(1, byKind[k].length);
+    const geo = figure(kind, level);
+    const walk = dynamic(n, 4);
+    geo.setAttribute('aWalk', walk);
+    const fixed = FIXED.map(([name, size]) => { const a = dynamic(n, size); geo.setAttribute(name, a); return a; });
+    const mesh = new THREE.InstancedMesh(geo, crowdMaterial, n);
+    mesh.count = 0;
+    mesh.customDepthMaterial = crowdDepthMaterial;
+    mesh.castShadow = q.peopleCastShadows && level < 3; // the shadow map hardly reaches further
+    mesh.receiveShadow = level < 2;
+    mesh.frustumCulled = false;
+    mesh.userData.noPick = true;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(mesh);
+    return { mesh, walk, fixed };
+  }));
 
   const m4 = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
@@ -483,79 +267,189 @@ export function buildCrowd(world: World, q: Quality): Crowd {
   const up = new THREE.Vector3(0, 1, 0);
   const eye = new THREE.Vector3(1e9, 0, 0);
   function write() {
-    // From high up (the tower, the Chutes) the near ring widens a little.
-    const lift = 1 + Math.max(0, eye.y - 20) / 300;
-    const k = lift * q.detailDistance;
-    const near2 = (NEAR * k) ** 2, mid2 = (MID * k) ** 2, far2 = (FAR * Math.max(1, q.detailDistance * 0.7)) ** 2;
-    byMesh.forEach((list, i) => {
-      const n = [0, 0, 0];
+    // From high up (the tower, the Chutes) the rings widen a little.
+    const k = (1 + Math.max(0, eye.y - 20) / 300) * q.detailDistance;
+    const steps = STEPS.map((d, i) => (i === LEVELS - 1 ? d * Math.max(1, q.detailDistance * 0.7) : d * k) ** 2);
+    byKind.forEach((list, kind) => {
+      const n = new Array<number>(LEVELS).fill(0);
       for (const p of list) {
         const dx = eye.x - p.x, dz = eye.z - p.z, dy = eye.y - p.y;
-        const d2 = dx * dx + dz * dz + dy * dy;
-        if (d2 > far2) continue;
-        // People right on top of the viewer step out of sight.
-        if (Math.abs(dy - 5) < 6 && dx * dx + dz * dz < 3.5 * 3.5) continue;
-        const lod = d2 < near2 ? 0 : d2 < mid2 ? 1 : 2;
-        const { mesh, walk } = slots[i][lod];
-        const j = n[lod]++;
+        const flat = dx * dx + dz * dz, d2 = flat + dy * dy;
+        if (d2 > steps[LEVELS - 1]) continue;
+        // Anyone the viewer walks right into steps out of sight.
+        if (Math.abs(dy - 5) < 6 && flat < 2.2 * 2.2) continue;
+        let level = 0;
+        while (d2 > steps[level]) level++;
+        const { mesh, walk, fixed } = slots[kind][level];
+        const j = n[level]++;
         quat.setFromAxisAngle(up, p.yaw);
         pos.set(p.x, p.y, p.z);
-        scl.setScalar(p.scale);
+        scl.setScalar(p.dress.scale);
         mesh.setMatrixAt(j, m4.compose(pos, quat, scl));
-        mesh.setColorAt(j, p.color!);
-        walk.setXY(j, p.walk![0], p.walk![1]);
+        walk.setXYZW(j, p.phase, p.amp, p.seed, p.dress.show);
+        FIXED.forEach(([, size, from], f) => {
+          const arr = fixed[f].array as Float32Array;
+          for (let c = 0; c < size; c++) arr[j * size + c] = p.fixed[from + c];
+        });
       }
-      for (let lod = 0; lod < 3; lod++) {
-        const { mesh, walk } = slots[i][lod];
-        mesh.count = n[lod];
-        mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(0, n[lod] * 16);
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor!.clearUpdateRanges();
-        mesh.instanceColor!.addUpdateRange(0, n[lod] * 3);
-        mesh.instanceColor!.needsUpdate = true;
-        walk.clearUpdateRanges();
-        walk.addUpdateRange(0, n[lod] * 2);
-        walk.needsUpdate = true;
-      }
+      slots[kind].forEach(({ mesh, walk, fixed }, level) => {
+        mesh.count = n[level];
+        mesh.visible = n[level] > 0;
+        for (const a of [mesh.instanceMatrix, walk, ...fixed]) {
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, n[level] * a.itemSize);
+          a.needsUpdate = true;
+        }
+      });
     });
   }
   write();
 
+  const leads = new Set(people.map((p) => p.with));
+  // Who is near whom, so walkers can step round each other.
+  const CELL = 8;
+  const cells = new Map<number, Person[]>();
+  const cellOf = (x: number, z: number) => (Math.floor(x / CELL) + 2048) * 4096 + Math.floor(z / CELL) + 2048;
+  let sorted = 0, turn = 0;
+  function sortCells() {
+    cells.clear();
+    for (const p of people) {
+      const key = cellOf(p.x, p.z), c = cells.get(key);
+      if (c) c.push(p); else cells.set(key, [p]);
+    }
+  }
+  /** Which way, if any, a walker should sidestep for whoever is just ahead. */
+  function sidestep(p: Person) {
+    const fx = p.dx * p.dir, fz = p.dz * p.dir;
+    const wide = leads.has(p) ? 3.2 : 2;
+    let best = 9, shift = 0;
+    const consider = (x: number, z: number, y: number) => {
+      if (Math.abs(y - p.y) > 4) return;
+      const rx = x - p.x, rz = z - p.z;
+      const ahead = rx * fx + rz * fz, across = rx * p.dz - rz * p.dx;
+      if (ahead < 0.2 || ahead > best || Math.abs(across) > wide) return;
+      best = ahead;
+      // Pass on the side with more room; meeting dead on, keep to the right as New Yorkers did.
+      const away = Math.abs(across) < 0.4 ? -p.dir : -Math.sign(across);
+      shift = across + away * (wide + 0.3);
+    };
+    const mx = p.x + fx * 4, mz = p.z + fz * 4;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const o of cells.get(cellOf(mx + i * CELL, mz + j * CELL)) ?? []) if (o !== p && o.with !== p && p.with !== o) consider(o.x, o.z, o.y);
+    }
+    consider(eye.x, eye.z, eye.y - 5);
+    if (!shift) return 0;
+    const to = THREE.MathUtils.clamp(p.off + shift, -3.5, 3.5);
+    for (const f of [0, 4]) if (!free(p.ox + p.dx * p.t + fx * f + p.dz * to, p.oz + p.dz * p.t + fz * f - p.dx * to, p.y)) return p.off;
+    return to;
+  }
+
   function update(dt: number, viewer: THREE.Vector3) {
     eye.copy(viewer);
-    uniforms.uTime.value += dt;
+    figureTime.value += dt;
     if (dt <= 0) { write(); return; }
-    for (const p of people) {
+    sorted -= dt;
+    if (sorted <= 0) { sortCells(); sorted = 0.2; }
+    turn++;
+    people.forEach((p, i) => {
+      if (p.with) return; // follows below
+      const near = Math.abs(p.x - eye.x) < 330 && Math.abs(p.z - eye.z) < 330;
+      let going = 0;
       if (!p.speed) {
         // Standing: now and then turn to look at something else.
-        if (r() < dt * 0.02) p.targetYaw = p.yaw + (r() - 0.5) * 2;
+        if (r() < dt * 0.015) p.targetYaw = p.yaw + (r() - 0.5) * 1.2;
       } else if (p.pause > 0) {
         p.pause -= dt;
       } else {
-        let t = p.t + p.dir * p.speed * dt;
+        going = 1;
+        if (r() < dt * 0.006) p.pause = 2 + r() * 5; // something catches the eye
+        if (near && (turn + i) % 12 === 0) p.offTo = sidestep(p);
+        // Setting off and stopping take a step or two.
+        let t = p.t + p.dir * p.speed * p.amp * dt;
         if (t > p.b || t < p.a) {
           t = THREE.MathUtils.clamp(t, p.a, p.b);
           p.dir = -p.dir;
-          p.pause = 0.5 + r() * 3;
+          p.pause = 0.8 + r() * 3;
           p.targetYaw = Math.atan2(p.dx * p.dir, p.dz * p.dir);
         }
         p.t = t;
-        p.x = p.ox + p.dx * t;
-        p.z = p.oz + p.dz * t;
+        const d = THREE.MathUtils.clamp(p.offTo - p.off, -1.5 * dt, 1.5 * dt);
+        p.off += d;
+        p.x = p.ox + p.dx * t + p.dz * p.off;
+        p.z = p.oz + p.dz * t - p.dx * p.off;
         const f = floorNear(p.x, p.z, p.y);
-        if (!Number.isNaN(f)) p.y = f;
+        if (!Number.isNaN(f)) p.y += (f - p.y) * Math.min(1, dt * 12);
       }
+      stride(p, going, dt);
       // Turn smoothly toward the target heading.
-      let d = p.targetYaw - p.yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      p.yaw += d * Math.min(1, dt * 3);
+      const d = p.targetYaw - p.yaw;
+      p.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 3);
+    });
+    for (const p of people) {
+      const w = p.with;
+      if (!w) continue;
+      p.yaw = w.yaw;
+      p.x = w.x + Math.cos(w.yaw) * ABREAST * p.side;
+      p.z = w.z - Math.sin(w.yaw) * ABREAST * p.side;
+      const f = floorNear(p.x, p.z, w.y);
+      if (!Number.isNaN(f)) p.y += (f - p.y) * Math.min(1, dt * 12);
+      p.phase = w.phase;
+      p.amp = w.amp;
     }
     write();
   }
 
   console.info(`[dreamland] ${people.length} people`);
   return { group, update };
+}
+
+/** How far apart (ft) a couple walks. */
+const ABREAST = 1.62;
+
+/** Advance the legs with the ground covered, so feet don't slide. */
+function stride(p: Person, going: number, dt: number) {
+  p.amp += THREE.MathUtils.clamp(going - p.amp, -2.5 * dt, 2.5 * dt);
+  // The planted foot moves back at 2.7 ft x 0.4 rad x 2/3 per radian of phase.
+  p.phase = (p.phase + (p.speed * p.amp * dt) / (0.73 * p.dress.scale)) % (Math.PI * 2);
+}
+
+/** What people do with their arms. */
+const HANG: Arm = [0.03, 0.05, 0.1, 0.16];
+const STANCES: Record<'man' | 'woman' | 'child', [Arm, Arm][]> = {
+  man: [
+    [HANG, HANG],
+    [[-0.12, 0.2, 0.35, 0.72], [-0.12, 0.2, 0.35, 0.72]], // hands in trouser pockets
+    [HANG, [-0.12, 0.2, 0.35, 0.72]],
+    [[-0.5, 0.16, 1.5, 0.95], [-0.5, 0.16, 1.5, 0.95]], // clasped behind the back
+    [[0.42, 0.06, 1.2, 1.62], [0.34, 0.06, 1.25, 1.75]], // folded
+    [HANG, [0.3, 0.2, 0.35, 1.4]], // making a point
+    [[0.1, 0.2, 0.9, 1.95], HANG], // thumb in the lapel
+  ],
+  woman: [
+    [[0.1, 0.04, 0.75, 1.1], [0.1, 0.04, 0.75, 1.1]], // clasped at the waist
+    [HANG, [0.2, 0.08, 0.8, 1.25]],
+    [HANG, [0.3, 0.2, 0.3, 1.4]],
+    [[-0.1, 0.4, 0.9, 1.35], HANG], // hand on hip
+    [HANG, HANG],
+  ],
+  child: [[HANG, HANG], [HANG, [0.9, 0.2, 0.1, 0.5]], [[-0.5, 0.16, 1.4, 0.9], [-0.5, 0.16, 1.4, 0.9]]],
+};
+
+/** Arms to suit what someone is carrying and whom they are with ('left'/'right': that arm is linked). */
+function holdArms(d: Dress, how: 'walk' | 'stand' | 'left' | 'right', r: () => number, withChild = false): [Arm, Arm] {
+  const child = d.kind === 'boy' || d.kind === 'girl';
+  const set = STANCES[child ? 'child' : (d.kind as 'man' | 'woman')];
+  let [l, rt] = how === 'stand' ? set[Math.floor(r() * set.length)] : ([HANG, HANG] as [Arm, Arm]);
+  if (how === 'walk' && d.kind === 'woman' && r() < 0.35) rt = [0.12, 0.05, 0.7, 1.1];
+  // Linked: he crooks his elbow, she rests her hand on his forearm; a child's hand is held.
+  const link: Arm = child ? [0.2, 0.4, 0, 0.75] : withChild ? [0.12, 0.3, 0, 0.12] : d.kind === 'man' ? [0.05, 0.1, 0.7, 1.45] : [0.2, 0.16, -0.1, 1.2];
+  if (how === 'left') l = link;
+  if (how === 'right') rt = link;
+  if (d.kind === 'woman' && d.show & WOMAN.parasol) { if (how === 'right') d.show &= ~WOMAN.parasol; else rt = PARASOL_ARM; }
+  if (d.kind === 'woman' && d.show & WOMAN.bag) { if (how === 'left') d.show &= ~WOMAN.bag; else l = HANG; }
+  if (d.kind === 'man' && d.show & MAN.cane) { if (how === 'right') d.show &= ~MAN.cane; else rt = [0.06, 0.04, 0, 0.02]; }
+  if (child && d.show & CHILD.balloon) { if (how === 'right') d.show &= ~CHILD.balloon; else rt = BALLOON_ARM; }
+  return [l, rt];
 }
 
 // --- People on rides ------------------------------------------------------------
@@ -565,44 +459,27 @@ export function buildCrowd(world: World, q: Quality): Crowd {
 /** Seat top (or floor, for standing people) and the direction the person faces (0 = +z). */
 export interface Seat { x: number; y: number; z: number; ry: number; standing?: boolean; scale?: number; /** clothing colour, instead of a random one (waiters, nurses) */ suit?: string; /** 'man' or 'woman', instead of either */ sex?: 'man' | 'woman' }
 
-const riderMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-riderMaterial.userData.noLook = true;
-type Kind = { geo: THREE.BufferGeometry; palette: string[]; seatH: number };
-/** Per detail level (full, coarse, rough): seated and standing figures. */
-const kindCache: { seated: Kind[]; standing: Kind[] }[] = [];
 /** Indoor audiences can't be seen from far off: these hide them sooner. */
 export const INDOOR_LOD = [60, 130, 200];
 /** Distances (ft) at which ride passengers switch to coarser figures, and beyond which they are hidden. */
 export const RIDER_LOD = [90, 280, 700];
+/** Small parties get the full figures when the viewer sits among them. */
+const CLOSE = 18, PARTY = 8;
 
-/** Rotate the swinging parts (arms) forward about their pivots and drop the animation attributes. */
-function pose(geo: THREE.BufferGeometry, armForward: number) {
-  const p = geo.attributes.position, n = geo.attributes.normal, sw = geo.attributes.aSwing;
-  for (let i = 0; i < p.count; i++) {
-    if (sw.getX(i) === 0) continue;
-    const a = armForward;
-    const c = Math.cos(a), s = Math.sin(a), py = sw.getY(i);
-    const y = p.getY(i) - py, z = p.getZ(i);
-    p.setY(i, py + y * c - z * s); p.setZ(i, y * s + z * c);
-    const ny = n.getY(i), nz = n.getZ(i);
-    n.setY(i, ny * c - nz * s); n.setZ(i, ny * s + nz * c);
-  }
-  return geo;
-}
-
-function kinds(standing: boolean) {
-  const suits = ['#1d1f26', '#24262b', '#2e2b28', '#3a3733', '#4a4236', '#2a3140', '#5b5546', '#d9d2bf', '#e8e2d0'];
-  const skirts = ['#1f1f24', '#2b2d3a', '#e9e4d6', '#d8d2c2', '#4a3f36', '#3c4a5c', '#f0ece2', '#5a5048'];
-  const arm = standing ? 0 : -0.62;
-  const out: Kind[] = [
-    { geo: pose(man('boater', '#dcc47e', HAIR[0], !standing), arm), palette: suits, seatH: 2.75 },
-    { geo: pose(man('derby', '#1e1c1c', HAIR[1], !standing), arm), palette: suits, seatH: 2.75 },
-    { geo: pose(man('boater', '#d6bf86', HAIR[2], !standing), arm), palette: suits, seatH: 2.75 },
-    { geo: pose(woman('#f1ede2', '#c9a7a0', false, HAIR[1], !standing), arm), palette: skirts, seatH: 3.05 },
-    { geo: pose(woman('#2a2626', '#8d6b8f', false, HAIR[3], !standing), arm), palette: skirts, seatH: 3.05 },
-    { geo: pose(woman('#e8dcc0', '#7f9a6b', false, HAIR[4], !standing), arm), palette: skirts, seatH: 3.05 },
-  ];
-  return out;
+/** Height of the seat under a seated figure whose feet would stand at 0. */
+const SEAT = 2.68;
+const LAPS: [Arm, Arm][] = [
+  [[0.42, 0.04, 0.35, 0.85], [0.42, 0.04, 0.35, 0.85]],
+  [[0.3, 0.02, 0.75, 1.15], [0.34, 0.02, 0.7, 1.1]],
+  [[0.42, 0.06, 0.2, 0.8], [0.3, 0.04, 0.8, 1.2]],
+  [[0.35, 0.05, 1.2, 1.6], [0.3, 0.05, 1.2, 1.72]],
+];
+const sources = new Map<string, THREE.BufferGeometry>();
+function source(kind: FigureKind, level: number, seated: boolean) {
+  const key = `${kind}${level}${seated}`;
+  let g = sources.get(key);
+  if (!g) sources.set(key, (g = figure(kind, level, seated)));
+  return g;
 }
 
 /**
@@ -610,50 +487,50 @@ function kinds(standing: boolean) {
  * parent) `userData.dynamic` if the ride moves.
  */
 export function ridersMesh(seats: Seat[], seed: number, dists: number[] = RIDER_LOD): THREE.Object3D {
-  for (let level = kindCache.length; level < 3; level++) {
-    LOW = level;
-    kindCache.push({ seated: kinds(false), standing: kinds(true) });
-    LOW = 0;
-  }
   const lod = new THREE.LOD();
   lod.userData.noPick = true;
-  dists.forEach((dist, level) => lod.addLevel(ridersAt(seats, seed, level), level === 0 ? 0 : dists[level - 1]));
-  lod.addLevel(new THREE.Object3D(), dists[2]);
+  const c = new THREE.Vector3();
   if (seats.length) {
     // Measure distance from the middle of the group, not its origin.
-    const c = seats.reduce((v, st) => v.add(new THREE.Vector3(st.x, st.y, st.z)), new THREE.Vector3()).divideScalar(seats.length);
-    for (const l of lod.levels) l.object.position.sub(c);
-    lod.position.copy(c);
+    seats.reduce((v, st) => v.add(new THREE.Vector3(st.x, st.y, st.z)), c).divideScalar(seats.length);
   }
+  const at = (level: number) => { const m = ridersAt(seats, seed, level); m.position.sub(c); return m; };
+  if (seats.length && seats.length <= PARTY) {
+    // Made the first time anyone comes this close.
+    const close = new THREE.Group();
+    lod.addLevel(close, 0);
+    const update = lod.update.bind(lod);
+    lod.update = (camera) => {
+      update(camera);
+      if (close.visible && !close.children.length) { close.add(at(0)); close.updateMatrixWorld(true); }
+    };
+  }
+  dists.forEach((_, i) => lod.addLevel(at(i + 1), i === 0 ? (lod.levels.length ? CLOSE : 0) : dists[i - 1]));
+  lod.addLevel(new THREE.Object3D(), dists[2]);
+  lod.position.copy(c);
   return lod;
 }
 
 function ridersAt(seats: Seat[], seed: number, level: number): THREE.Mesh {
-  const { seated, standing } = kindCache[level];
   const rnd = rng(((Math.abs(Math.floor(seed)) * 7919 + 17) % 2147483646) + 1);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const c = new THREE.Color();
   const geos = seats.map((st) => {
-    const set = st.standing ? standing : seated;
-    const pick = Math.floor(rnd() * set.length);
-    const k = set[st.sex === 'man' ? pick % 3 : st.sex === 'woman' ? 3 + (pick % 3) : pick];
-    const g = k.geo.clone();
-    const tone = k.palette[Math.floor(rnd() * k.palette.length)];
-    c.set(st.suit ?? tone);
-    const col = g.attributes.color, tint = g.attributes.tint;
-    for (let i = 0; i < col.count; i++) {
-      if (tint.getX(i) < 0.5) continue;
-      col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
-    }
-    g.deleteAttribute('tint');
-    g.deleteAttribute('aSwing');
-    const sc = (st.scale ?? 1) * (0.95 + rnd() * 0.08);
-    g.translate(0, st.standing ? 0 : -k.seatH, 0);
+    const kind: FigureKind = st.sex ?? (rnd() < 0.5 ? 'man' : 'woman');
+    const d = dress(kind, rnd);
+    if (st.suit) wear(d, st.suit);
+    d.show &= kind === 'man' ? ~MAN.cane : ~(WOMAN.parasol | WOMAN.bag);
+    const stances = st.standing ? STANCES[kind as 'man' | 'woman'] : LAPS;
+    const [armL, armR] = stances[Math.floor(rnd() * stances.length)];
+    const g = bakeFigure(source(kind, level, !st.standing), d, {
+      armL, armR, head: (rnd() - 0.5) * 0.7, hip: st.standing ? 0 : Math.PI / 2 - 0.04, knee: st.standing ? 0 : Math.PI / 2 - 0.12 + rnd() * 0.15,
+    });
+    const sc = (st.scale ?? 1) * d.scale;
+    g.translate(0, st.standing ? 0 : -SEAT, 0);
     g.applyMatrix4(m4.compose(new THREE.Vector3(st.x, st.y, st.z), q.setFromAxisAngle(up, st.ry + (rnd() - 0.5) * 0.25), new THREE.Vector3(sc, sc, sc)));
     return g;
   });
-  const mesh = new THREE.Mesh(geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry(), riderMaterial);
-  mesh.castShadow = level < 2;
+  const mesh = new THREE.Mesh(geos.length ? mergeGeometries(geos)! : new THREE.BufferGeometry(), bakedMaterial);
+  mesh.castShadow = level < 3;
   mesh.receiveShadow = true;
   // Not merged into the static batches (they drop vertex colors) and not pickable.
   mesh.userData.noPick = true;

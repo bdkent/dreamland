@@ -391,7 +391,7 @@ function gondola(crew: boolean, seed: number) {
     g.add(ridersMesh([
       { x: -0.6, y: 1.8, z: 2.4, ry: Math.PI, scale: 0.95 },
       { x: 0.6, y: 1.8, z: 2.4, ry: Math.PI, scale: 0.95 },
-      { x: 0, y: 1.6, z: len / 2 - 4.5, ry: Math.PI, standing: true },
+      { x: 0, y: 1.6, z: len / 2 - 4.5, ry: Math.PI, standing: true, sex: 'man' },
     ], 140 + seed));
   }
   g.traverse((o) => { o.userData.dynamic = true; });
