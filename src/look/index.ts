@@ -14,6 +14,7 @@ import { flushIdle, idleTick, later } from './idle';
 import { separateCoplanar } from './zfight';
 import { lodReady, makeLod } from './lod';
 import { buildCrowd } from './crowd';
+import { poseInOverride } from './figures';
 import { buildFlags } from './flags';
 import { detectQuality, type Quality } from './quality';
 import { createGradePass, GRADES } from './post';
@@ -119,6 +120,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   let ao: GTAOPass | null = null;
   if (q.ao) {
     ao = new GTAOPass(scene, camera, 1, 1);
+    poseInOverride((ao as unknown as { normalMaterial: THREE.Material }).normalMaterial);
     ao.updateGtaoMaterial({ radius: 7, distanceExponent: 1.6, thickness: 6, scale: 1.15, samples: q.aoSamples, distanceFallOff: 1 });
     ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
     const aoSetSize = ao.setSize.bind(ao);

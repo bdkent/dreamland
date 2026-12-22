@@ -550,7 +550,7 @@ function makeBoat(seed: number) {
   const riders = ridersMesh(seats, seed);
   group.add(riders);
   const man = new THREE.Group();
-  man.add(ridersMesh([{ x: 0, y: 0, z: 0, ry: Math.PI, standing: true }], seed + 101));
+  man.add(ridersMesh([{ x: 0, y: 0, z: 0, ry: Math.PI, standing: true, sex: 'man' }], seed + 101));
   const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 5), mat('#8a6a44'));
   oar.position.set(0.6, 1.8, 2.6);
   oar.rotation.x = 1.1;

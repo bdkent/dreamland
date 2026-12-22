@@ -156,7 +156,7 @@ export function buildSwitzerland(ctx: BuildCtx, b: Block) {
       wheel.position.set(cx + dx, 1.2, dz);
       car.add(wheel);
     }
-    car.add(body, rim, ridersMesh([-1.6, 1.6].map((dx) => ({ x: cx + dx, y: 2.9, z: 0.4, ry: Math.PI, scale: 0.9 })), k + 91));
+    car.add(body, rim, ridersMesh([-1.6, 1.6].map((dx) => ({ x: cx + dx, y: 3.55, z: 0.4, ry: Math.PI, scale: 0.9 })), k + 91));
   }
   train.position.z = tz;
   train.name = 'switzerland-train'; // the rides code can find it by name to ride along
