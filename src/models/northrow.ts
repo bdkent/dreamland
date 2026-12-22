@@ -4,6 +4,8 @@ import { INDOOR_LOD, ridersMesh, Seat } from '../look/crowd';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Block } from '../siteplan';
 import { Gather } from './carving';
+import { inUse } from './playhouse';
+import { boysInBlue } from './spectacles';
 import { Frame } from './frame';
 import { arcade, band, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { sign } from './eastside';
@@ -1067,12 +1069,17 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   const H = 30;
   // the hall, with the lobby let into its front corner behind the gate
   const LX0 = -W / 2 + 3.5, LX1 = -8, LH = 17.6, lb = z - 17, zh = z - 6; // lobby sides, height and back; the hall's front
-  f.box(W - 6, H, lb + D / 2, blue, 0, 0, (lb - D / 2) / 2);
+  // behind the lobby the hall is a theatre, back to `rb`
+  const rb = -45, wt = 0.8;
+  f.box(W - 6, H, rb - 0.4 + D / 2, blue, 0, 0, (rb - 0.4 - D / 2) / 2);
+  for (const s of [-1, 1]) f.box(wt, H, lb - rb + 0.4, blue, s * (W / 2 - 3 - wt / 2), 0, (lb + rb - 0.4) / 2);
+  f.box(W - 6 - wt * 2, 0.6, lb - rb + 0.4, blue, 0, H - 0.6, (lb + rb - 0.4) / 2);
   f.box(W / 2 - 3 - LX1, H, zh - lb, blue, (W / 2 - 3 + LX1) / 2, 0, (zh + lb) / 2);
   f.box(LX1 - LX0 + 0.5, H - LH, zh - lb, blue, (LX1 + LX0 - 0.5) / 2, LH, (zh + lb) / 2);
   f.box(0.5, LH, zh - lb, blue, LX0 - 0.25, 0, (zh + lb) / 2);
   f.mesh(gableRoof(D - 6, W - 6, 10), mat('#8a8578'), 0, H, -3, Math.PI / 2);
-  f.solid(0, (lb - D / 2) / 2, W, lb + D / 2, 0, H + 12);
+  f.solid(0, (rb - D / 2) / 2, W, rb + D / 2, 0, H + 12);
+  for (const s of [-1, 1]) f.solid(s * (W / 2 - 1.8), (lb + rb) / 2, 3.6, lb - rb, 0, H + 12);
   f.solid((W / 2 + LX1) / 2, (z + lb) / 2, W / 2 - LX1, z - lb, 0, H + 12);
   f.solid((LX0 - W / 2) / 2, (z + lb) / 2, LX0 + W / 2, z - lb, 0, H + 12);
   // The front, from the 1904 photograph "Our Boys in Blue" (scit1904-fortress):
@@ -1091,8 +1098,11 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   f.box(W / 2 - 0.5 - LX1, fwH - 0.5, 0.3, blueDark, (W / 2 - 0.5 + LX1) / 2, 0, z - 2.3);
   for (const [x, w2, h2] of [[-6, 3.2, 7], [10.5, 3.2, 7], [W / 2 - 4.5, 3.4, 8]]) panelDoors(f, x, 0, z - 1.6, w2, h2, mat('#5b3f2c'), mat('#6f4e37'), mat('#24272a', { metalness: 0.6, roughness: 0.4 }), 1);
   const inner = Frame.forBlock(ctx, b, facingFor(b));
-  lobby(inner, { x: (LX0 + LX1) / 2, z: z - 2, w: LX1 - LX0, d: z - 2 - lb, h: LH, doorX: gx, wall: '#4a5f8c', velvet: '#8c2a2a', title: 'OUR BOYS IN BLUE', bills: ['U.S. NAVY', 'BLUEJACKETS', 'U.S. ARMY'].map((t, i) => new THREE.MeshStandardMaterial({ map: navyPoster(t, i), roughness: 0.8 })), desk: 1 });
+  const way = lobby(inner, { x: (LX0 + LX1) / 2, z: z - 2, w: LX1 - LX0, d: z - 2 - lb, h: LH, doorX: gx, wall: '#4a5f8c', velvet: '#8c2a2a', title: 'OUR BOYS IN BLUE', bills: ['U.S. NAVY', 'BLUEJACKETS', 'U.S. ARMY'].map((t, i) => new THREE.MeshStandardMaterial({ map: navyPoster(t, i), roughness: 0.8 })), desk: 1 });
   inner.finishHiddenBeyond(240);
+  const hall = Frame.forBlock(ctx, b, facingFor(b));
+  const drill = boysInBlue(hall, 0, W - 6 - wt * 2 - 0.7, way, rb, 27);
+  const lod = hall.finishHiddenBeyond(105, { x: 0, z: 5 });
   for (const [x, w2, h2] of [[gx, 8, 17], [-6, 3.2, 7], [10.5, 3.2, 7], [W / 2 - 4.5, 3.4, 8]] as const) {
     f.bulbPath(pointedArch(w2 + 1, h2 + 0.6, x, 0).slice(1, -1), z + 0.3, 1.3);
   }
@@ -1185,6 +1195,7 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
     }
   }
   f.finish();
+  return { update: (dt: number) => { if (inUse(lod)) drill(dt); } };
 }
 
 /** A military show bill: a sea or field ground, a warship silhouette, a title. */

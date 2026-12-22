@@ -23,8 +23,8 @@ export interface InteriorNote {
   source?: string;
   /** The interior is modeled anyway, as an interpretation of the written accounts. */
   interpreted?: boolean;
-  /** Only a lobby is built, and it is invented. */
-  lobby?: boolean;
+  /** Nothing is recorded but the name: what is built is a guess. */
+  guess?: boolean;
   /** The italic line under the heading, where it isn't "No imaging of the inside remains". */
   lead?: string;
   /** Said in the info box only (keys to press here). */
@@ -32,9 +32,9 @@ export interface InteriorNote {
 }
 
 export const INTERPRETED_LINE = 'What you see here is our interpretation of the written accounts.';
-export const LOBBY_LINE = 'The lobby here is our invention: nothing is recorded of the rooms inside, so the show stays behind its curtain.';
+export const GUESS_LINE = 'What you see here is our guess.';
 /** What to add to the text about how far to trust what is built. */
-export const builtLine = (n: InteriorNote) => (n.interpreted ? ' ' + INTERPRETED_LINE : n.lobby ? ' ' + LOBBY_LINE : '');
+export const builtLine = (n: InteriorNote) => (n.interpreted ? ' ' + INTERPRETED_LINE : n.guess ? ' ' + GUESS_LINE : '');
 
 const NOTES: Record<string, InteriorNote> = {
   'tower-base': {
@@ -90,15 +90,15 @@ const NOTES: Record<string, InteriorNote> = {
     text: 'From stands for about 1,500, visitors looked down on a city square: houses, streets and a six-storey hotel in the foreground. The alarm sounded and the fire companies galloped in: four engines and hose wagons, an extension ladder truck, a water tower, an ambulance and the battalion chief\'s wagon. The fire drove the hotel\'s inmates up floor by floor; there was an explosion, the roof fell in, and the firemen brought them down by scaling ladders and nets. In 1906 the show was rebuilt as the San Francisco Earthquake. The street set here follows the 1905 photograph taken from the stands.',
     source: 'Smith\'s Magazine, Sept. 1905 (photograph); The History of Coney Island (1904)',
   },
-  'boys-in-blue': { title: 'Inside Our Boys in Blue', text: '', lobby: true },
-  'pikes-peak': { title: "Inside Pike's Peak Railway", text: 'A scenic railway, named on the 1907 atlas.', lobby: true },
-  skating: { title: 'Inside the Roller Skating rink', text: 'A roller-skating rink, named on the 1907 atlas.' },
-  'baltimore-fire': { title: 'Inside Baltimore Fire', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
-  illusions: { title: 'Inside Illusions', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
-  mowgli: { title: 'Inside Mowgli the Missing Link', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
-  'pharaohs-daughter': { title: "On the Pharaoh's Daughter stage", text: "Roltair's Dramatic Illusion, as its front says. The c.1906 souvenir book shows the front with its open stage, folding screens and a poster. The painted scene, the mummy case and the players are our invention.", source: 'Souvenir book, p.72' },
-  'ellis-orient': { title: "Inside Ellis' Orient", text: 'Named on its front in views of the west walk from 1907 and 1908, with a painted Eastern street in the great arch beside it.', source: 'Panorama from the Chutes, 1907 (Library of Congress); Staley\'s Views, 1908', lobby: true },
-  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A small show in the south bay of the Japanese building, named on its sign in the c.1905 Detroit photographs.', lobby: true },
+  'boys-in-blue': { title: 'Inside Our Boys in Blue', text: 'A spectacle of army life, from the opening season of 1904. It showed the branches of the service at work: infantry, artillery and coastal defense. Here the infantry drills before its camp, a field gun fires, and a great coast gun rises over its parapet to answer enemy ships.', source: 'J. Stanton, Coney Island History (westland.net)', interpreted: true },
+  'pikes-peak': { title: "Inside Pike's Peak Railway", text: 'A scenic railway of 1906. The train climbed up and round a great mountain, ran through caverns and over steep crags, and swung out over grades toward the sea and back. Below was a second attraction, the Whirlpool Rapids. The course of the line and the painted Rockies are ours.', source: 'J. Stanton, Coney Island History (westland.net)', interpreted: true, hint: 'Go through to the platform and press <b>R</b> (or <b>Ride</b>) to take the train.' },
+  skating: { title: 'Inside the Roller Skating rink', text: 'A roller-skating rink, named on the 1907 atlas and mentioned in 1907. Nothing is recorded of the inside, so this is a rink of the common kind of those years: a maple floor, a rail, benches and a band.', source: 'Hyde atlas, 1907; J. Stanton, Coney Island History (westland.net)', guess: true },
+  'baltimore-fire': { title: 'Inside Baltimore Fire', text: 'Only the name on the front is known. The great fire of February 1904 burned much of downtown Baltimore, and disasters were often staged as working models. This one shows the harbor and the city, with the fire spreading from block to block.', guess: true },
+  illusions: { title: 'Inside Illusions', text: 'In 1904 the park advertised Ben Morris and his Wonderful Illusions, magic brought from Paris and London. Its star was Ariel, a hypnotized girl who floated about the stage and out over the audience. We can\'t be sure that this front, which says only ILLUSIONS, was his.', source: 'J. Stanton, Coney Island History (westland.net)', interpreted: true },
+  mowgli: { title: 'Inside Mowgli the Missing Link', text: 'The Missing Link was "actually a giant orangutan". The jungle setting, the cage and the lecturer are ours.', source: 'J. Stanton, Coney Island History (westland.net)', interpreted: true },
+  'pharaohs-daughter': { title: "On the Pharaoh's Daughter stage", text: "Roltair's Dramatic Illusion, as its front says. Pharaoh\'s daughter means to drown herself in the Nile as a sacrifice, and finds the baby Moses there. The c.1906 souvenir book shows the open stage on the front; how the scene was set is ours.", source: 'J. Stanton, Coney Island History (westland.net); souvenir book, p.72', interpreted: true },
+  'ellis-orient': { title: "Inside Ellis' Orient", text: 'Its theatre played the Feast of Belshazzar and the Destruction of Babylon: guests, slaves with peacock-plume fans, dancers and guards in brazen armor; then lightning, and a glowing hand that wrote "Mene, Mene, Tekel, Upharsin" on the wall. Daniel read it, Darius broke in, and the palace fell.', source: 'J. Stanton, Coney Island History (westland.net); panorama from the Chutes, 1907 (Library of Congress); Staley\'s Views, 1908', interpreted: true },
+  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A curtain was drawn back in a small room to show a large oil painting: the saint at prayer, and behind him, where he could not see her, a lightly draped woman. The ticket seller gave the lecture. When a crowd grew restless, the panel was changed for one with a brunette in place of the blonde. Our picture keeps her in a full gown.', source: 'J. Stanton, Coney Island History (westland.net); Detroit Publishing Co. photographs, c.1905', interpreted: true },
   'haunted-swing': {
     title: 'Inside the Haunted Swing',
     text: 'A popular illusion of the day. A party sat in a big swing hung in a furnished room. It barely moved: an attendant outside rocked the room itself, wider and wider, until it turned right over, and the riders felt they had gone head over heels. Chairs, tables, pictures, a baby carriage, an iron safe and a piano were fixed to the floor and walls. The front is named in the H. C. White stereograph of about 1904; what Dreamland\'s room looked like is not recorded.',

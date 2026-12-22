@@ -187,12 +187,13 @@ export class Frame {
    * finish(), then show the result only within `dist` ft of the frame's centre:
    * for interiors that can't be seen from outside, so they cost nothing at a distance.
    */
-  finishHiddenBeyond(dist: number) {
+  finishHiddenBeyond(dist: number, at = { x: 0, z: 0 }) {
     const g = this.finish();
     const lod = new THREE.LOD();
-    lod.position.copy(g.position);
+    const p = this.w(at.x, 0, at.z);
+    lod.position.set(p.x, p.y, p.z);
     lod.rotation.copy(g.rotation);
-    g.position.set(0, 0, 0);
+    g.position.set(-at.x, 0, -at.z);
     g.rotation.set(0, 0, 0);
     this.ctx.root.remove(g);
     lod.addLevel(g, 0);

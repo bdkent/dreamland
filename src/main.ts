@@ -131,7 +131,7 @@ document.addEventListener('mousemove', (e) => {
 const rideBtn = document.getElementById('ride-btn')!;
 const rides = createRideView(player, camera, say, () => { lastInfo = '\u0000'; });
 function toggleRide() {
-  if (!rides.toggle()) say('Walk up to a ride (the Chutes, the Air Ships, the Miniature Railway, Hell Gate, Creation or the Haunted Swing) to board it');
+  if (!rides.toggle()) say('Walk up to a ride (the Chutes, the Air Ships, the Miniature Railway, Hell Gate, Creation, Pike\'s Peak or the Haunted Swing) to board it');
 }
 
 function useElevator() {
