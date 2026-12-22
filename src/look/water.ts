@@ -320,7 +320,7 @@ void main() {
 }`;
 
 /**
- * The sea's mesh: about 5 ft between points off the park, opening out to
+ * The sea's mesh: 2.5 to 10 ft between points off the park, opening out to
  * hundreds of feet at the horizon.
  */
 function oceanGrid(coarse: number) {
@@ -331,7 +331,7 @@ function oceanGrid(coarse: number) {
     a.push(end);
     return a;
   };
-  const east = spread(0, 900, 8 * coarse, 15000, 1.22);
+  const east = spread(0, 900, 10 * coarse, 15000, 1.25);
   const xs = [...east.slice(1).map((v) => -v).reverse(), ...east];
   const zs = [...spread(SHORE.z0 - 2, 1040, 2.5 * coarse, 1045, 1), ...spread(1050, 1700, 7 * coarse, 17000, 1.2)];
   const pos = new Float32Array(xs.length * zs.length * 3);
@@ -511,7 +511,7 @@ export function buildWater(lagoonMesh: THREE.Mesh, oceanMesh: THREE.Mesh, q: Qua
   oceanMesh.receiveShadow = false;
   oceanMesh.frustumCulled = false;
   oceanMesh.renderOrder = -3; // after the sky and stars, before every other see-through thing
-  oceanMesh.userData.noMirror = true;
+  oceanMesh.userData.noMirror = oceanMesh.userData.noAO = true;
 
   const mats = [lm, om];
   return {

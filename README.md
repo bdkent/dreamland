@@ -16,6 +16,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
 npm run build:single   # one self-contained HTML file in dist-single/ (local use only: its inlined images fail the artifact sharing review, so publish dist/ as a multi-file artifact)
+npm run map        # redraw the aerial picture behind the maps; run after moving or rebuilding buildings
 npm run perf       # draw-call and triangle budget check (docs/performance.md)
 ```
 

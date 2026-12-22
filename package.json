@@ -9,6 +9,7 @@
     "build:single": "tsc --noEmit && vite build --mode single",
     "preview": "vite preview",
     "perf": "npm run build && node tools/perf.cjs",
+    "map": "npm run build && node tools/map-aerial.cjs",
     "zfight": "npm run build && node tools/zfight.cjs"
   },
   "dependencies": {

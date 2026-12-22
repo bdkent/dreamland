@@ -308,12 +308,14 @@ const edgeY = (x: number, z: number) => 18.3 - 0.12 * x + 0.25 * z;
  */
 function drapery(x: number, y: number, z: number) {
   // cloth over both legs...
-  let d = legs(x, y, z, 0.45);
+  // (below the knees the shins sink into the falling cloth, so the skirt
+  // reads as one fall of drapery rather than two trouser legs)
+  let d = legs(x, y, z, 0.45) + 0.9 * Math.min(1, Math.max(0, (8.5 - y) / 5));
   // ...within one column of cloth that holds both legs, widening toward the
   // feet, so the legs read through it as forms rather than as two tubes
   const t = Math.min(1, Math.max(0, (17 - y) / 17));
   const flare = Math.max(0, (3.5 - y) / 3.5) ** 2;
-  const cx = 0.3 - 0.8 * t, cz = 0.35 + 0.1 * t, rx = 3.4 + 1.1 * t + 0.9 * flare, rz = 2.55 + 0.6 * t + 0.7 * flare;
+  const cx = 0.3 - 0.9 * t, cz = 0.35 + 0.5 * t, rx = 3.4 + 1.3 * t + 0.9 * flare, rz = 2.55 + 1.0 * t + 0.7 * flare;
   const skirt = Math.hypot((x - cx) / rx, (z - cz) / rz) * Math.min(rx, rz) - Math.min(rx, rz);
   d = smin(d, skirt, 1.6);
   d = smin(d, ell(x, y, z, [-0.8, 0.7, 0.2], [4.9, 1.2, 3.3]), 1.4); // where it breaks over the feet
@@ -323,11 +325,19 @@ function drapery(x: number, y: number, z: number) {
   const front = Math.min(1, Math.max(0, z / 2.2));
   // across the front the folds fan out from the forward knee and wander,
   // fading in and out along their length the way real folds do
-  const fan = front * 0.16 * (y - 10) * Math.tanh((x + 1.5) / 2.5);
-  const ph = 5 * th + fan + 1.3 * noise3(th * 1.2, y * 0.07, 1.7);
-  const fade = 0.45 + 0.55 * Math.min(1, Math.max(0, 0.5 + 1.4 * noise3(th * 2.5, y * 0.16, 9.3)));
-  const amp = (0.18 + 0.36 * t) * fade;
+  // Across the front the folds spread downward from the gathered roll like
+  // the ribs of a fan, so no fold runs the whole height as a column; they
+  // wander and fade in and out along their length
+  const fanA = Math.atan2(x + 0.8, 24 - y); // angle seen from a point above the roll
+  const ph = (1 - front) * 5 * th + front * 19 * fanA + 1.2 * noise3(th * 1.2, y * 0.09, 1.7);
+  const fade = 0.35 + 0.65 * Math.min(1, Math.max(0, 0.5 + 1.6 * noise3(th * 2.5, y * 0.2, 9.3)));
+  const amp = (0.14 + 0.3 * t) * fade;
   d += amp * (0.6 * crease(ph) + 0.4 * Math.cos(2 * ph));
+  // and between the knees the cloth sags in a few soft loops
+  if (z > 0.5 && y > 6 && y < 16) {
+    const sag = y - (8.5 + 0.18 * (x + 0.3) ** 2);
+    d += 0.16 * front * crease(sag * 0.9) * Math.exp(-(sag * sag) / 14) * Math.exp(-((x + 0.3) ** 2) / 9);
+  }
   // where the cloth goes slack over the instep, shallow cross ripples
   if (y < 3.5) d += 0.08 * crease(1.4 * x + 0.8 * z) * (1 - y / 3.5);
   // upper edge, tucked under the roll
