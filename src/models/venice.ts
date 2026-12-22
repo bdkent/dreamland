@@ -74,6 +74,7 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   for (let i = 0; i < n; i++) {
     if (i === 4) continue;
     const cx = -W / 2 + bay * (i + 0.5), rw = bay - 3.2;
+    f.solid(cx, z - 0.4, rw, 0.4, 0, 4.6);
     f.box(rw, 0.3, 0.3, white(), cx, 4.2, z - 0.4);
     f.box(rw, 0.3, 0.3, white(), cx, 2.0, z - 0.4);
     for (let k = 0; k <= Math.round(rw / 0.7); k++) f.box(0.25, 3.6, 0.15, white(), cx - rw / 2 + k * (rw / Math.round(rw / 0.7)), 1, z - 0.4);
@@ -98,7 +99,9 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   f.box(W - 1, 1, gal, mat('#b9ab94', { roughness: 0.9 }), 0, 0, z - gal / 2);
   f.box(W - 1, 1, gal, mat('#d7ccb6'), 0, arcH - 1.5, z - gal / 2);
   for (let i = 0; i <= n; i++) f.box(1, 1.2, gal, cream, -W / 2 + bay * i, arcH - 2.7, z - gal / 2);
-  f.solid(0, z + 0.3, W + 2, 3, 0, 1);
+  // one step up from the walk to the gallery, then down onto the quays of the canal hall
+  f.floor(0, (zb + z + 1.8) / 2, W + 2, z + 1.8 - zb, 1);
+  f.floor(0, (hallZ0 + zb) / 2, hallW, zb - hallZ0, 0.6);
 
   // Gallery back wall: doors, posters, and the big central arch into the canal hall
   const doorHoles = [pointedArch(14, 19, 0, 1)];
@@ -222,19 +225,23 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
 function buildCanalHall(f: Frame, hallW: number, z0: number, z1: number) {
   const len = z1 - z0, zc = (z0 + z1) / 2;
   const canalW = 18;
+  const landing = 8; // paving between the doorway and the head of the canal, to get round to the quays
+  const cLen = len - landing, czc = zc - landing / 2, cHead = z1 - landing;
   const brick = tiled('brickrose', [len / 3.2, 30 / 3.2]);
   const stoneTrim = mat('#d8cdb7');
   const wallH = 30;
   // quays and the canal
   const quayW = (hallW - canalW) / 2;
   for (const s of [-1, 1]) f.box(quayW, 0.6, len, mat('#9c917f', { roughness: 0.95 }), s * (canalW / 2 + quayW / 2), 0, zc);
-  f.box(canalW, 0.2, len, mat('#14262a'), 0, 0, zc);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(canalW, len - 2), mat('#1f3a40', { roughness: 0.15, metalness: 0.3 }));
+  f.box(canalW, 0.6, landing, mat('#9c917f', { roughness: 0.95 }), 0, 0, cHead + landing / 2);
+  f.box(canalW, 0.2, cLen, mat('#14262a'), 0, 0, czc);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(canalW, cLen - 1), mat('#1f3a40', { roughness: 0.15, metalness: 0.3 }));
   water.rotation.x = -Math.PI / 2;
-  water.position.set(0, 0.35, zc);
+  water.position.set(0, 0.35, czc);
   f.add(water);
-  for (const s of [-1, 1]) f.box(1, 1.4, len, stoneTrim, s * (canalW / 2 + 0.5), 0, zc);
-  f.solid(0, zc, canalW + 2, len, 0, 1.4);
+  for (const s of [-1, 1]) f.box(1, 1.4, cLen, stoneTrim, s * (canalW / 2 + 0.5), 0, czc);
+  f.box(canalW + 2, 1.4, 1, stoneTrim, 0, 0, cHead - 0.5);
+  f.solid(0, czc, canalW + 2, cLen, 0, 2);
   // house fronts down both sides (plate p.62): brick, stone quoins and string courses,
   // arched water doors, pointed windows, and balconies of carved panels
   for (const s of [-1, 1]) {
@@ -305,10 +312,10 @@ function buildCanalHall(f: Frame, hallW: number, z0: number, z1: number) {
   // with a pair of passengers, gliding the length of the canal and turning at
   // the ends (they pass each other in opposite lanes).
   const moored = gondola(false, 0);
-  moored.position.set(-5, 0, z1 - 14);
+  moored.position.set(-5, 0, cHead - 16.5);
   moored.rotation.y = 0.03;
   f.add(moored, true);
-  const lo = z0 + 44, hi = z1 - 34; // clear of the footbridge at z0 + 26 and the moored boat
+  const lo = z0 + 44, hi = cHead - 36; // clear of the footbridge at z0 + 26 and the moored boat
   const boats = [0, 1].map((i) => {
     const g = gondola(true, i);
     g.name = `venice-gondola-${i}`; // the rides code can find it by name to ride along

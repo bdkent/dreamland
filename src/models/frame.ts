@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BuildCtx } from '../kit';
+import { BuildCtx, extraFloors } from '../kit';
 import { Block } from '../siteplan';
 
 // A local frame for modeling one building.
@@ -103,6 +103,22 @@ export class Frame {
   solid(x: number, z: number, w: number, d: number, y0: number, y1: number) {
     const a = this.w(x - w / 2, 0, z - d / 2), b = this.w(x + w / 2, 0, z + d / 2);
     this.ctx.solid((a.x + b.x) / 2, (a.z + b.z) / 2, Math.abs(b.x - a.x), Math.abs(b.z - a.z), this.base + y0, this.base + y1);
+  }
+
+  /** World (x, z) to local. */
+  local(wx: number, wz: number) {
+    const dx = wx - this.cx, dz = wz - this.cz;
+    return { x: dx * this.c - dz * this.s, z: dx * this.s + dz * this.c };
+  }
+
+  /** Walkable floor over a local rectangle, at height y (or y(x, z) for stairs and ramps; null = none). */
+  floor(x: number, z: number, w: number, d: number, y: number | ((x: number, z: number) => number | null)) {
+    extraFloors.push((wx, wz) => {
+      const p = this.local(wx, wz);
+      if (Math.abs(p.x - x) > w / 2 || Math.abs(p.z - z) > d / 2) return null;
+      const h = typeof y === 'number' ? y : y(p.x, p.z);
+      return h === null ? null : this.base + h;
+    });
   }
 
   /** A balustrade from (x0,z0) to (x1,z1) at height y, sharing the world's instanced balusters. */

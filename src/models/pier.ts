@@ -347,14 +347,20 @@ export function buildRestaurant(ctx: BuildCtx, b: Block) {
   const z = D / 2;
   const H = 16;
   const core = W - 24;
-  diningRoom(f, core, D - 4, H);
+  // The hall stops short of the pier's head, leaving a porch under the roof: the
+  // deck starts there, so a door flush with the front could not be reached.
+  const porch = 20;
+  const hall = new Frame(ctx, b.x, b.z + porch / 2, b.base ?? 0, facingFor(b), b.w, b.d - porch);
+  diningRoom(hall, core, D - 4 - porch, H);
+  hall.finish();
   // verandas with posts and rails
   for (const s of [-1, 1]) {
     for (let zz = -z + 2; zz <= z - 2; zz += 10) {
       f.cyl(0.45, 0.45, H, white(), s * (W / 2 - 1), 0, zz, 6);
       f.solid(s * (W / 2 - 1), zz, 1, 1, 0, H);
     }
-    f.box(1, 3, D - 4, white(), s * (W / 2 - 1), 0, 0);
+    // the rail leaves the porch open to the deck
+    f.box(1, 3, D - 4 - porch, white(), s * (W / 2 - 1), 0, -porch / 2);
     for (let zz = -z + 12; zz < z - 8; zz += 14) {
       // round tables in white cloths on the veranda, a bentwood chair either side
       const tx = s * (W / 2 - 7);
