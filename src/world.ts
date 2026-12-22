@@ -14,7 +14,7 @@ import { buildTown } from './models/town';
 import { seatedLion } from './models/ornament';
 import { buildLakeWalk } from './models/lakewalk';
 import {
-  AIRSHIP, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, LAGOON, LEAPFROG, PARK, PIER, STAFF_WHITE, SURF,
+  AIRSHIP, beachY, BLOCKS, Block, CHUTES, CIRCUS_RING, COURT, GOLD, LAGOON, LEAPFROG, PARK, PIER, SEA_LEVEL, SHORE, STAFF_WHITE, SURF,
   TOWER, surfZ,
 } from './siteplan';
 
@@ -73,7 +73,19 @@ export function buildWorld(): World {
   road.userData.surface = 'setts';
   road.userData.surfaceAngle = SURF.angle;
   root.add(plane(1600, PARK.beach + 300, ground, 50, 0, (PARK.beach - 300) / 2));
-  root.add(plane(1600, PARK.water - PARK.beach + 40, sand, 50, 0.02, (PARK.beach + PARK.water) / 2 + 10));
+  root.add(plane(1600, SHORE.z0 - PARK.beach + 10, sand, 50, 0.02, (PARK.beach - 10 + SHORE.z0) / 2));
+  // The foreshore slopes down into the sea, so waves can run up it and drain back (src/look/water.ts).
+  {
+    const wetSand = mat('#e2d4af', { roughness: 1 });
+    wetSand.userData.surface = 'sand';
+    wetSand.userData.shore = true;
+    noGlow.add(wetSand);
+    const run = 200, m = new THREE.Mesh(new THREE.PlaneGeometry(1600, run / Math.cos(Math.atan(SHORE.slope))), wetSand);
+    m.rotation.x = -Math.PI / 2 + Math.atan(SHORE.slope);
+    m.position.set(50, 0.02 - (run / 2) * SHORE.slope, SHORE.z0 + run / 2);
+    m.receiveShadow = true;
+    root.add(m);
+  }
   // Board walks over the whole park, and the oval track around the lake
   const parkW = PARK.east - PARK.west;
   root.add(plane(parkW, PARK.beach - 30, paving, (PARK.west + PARK.east) / 2, 0.03, (PARK.beach + 30) / 2));
@@ -100,7 +112,7 @@ export function buildWorld(): World {
     new THREE.MeshStandardMaterial({ color: '#3d6e7e', roughness: 0.25, metalness: 0.1 }),
   );
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.set(0, -1, PARK.water + 2000);
+  ocean.position.set(0, SEA_LEVEL, PARK.water + 2000);
   root.add(ocean);
   // Lagoon water and coping
   const water = new THREE.Mesh(
@@ -331,7 +343,7 @@ export function buildWorld(): World {
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(40, 1400, 24, 1, true),
     new THREE.MeshBasicMaterial({
-      color: '#fff3d6', transparent: true, opacity: 0.022, blending: THREE.AdditiveBlending,
+      color: '#fff3d6', transparent: true, opacity: 0.022, fog: false, blending: THREE.AdditiveBlending,
       depthWrite: false, side: THREE.DoubleSide,
     }),
   );
@@ -361,7 +373,7 @@ export function buildWorld(): World {
   function floorsAt(x: number, z: number): number[] {
     const out: number[] = [];
     const inLagoon = inRect(x, z, LAGOON.x - LAGOON.w / 2 - 2, LAGOON.x + LAGOON.w / 2 + 2, LAGOON.z - LAGOON.d / 2, LAGOON.z + LAGOON.d / 2);
-    if (x > -800 && x < 900 && z > surfZ(x) - SURF.width - 12 && z < PARK.water && !inLagoon) out.push(0);
+    if (x > -800 && x < 900 && z > surfZ(x) - SURF.width - 12 && z < PARK.water + 7 && !inLagoon) out.push(z > SHORE.z0 ? beachY(z) : 0);
     out.push(...lakeWalk.floorsAt(x, z));
     for (const fl of extraFloors) { const y = fl(x, z); if (y !== null) out.push(y); }
     // Pier ramp and deck

@@ -5,6 +5,7 @@ import { findZFighting } from './look/zfight';
 import { Player } from './player';
 import { BLOCKS, TOWER, VIEWPOINTS } from './siteplan';
 import { createLook, type TimeOfDay } from './look';
+import { WEATHER_NAME, WEATHERS, type WeatherKind } from './look/weather';
 import { LEVELS, saveLevel, savedLevel, type Level } from './look/quality';
 import { createPhotoViewer } from './sources/viewer';
 import { createMaps } from './mapview';
@@ -42,6 +43,28 @@ function applyTime() {
 function nextTime() {
   time = TIMES[(TIMES.indexOf(time) + 1) % TIMES.length];
   applyTime();
+}
+
+// --- Weather: chosen in the toolbar or with C ---------------------------------------
+const wSelect = document.getElementById('weather') as HTMLSelectElement;
+for (const k of WEATHERS) {
+  const o = document.createElement('option');
+  o.value = k;
+  o.textContent = WEATHER_NAME[k];
+  wSelect.appendChild(o);
+}
+function setWeather(k: WeatherKind, instantly = false) {
+  wSelect.value = k;
+  look.setWeather(k, instantly);
+}
+wSelect.addEventListener('change', () => {
+  setWeather(wSelect.value as WeatherKind);
+  wSelect.blur();
+});
+function nextWeather() {
+  const k = WEATHERS[(WEATHERS.indexOf(look.weather.kind) + 1) % WEATHERS.length];
+  setWeather(k);
+  say(`Weather: ${WEATHER_NAME[k].toLowerCase()}`);
 }
 
 // --- Player -------------------------------------------------------------------
@@ -141,6 +164,7 @@ function goPlace(p: Place) {
 document.addEventListener('keydown', (e) => {
   player.keys.add(e.code);
   if (e.code === 'KeyN') nextTime();
+  if (e.code === 'KeyC') nextWeather();
   if (e.code === 'KeyL') setLabels(!labelsOn);
   if (e.code === 'KeyE') useElevator();
   if (e.code === 'KeyR') toggleRide();
@@ -399,6 +423,10 @@ function frame(dt: number) {
 }
 
 applyTime();
+{
+  const k = params.get('weather') as WeatherKind;
+  if (WEATHERS.includes(k)) setWeather(k, true);
+}
 setLabels(params.get('labels') !== 'off');
 
 if (params.has('static')) {
@@ -418,6 +446,8 @@ if (params.has('static')) {
     },
     /** Resolves once deferred work (LOD copies, painted textures) is done; render scripts can await it. */
     settle: () => look.settle(),
+    /** Change the weather at once. */
+    weather(k: WeatherKind) { if (k !== look.weather.kind) setWeather(k, true); },
     view(x: number, y: number, z: number, yaw: number, pitch = 0, when: boolean | TimeOfDay = false) {
       const t: TimeOfDay = when === true ? 'night' : when === false ? 'day' : when;
       if (t !== time) { time = t; applyTime(); }

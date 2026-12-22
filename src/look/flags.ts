@@ -12,7 +12,8 @@ const FW = 9, FH = 5;
 
 export interface Flags {
   group: THREE.Group;
-  update(dt: number): void;
+  /** `wind`: 1 = the usual sea breeze. */
+  update(dt: number, wind?: number): void;
 }
 
 export function buildFlags(root: THREE.Object3D, castShadows: boolean): Flags {
@@ -71,12 +72,13 @@ export function buildFlags(root: THREE.Object3D, castShadows: boolean): Flags {
   const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 8, 6), ballMat, free.length);
 
   const flagGeo = new THREE.PlaneGeometry(FW, FH, 12, 4).translate(FW / 2, 0, 0);
-  const uniforms = { uTime: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 } };
   const flagMat = new THREE.MeshStandardMaterial({ map: usFlagTexture(), side: THREE.DoubleSide, roughness: 0.85 });
   flagMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uWind = uniforms.uWind;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime, uWind;')
       .replace('#include <begin_vertex>', `
         vec3 transformed = vec3( position );
         {
@@ -84,7 +86,10 @@ export function buildFlags(root: THREE.Object3D, castShadows: boolean): Flags {
           float u = position.x / ${FW.toFixed(1)};
           float w = sin( position.x * 0.9 - uTime * 7.0 + ph ) + 0.5 * sin( position.x * 1.7 - uTime * 11.0 + ph * 2.0 );
           transformed.z += w * 0.55 * u;
-          transformed.y -= u * u * 0.6;
+          // Lighter air lets the fly hang down; a stiff wind holds it out flat.
+          float droop = clamp( 1.3 - uWind * 1.3, 0.0, 1.0 );
+          transformed.y -= u * u * 0.6 + droop * droop * u * u * 7.0;
+          transformed.x -= droop * droop * u * 5.0;
           transformed.x -= abs( w ) * 0.12 * u;
         }`);
   };
@@ -111,8 +116,9 @@ export function buildFlags(root: THREE.Object3D, castShadows: boolean): Flags {
   console.info(`[dreamland] ${free.length} flags`);
   return {
     group,
-    update(dt) {
-      uniforms.uTime.value += dt;
+    update(dt, wind = 1) {
+      uniforms.uTime.value += dt * (0.4 + 0.6 * wind);
+      uniforms.uWind.value = wind;
     },
   };
 }

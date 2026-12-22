@@ -220,6 +220,41 @@ export function waterNormals(size: number) {
   return toTexture(c, false, 4);
 }
 
+/**
+ * Sea foam, tileable. R = a net of bubbles gathered along cell edges, coarse
+ * and fine (threshold it: high for lace, low for solid foam); G = fine froth.
+ */
+export function foamTexture(size: number) {
+  const cells = (n: number, seed: number) => {
+    const r = rng(seed), px: number[] = [], py: number[] = [];
+    for (let i = 0; i < n * n; i++) { px.push(r()); py.push(r()); }
+    const out = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = (x / size) * n, v = (y / size) * n, cx = Math.floor(u), cy = Math.floor(v);
+      let a = 9, b = 9;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const k = ((cy + j + n) % n) * n + ((cx + i + n) % n);
+        const dx = cx + i + px[k] - u, dy = cy + j + py[k] - v, d = dx * dx + dy * dy;
+        if (d < a) { b = a; a = d; } else if (d < b) b = d;
+      }
+      // 1 on the walls between cells, 0 in the middle of each
+      out[y * size + x] = 1 - Math.min(1, (Math.sqrt(b) - Math.sqrt(a)) * 1.7);
+    }
+    return out;
+  };
+  const big = cells(7, 401), mid = cells(17, 409), fine = cells(48, 419);
+  const n = fbm(size, 5, 5, 431), warp = fbm(size, 6, 3, 433);
+  const c = paint(size, (x, y, i) => {
+    // Bend the straight cell walls so the net looks stirred.
+    const w = Math.round((warp[i] - 0.5) * size * 0.16);
+    const k = ((y + w + size) % size) * size + ((x + w * 2 + size * 2) % size);
+    const net = Math.max(big[k], mid[k] * 0.86);
+    const v = net * 0.62 + (n[i] - 0.5) * 1.1 + 0.2;
+    return [clamp255(v * 255), clamp255((fine[i] * 0.6 + n[i] * 0.5) * 255), clamp255(n[i] * 255)];
+  });
+  return toTexture(c, false, 8);
+}
+
 /** The 45-star flag flown in summer 1906 (Utah 1896 to Oklahoma 1908). */
 export function usFlagTexture() {
   const W = 256, H = 136;

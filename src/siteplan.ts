@@ -53,6 +53,13 @@ export const GOLD = '#c9a23a';
 /** Park extents along the park grid. */
 export const PARK = { west: -295, east: 400, north: 0, beach: 885, water: 905 };
 
+/** Height of the sea at rest: the beach falls away to meet it. */
+export const SEA_LEVEL = -1.2;
+/** The foreshore: flat sand ends at z0 and slopes down into the sea; `water` is the waterline at rest. */
+export const SHORE = { z0: 888, slope: 0.065, water: 888 + 1.2 / 0.065 };
+/** Height of the sand at z, seaward of the flat beach. */
+export const beachY = (z: number) => Math.min(0, -(z - SHORE.z0) * SHORE.slope);
+
 /** Surf Avenue: its south curb passes through (x, z) and runs at `angle` radians off the park grid. */
 export const SURF = { x: 95, z: 11, angle: 0.105, width: 70 };
 /** z of the Surf Avenue south curb at a given x. */

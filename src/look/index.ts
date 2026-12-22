@@ -5,7 +5,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { nightTinted } from '../kit';
-import { PARK } from '../siteplan';
 import type { World } from '../world';
 import { createAtmosphere, type TimeOfDay } from './atmosphere';
 import { batchStatic } from './batch';
@@ -18,7 +17,10 @@ import { buildFlags } from './flags';
 import { detectQuality, type Quality } from './quality';
 import { createGradePass, GRADES } from './post';
 import { buildGlowMap, lookUniforms, upgradeSurfaces } from './surfaces';
+import { buildRoofMap, createBolt, createRain, type RoofMap } from './rain';
+import { receiveCloudShade, skyU } from './sky';
 import { buildWater } from './water';
+import type { Weather, WeatherKind } from './weather';
 
 export type { TimeOfDay } from './atmosphere';
 
@@ -33,6 +35,9 @@ export interface Look {
   quality: Quality;
   time: TimeOfDay;
   setTime(t: TimeOfDay): void;
+  weather: Weather;
+  /** Change the weather: over several seconds, or at once. */
+  setWeather(k: WeatherKind, instantly?: boolean): void;
   update(dt: number, viewer: THREE.Vector3): void;
   render(): void;
   setSize(w: number, h: number): void;
@@ -87,13 +92,26 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   // --- Sky, sun, water ----------------------------------------------------------------
   const atm = createAtmosphere(renderer, scene, world.sun, q);
-  const water = buildWater(world.water, world.ocean, PARK.water, q);
+  const water = buildWater(world.water, world.ocean, q);
 
   // --- Life -------------------------------------------------------------------------
   const crowd = buildCrowd(world, q);
   // The Chutes boats are animated by models/chutes.ts, which follows the slide profile and the haul incline.
   const flags = buildFlags(world.root, q.tier === 'high');
   scene.add(crowd.group, flags.group);
+  const rain = createRain(q), bolt = createBolt();
+  scene.add(rain.group, bolt.mesh);
+  // Passing clouds dim the sun on everything it lights.
+  if (q.tier === 'high') {
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (m) for (const mm of Array.isArray(m) ? m : [m]) receiveCloudShade(mm);
+    });
+  }
+  // Seen from above once, to know where rain can fall and when the viewer is under a roof.
+  let roof: RoofMap | null = null;
+  const mapRoof = () => { roof ??= buildRoofMap(renderer, scene, world.root, [water.lagoon]); };
+  later(function* () { mapRoof(); });
   // Last, once nothing else needs to find individual meshes: cut draw calls.
   const batched = new URLSearchParams(location.search).has('nobatch') ? [] : batchStatic(world.root);
   // Coplanar surfaces of different materials: give the detail one a depth offset (idle time).
@@ -148,6 +166,29 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   // Test hook for the render scripts (see ?static in main.ts).
   if (new URLSearchParams(location.search).has('static')) (window as unknown as Record<string, unknown>).__look = { renderer, THREE, lookUniforms };
+  const rainLight = new THREE.Color();
+  /** Hand the current weather to the water, the ground, the rain and the picture. */
+  function applyWeather() {
+    const w = atm.weather, t = look.time;
+    const fog = scene.fog as THREE.FogExp2;
+    water.setLight({
+      sunDir: atm.sunDir, sunColor: atm.glint, ambient: atm.waterAmbient, fog: fog.density,
+      bulbs: t === 'night' ? 1 : t === 'dusk' ? 0.55 : 0, sea: w.now.sea, wind: w.now.wind,
+    });
+    lookUniforms.uWet.value = w.wet;
+    lookUniforms.uRain.value = w.now.rain;
+    lookUniforms.uWetSky.value.copy(skyU.skHorizon.value).lerp(skyU.skZenith.value, 0.4).addScalar(w.flash * 0.35);
+    rainLight.copy(skyU.skFog.value).multiplyScalar(t === 'day' ? 1.15 : 0.9);
+    grade.drain(w.now.saturation);
+    if (t !== 'day') {
+      // Bulbs swell into halos in fog and rain.
+      const murk = Math.min(1, w.now.fog / 0.0046);
+      bloom.threshold = (t === 'night' ? 1.1 : 1.3) - 0.5 * murk;
+      if (bulbPoints) (bulbPoints.material as THREE.PointsMaterial).size = 1.1 * (1 + 0.8 * murk);
+      bloom.strength = (t === 'night' ? 0.55 : 0.4) * (1 + 2.2 * murk);
+      bloom.radius = (t === 'night' ? 0.3 : 0.25) + 0.5 * murk;
+    }
+  }
   const look: Look = {
     quality: q,
     time: 'day',
@@ -155,7 +196,6 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       look.time = t;
       world.setNight(t !== 'day');
       atm.set(t);
-      const p = atm.preset;
       // World tints every surface warm at night; the bulb light map now does most of that.
       for (const m of nightTinted) if (m.emissiveIntensity > 0) m.emissiveIntensity = t === 'night' ? 0.035 : 0;
       for (const g of globes) {
@@ -172,23 +212,27 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       grade.set(GRADES[t], q.tier === 'low' ? 0.6 : 1);
       if (ao) ao.blendIntensity = t === 'day' ? 1 : t === 'dusk' ? 0.85 : 0.6;
       bloom.enabled = t !== 'day';
-      bloom.strength = t === 'night' ? 0.55 : 0.4;
-      bloom.radius = t === 'night' ? 0.3 : 0.25;
       bloom.threshold = t === 'night' ? 1.1 : 1.3;
-      water.setLight({
-        sunDir: atm.sunDir,
-        sunColor: new THREE.Color(p.sunColor).multiplyScalar(p.sunIntensity / 6),
-        horizon: new THREE.Color(p.horizon),
-        zenith: new THREE.Color(p.zenith),
-        ambient: p.waterAmbient,
-      });
+      applyWeather();
+    },
+    weather: atm.weather,
+    setWeather(k, instantly) {
+      atm.weather.set(k, instantly);
+      if (atm.weather.now.rain > 0 || k !== 'fair') mapRoof();
+      if (instantly) look.setTime(look.time); // redraws the clouds at once
     },
     update(dt, viewer) {
       if (dt > 0) { adaptive.tick(); idleTick(); }
-      atm.update(dt, viewer);
+      const under = roof && roof.at(viewer.x, viewer.z) > viewer.y + 1 ? 1 : 0;
+      atm.update(dt, viewer, under);
+      applyWeather();
+      const w = atm.weather;
+      rain.update(dt, viewer, { rain: w.now.rain, wind: w.now.wind, flash: w.flash, light: rainLight });
+      bolt.update(viewer, w.strike, w.strikes, w.flash);
       water.update(dt);
+      lookUniforms.uLookTime.value += dt;
       crowd.update(dt, viewer);
-      flags.update(dt);
+      flags.update(dt, atm.weather.now.wind);
       grade.update(dt);
     },
     render() {

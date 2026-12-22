@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BuildCtx } from '../kit';
-import { BLOCKS, PARK, SURF, surfZ } from '../siteplan';
+import { BLOCKS, PARK, SHORE, SURF, surfZ } from '../siteplan';
 import { rng } from './carving';
 
 // --- Coney Island around the park --------------------------------------------------
@@ -493,12 +493,17 @@ export function buildTown(ctx: BuildCtx, surf: THREE.Object3D) {
     const green = new THREE.MeshStandardMaterial({ color: '#98996f', roughness: 1 });
     const shore = new THREE.MeshStandardMaterial({ color: '#d8c9a0', roughness: 1 });
     green.userData.noLook = shore.userData.noLook = true;
-    for (const [w, d, mm, y, z] of [[12000, 7000, green, -0.25, 860 - 3500], [9000, 80, shore, -0.12, 882]] as [number, number, THREE.Material, number, number][]) {
+    for (const [w, d, mm, y, z] of [[12000, 7000, green, -0.25, 860 - 3500], [9000, SHORE.z0 - 842, shore, -0.12, (842 + SHORE.z0) / 2]] as [number, number, THREE.Material, number, number][]) {
       const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mm);
       g.position.set(0, y, z);
       g.userData.noPick = true;
       root.add(g);
     }
+    // and its foreshore sloping into the sea, just under the park's own (world.ts)
+    const fore = new THREE.Mesh(new THREE.PlaneGeometry(9000, 150).rotateX(-Math.PI / 2 + Math.atan(SHORE.slope)), shore);
+    fore.position.set(0, -0.14 - 75 * SHORE.slope, SHORE.z0 + 75);
+    fore.userData.noPick = true;
+    root.add(fore);
   }
 
   // --- The Iron Tower: an open iron frame round a lift shaft, with decks at mid height and at the top

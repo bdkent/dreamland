@@ -88,17 +88,20 @@ const GradeShader = {
 export function createGradePass() {
   const pass = new ShaderPass(GradeShader);
   const u = pass.uniforms as typeof GradeShader.uniforms;
+  let base = 1;
   return {
     pass,
     set(g: GradeSettings, grainScale: number) {
       u.uContrast.value = g.contrast;
-      u.uSaturation.value = g.saturation;
+      base = u.uSaturation.value = g.saturation;
       u.uWarmth.value.copy(g.warmth);
       u.uShadowTint.value.copy(g.shadowTint);
       u.uVignette.value = g.vignette;
       u.uGrain.value = g.grain * grainScale;
       u.uLift.value = g.lift;
     },
+    /** Bad weather drains the colour a little. */
+    drain(saturation: number) { u.uSaturation.value = base * saturation; },
     update(dt: number) { u.uTime.value += dt; },
     setSize(w: number, h: number) { u.uAspect.value = w / Math.max(1, h); },
   };

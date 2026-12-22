@@ -29,7 +29,36 @@ export const lookUniforms = {
   uDetail: { value: null as THREE.Texture | null },
   /** Per-pixel bump on the desktop tier only. */
   uBumpOn: { value: true },
+  /** Rain: how wet everything open to the sky is, and what the wet ground mirrors. */
+  uWet: { value: 0 },
+  uRain: { value: 0 },
+  uWetSky: { value: new THREE.Color() },
+  uLookTime: { value: 0 },
+  /** Topmost surface seen from above (rain.ts), so nothing under a roof gets wet. */
+  uRoof: { value: null as THREE.Texture | null },
+  uRoofBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
+
+/** Rings spreading from raindrops: slope of the surface at p (feet). Used by the lake and sea too. */
+export const RINGS_GLSL = /* glsl */`
+vec3 ringHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yxz + 33.33 ); return fract( ( q.xxy + q.yzz ) * q.zyx ); }
+vec2 rainRings( vec2 p, float t, float amount ) {
+  vec2 g = vec2( 0.0 );
+  for ( int l = 0; l < 2; l++ ) {
+    vec2 q = p * ( l == 0 ? 0.9 : 1.6 ) + float( l ) * 17.3;
+    vec2 cell = floor( q );
+    vec3 h0 = ringHash( cell );
+    float ct = t * ( 0.9 + 0.5 * h0.x ) + h0.y * 7.0, id = floor( ct ), ph = ct - id;
+    vec3 h = ringHash( cell + id * 7.13 );
+    vec2 r = q - cell - ( 0.3 + 0.4 * h.xy );
+    float d = length( r ) + 1e-4;
+    float w = d - ph * 0.42;
+    float on = step( h.z, amount ) * ( 1.0 - ph ) * ( 1.0 - ph ) * ( 1.0 - smoothstep( 0.22, 0.3, d ) );
+    g += r / d * sin( w * 62.0 ) * exp( -w * w * 420.0 ) * on;
+  }
+  return g;
+}
+`;
 
 /** Bump height in feet for a full 0..1 swing of the height channel. */
 const BUMP: Record<SurfaceKind, number> = { gravel: 0.06, track: 0.05, paving: 0.05, sand: 0.04, setts: 0.12, planks: 0.06, boardwalk: 0.06 };
@@ -75,7 +104,21 @@ uniform sampler2D uDetail;
 uniform float uDetailScale;
 uniform float uDetailStrength;
 uniform float uBump;
+uniform float uWet, uRain, uLookTime;
+uniform vec3 uWetSky;
+uniform sampler2D uRoof;
+uniform vec4 uRoofBox;
+// 1 where rain can reach: nothing higher straight above.
+float lookOpen( vec3 p ) {
+  vec2 uv = ( p.xz - uRoofBox.xy ) / uRoofBox.zw;
+  if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 1.0;
+  uv.y = 1.0 - uv.y;
+  vec2 e = 0.7 / uRoofBox.zw;
+  vec4 h = vec4( texture2D( uRoof, uv + e ).r, texture2D( uRoof, uv - e ).r, texture2D( uRoof, uv + vec2( e.x, -e.y ) ).r, texture2D( uRoof, uv + vec2( -e.x, e.y ) ).r );
+  return dot( step( h, vec4( p.y + 1.2 ) ), vec4( 0.25 ) );
+}
 #ifdef LOOK_GROUND
+${RINGS_GLSL}
 uniform sampler2D uGround;
 uniform float uGroundScale;
 uniform vec2 uGroundRot;
@@ -91,6 +134,8 @@ vec2 lookPlanarUV( vec3 p, vec3 n ) {
 const FRAG_ALBEDO = /* glsl */`
 float lookRough = 1.0;
 float lookH = 0.0;
+float lookWet = 0.0;
+float lookPool = 0.0;
 {
   vec3 n = normalize( vLookN );
   vec2 puv = lookPlanarUV( vLookW, n );
@@ -131,6 +176,27 @@ float lookH = 0.0;
       diffuseColor.rgb *= 1.0 - 0.1 * uDetailStrength * smoothstep( 1.0, 1.25, streak ) * smoothstep( 0.9, 1.15, patchy );
     }
   #endif
+  #ifdef LOOK_SHORE
+    // Sand the waves have reached is dark and shiny.
+    lookWet = 1.0 - smoothstep( -0.72, -0.42, vLookW.y + ( texture2D( uDetail, vLookW.xz / 31.0 ).r - 0.5 ) * 0.5 );
+  #endif
+  if ( uWet > 0.0 ) {
+    float up = smoothstep( 0.45, 0.85, n.y );
+    // Walls catch only the driven rain.
+    float w = uWet * mix( 0.3, 1.0, up ) * lookOpen( vLookW + n * 0.8 );
+    #ifdef LOOK_GROUND
+      // Water stands in the low spots.
+      float low = texture2D( uDetail, vLookW.xz / 47.0 ).r * 0.6 + texture2D( uDetail, vLookW.xz / 13.0 + 0.4 ).r * 0.4;
+      lookPool = up * w * smoothstep( 0.485, 0.525, low + ( uWet - 1.0 ) * 0.1 );
+    #endif
+    lookWet = max( lookWet, w );
+  }
+  #ifdef LOOK_GROUND
+    diffuseColor.rgb *= mix( 1.0, 0.46, lookWet ) * mix( 1.0, 0.7, lookPool );
+  #else
+    diffuseColor.rgb *= mix( 1.0, 0.78, lookWet );
+  #endif
+  lookH *= 1.0 - 0.95 * lookPool;
 }
 `;
 
@@ -150,10 +216,17 @@ if ( uBump > 0.0 ) {
   float bl = dot( bumped, bumped );
   if ( bl > 1e-20 && bl < 1e20 ) normal = bumped / sqrt( bl );
 }
+#ifdef LOOK_GROUND
+if ( lookPool > 0.05 && uRain > 0.0 ) {
+  vec2 rg = rainRings( vLookW.xz, uLookTime, uRain ) * lookPool * ( 1.0 - smoothstep( 25.0, 70.0, length( vViewPosition ) ) );
+  normal = normalize( normal + mat3( viewMatrix ) * vec3( rg.x, 0.0, rg.y ) * 0.35 );
+}
+#endif
 `;
 
 const FRAG_ROUGH = /* glsl */`
 roughnessFactor = clamp( roughnessFactor * lookRough, 0.04, 1.0 );
+roughnessFactor = mix( mix( roughnessFactor, min( roughnessFactor, 0.32 ), lookWet ), 0.06, lookPool );
 `;
 
 const FRAG_GLOW = /* glsl */`
@@ -169,11 +242,38 @@ if ( uGlow > 0.0 ) {
   float lit = mix( wall, gm.g * 3.0, up );
   totalEmissiveRadiance += uGlowColor * uGlow * lit * diffuseColor.rgb;
 }
+if ( lookWet > 0.01 ) {
+  // A wet surface mirrors the sky, and at night the lit fronts beyond it, more
+  // the lower you look across it.
+  vec3 wv = normalize( cameraPosition - vLookW );
+  vec3 wn = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
+  vec3 wr = reflect( -wv, wn );
+  float wf = 0.02 + 0.98 * pow( 1.0 - clamp( dot( wn, wv ), 0.0, 1.0 ), 5.0 );
+  wf *= mix( 0.2, 1.0, lookPool ) * lookWet;
+  vec3 wm = uWetSky;
+  #ifdef LOOK_GROUND
+    if ( uGlow > 0.0 ) {
+      // Walk out along the reflected ray through the bulb map; the ray climbs as
+      // it goes, so far fronts show only while it is still below their roofs.
+      vec2 dir = normalize( wr.xz + 1e-4 );
+      float climb = max( wr.y, 0.02 ) / max( length( wr.xz ), 1e-3 );
+      float s = 9.0, g = 0.0;
+      for ( int i = 0; i < 6; i++ ) {
+        vec2 q = ( vLookW.xz + dir * s - uGlowBox.xy ) / uGlowBox.zw;
+        g += texture2D( uGlowMap, q ).r * ( 1.0 - smoothstep( 14.0, 60.0, s * climb ) );
+        s *= 1.75;
+      }
+      wm += uGlowColor * uGlow * g * 3.2;
+    }
+  #endif
+  totalEmissiveRadiance += wm * wf;
+}
 `;
 
 function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTex: THREE.Texture | null, detailStrength: number, angle = 0, opts: { wood?: boolean; bump?: number } = {}) {
   m.userData.look = true;
-  const key = `look:${kind ?? (opts.wood ? 'wood' : 'staff')}`;
+  const shore = !!m.userData.shore;
+  const key = `look:${shore ? 'shore' : kind ?? (opts.wood ? 'wood' : 'staff')}`;
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, lookUniforms);
@@ -183,6 +283,7 @@ function patch(m: THREE.MeshStandardMaterial, kind: SurfaceKind | null, groundTe
     if (opts.wood) shader.defines = { ...(shader.defines ?? {}), LOOK_WOOD: '' };
     if (kind) {
       shader.defines = { ...(shader.defines ?? {}), LOOK_GROUND: '' };
+      if (shore) shader.defines.LOOK_SHORE = '';
       shader.uniforms.uGround = { value: groundTex };
       shader.uniforms.uGroundScale = { value: SCALE[kind] };
       shader.uniforms.uGroundRot = { value: new THREE.Vector2(Math.cos(angle), Math.sin(angle)) };
