@@ -75,6 +75,7 @@ const NOTES: Record<string, InteriorNote> = {
   },
   japanese: {
     title: 'Inside the Air Ship building',
+    interpreted: true,
     text: 'Japanese staff served tea in the two-storey tea house. Behind it, in a hangar, hung Santos-Dumont\'s Airship No. 9: a 60 ft cigar-shaped balloon with a 35 ft gondola, driven by a three-horsepower petrol motor.',
     source: 'J. Stanton, Coney Island History (westland.net)',
   },
@@ -91,7 +92,13 @@ const NOTES: Record<string, InteriorNote> = {
   illusions: { title: 'Inside Illusions', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
   mowgli: { title: 'Inside Mowgli the Missing Link', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
   'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A small show in the south bay of the Japanese building, named on its sign in the c.1905 Detroit photographs.' },
-  'haunted-swing': { title: 'Inside the Haunted Swing', text: 'A popular illusion of the day. Visitors sat in a big swing in a furnished room; as the swing began to rock, the room itself turned round them, so that they felt they were swinging higher and higher and finally right over, head over heels. Named on its front in the H. C. White stereograph of about 1904.' },
+  'haunted-swing': {
+    title: 'Inside the Haunted Swing',
+    text: 'A popular illusion of the day. A party sat in a big swing hung in a furnished room. It barely moved: an attendant outside rocked the room itself, wider and wider, until it turned right over, and the riders felt they had gone head over heels. Chairs, tables, pictures, a baby carriage, an iron safe and a piano were fixed to the floor and walls. The front is named in the H. C. White stereograph of about 1904; what Dreamland\'s room looked like is not recorded.',
+    source: 'US patent 508,227 (1893); R. W. Wood, Psychological Review, 1895',
+    interpreted: true,
+    hint: 'Go in and press <b>R</b> (or <b>Ride</b>) to take a seat.',
+  },
 };
 
 /**

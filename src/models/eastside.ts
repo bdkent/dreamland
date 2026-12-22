@@ -4,6 +4,8 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { FLAMES_DOOR, flamesInterior } from './flamesset';
 import { caryatid } from './caryatid';
+import { hauntedSwing, SWING_DEPTH } from './hauntedswing';
+import { HALL, teaHouseInside, teaHouseShell } from './teahouse';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
   addRock, bulbText, cartouche, figure, frustum, reliefText, rockMass, statue, turned, gableRoof, hipRoof, ribbedGlobe, roundArch, scenery, signMat, tiled, windowsMat,
@@ -187,14 +189,36 @@ export function buildShows(ctx: BuildCtx, b: Block) {
   const f = Frame.forBlock(ctx, b, facingFor(b));
   const { W, D } = f;
   const H = b.h, z = D / 2;
-  body(f, H - 8, mat('#e3dac6'), mat('#9d927f'), 10);
+  const back = mat('#e3dac6'), rh = H - 8;
+  // What is behind each front: solid from `depth` ft behind its wall, with the
+  // room (if there is one) in between. Rooms go on a frame of their own, drawn
+  // only from near by.
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  let update: ((dt: number) => void) | undefined;
   let x0 = -W / 2;
   SHOW_FRONTS.forEach(([name, kind, frac]) => {
-    const fw = W * frac;
-    showFront(f, kind, name, x0 + fw / 2, fw - 1, H, z);
+    const fw = W * frac, x = x0 + fw / 2;
+    showFront(f, kind, name, x, fw - 1, H, z);
+    let depth = 8, door = 0;
+    if (kind === 'swing') {
+      depth = SWING_DEPTH;
+      door = 14;
+      update = hauntedSwing(inner, x, z - 2, fw, rh - 0.6);
+    }
+    const zf = z - 2 - depth;
+    f.box(fw, rh, zf + D / 2, back, x, 0, (zf - D / 2) / 2);
+    if (door) {
+      f.solid(x, (zf - D / 2) / 2, fw, zf + D / 2, 0, H - 4);
+      for (const s of [-1, 1]) f.solid(x + s * (door / 2 + (fw - door) / 4), z - 1, (fw - door) / 2, 2, 0, H - 4);
+    } else f.solid(x, 0, fw, D, 0, H - 4);
     x0 += fw;
   });
+  // the row's end walls, and one roof over everything
+  for (const s of [-1, 1]) f.box(0.6, rh, 50, back, s * (W / 2 - 0.3), 0, z - 27);
+  f.box(W + 1, 0.6, D - 1, mat('#9d927f'), 0, rh, -1);
   f.finish();
+  inner.finishHiddenBeyond(190);
+  return update && { update };
 }
 
 function showFront(f: Frame, kind: string, name: string, x: number, w: number, H: number, z: number) {
@@ -313,7 +337,8 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       break;
     }
     case 'swing': {
-      entry(14, 10, 'square');
+      // open to the vestibule of the show behind (hauntedswing.ts)
+      arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: 14, archH: 10, z, depth: 2, kind: 'square', wall, bulbs: 1.4 });
       sign(f, name, w - 12, 2, x, 10.3, z + 0.2, { fg: '#3a2f22', font: 'bold 90px Georgia, serif' });
       f.box(w, 2, 3, wall, x, H - 6, z - 1);
       for (const s2 of [-1, 1]) {
@@ -358,7 +383,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       flag(f, mx, mTop, mz - 0.6, 5);
       f.mesh(cartouche(6, 4.4, 0.7), wall, x, 15.2, z + 0.4);
       for (let k = 1; k < 4; k++) f.box(16 - k * 1.5, 0.14, 0.1, mat('#a89f8f'), x, H + 4 - 8.5 + k * 4.25, mz + 2.4 * (0.5 + 0.5 * Math.cos((k * 4.25 - 8.5) / 17 * Math.PI)) + 0.1); // reef bands on the sail
-      f.solid(x, z - 3, w, 8, 0, mTop);
+      for (const s2 of [-1, 1]) f.solid(x + s2 * (w / 2 - 4.5), z - 3, 8.4, 8.4, 0, mTop);
       break;
     }
     case 'arched': {
@@ -587,22 +612,21 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   const TW = 84, TD = 36, core = 8; // tea house width, depth, front setback of its walls
   const zc = z - core - (TD - core) / 2;
   f.box(W - 2, 0.15, D - 2, mat('#b3a68e', { roughness: 1 }), 0, 0, 0); // gravel
-  // ground floor: lattice panels behind the posts, the open doorway in the middle
-  f.box(TW - 12, H1, TD - core, panel, 0, 0, zc);
-  for (let x = -TW / 2 + 8; x <= TW / 2 - 8; x += 4) f.box(0.3, H1 - 1, 0.3, post, x, 0.5, z - core + 0.1);
-  for (const y of [3, 7, 10.5]) f.box(TW - 12, 0.3, 0.3, post, 0, y, z - core + 0.1);
-  f.box(13, 8, 0.3, dark(), 0, 0, z - core + 0.3);
-  for (const s2 of [-1, 1]) f.box(9, 7.6, 0.3, dark(), s2 * 24, 0, z - core + 0.3); // the tea room and St. Anthony doors
+  // ground floor: walls of lattice panels behind the posts, open to the rooms inside (teahouse.ts)
+  teaHouseShell(f, z, panel, post, plaster);
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  teaHouseInside(inner, z);
   // balcony slab, posts at its edge and the railing round the upper floor
   f.box(TW, 1, TD, wood, 0, H1, z - TD / 2);
   for (let x = -TW / 2 + 0.6; x <= TW / 2 - 0.5; x += (TW - 1.2) / 8) {
     if (Math.abs(x) > 3) f.box(1.2, H2, 1.2, post, x, 0, z - 0.6);
-    f.box(1.2, H2, 1.2, post, x, 0, z - TD + 0.6);
+    const y0 = Math.abs(x) < 7 ? H1 : 0; // none in the way through to the hall
+    f.box(1.2, H2 - y0, 1.2, post, x, y0, z - TD + 0.6);
   }
   for (const s of [-1, 1]) for (let zz = z - TD + 0.6 + (TD - 1.2) / 4; zz < z - 1.5; zz += (TD - 1.2) / 4) f.box(1.2, H2, 1.2, post, s * (TW / 2 - 0.6), 0, zz);
   f.balustrade(post, -TW / 2 + 0.6, z - 0.6, TW / 2 - 0.6, z - 0.6, H1 + 1, 3);
   for (const s of [-1, 1]) f.balustrade(post, s * (TW / 2 - 0.6), z - 0.6, s * (TW / 2 - 0.6), z - TD + 0.6, H1 + 1, 3);
-  sign(f, 'AIR SHIP', 16, 2.4, 0, 8.6, z - core + 0.4, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
+  sign(f, 'AIR SHIP', 12, 1.55, 0, 8.6, z - core + 0.4, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
   f.box(TW - 2, 1.9, 0.4, wood, 0, H1 - 1.8, z - 0.3); // fascia board under the balcony that carries the signs
   sign(f, 'JAPANESE TEA GARDEN', 24, 1.5, -24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 76px Georgia, serif' });
   sign(f, 'TEMPTATIONS OF ST. ANTHONY', 24, 1.5, 24, H1 - 1.6, z + 0.05, { bg: '#2b1d16', fg: '#f3e4bb', font: 'bold 64px Georgia, serif' });
@@ -630,13 +654,14 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   }
   f.bulbLine(-TW / 2 - 5, H2 + 0.2, z + 5, TW / 2 + 5, H2 + 0.2, z + 5, 1.6);
   f.bulbLine(-TW / 2, H1 + 4, z - 0.2, TW / 2, H1 + 4, z - 0.2, 1.6);
-  f.solid(0, z - TD / 2, TW, TD, 0, H2 + 12);
+  f.solid(0, z - TD / 2, TW, TD, H1, H2 + 12);
+  for (const s of [-1, 1]) f.solid(s * (TW / 2 - 0.6), z - TD / 2, 1.4, TD, 0, H1);
+  for (const x of [-11, 11]) f.solid(x, z - 0.4, 2.4, 2.4, 0, H1);
   // the five-tiered pagoda rising out of the roof behind the centre bay
   const px = 0, pz = z - TD + 6;
   let y = 30, s = 24;
-  f.box(s - 6, y, s - 6, plaster, px, 0, pz);
-  f.box(4, 7, 0.3, dark(), px, 0, pz + (s - 6) / 2 + 0.05);
-  f.solid(px, pz, s - 6, s - 6, 0, 80);
+  f.box(s - 6, y - H1, s - 6, plaster, px, H1, pz); // stands over the passage to the hall
+  f.solid(px, pz, s - 6, s - 6, H1, 80);
   for (let tier = 0; tier < 5; tier++) {
     const h = tier === 0 ? 8 : 6.5;
     f.box(s - 6, h, s - 6, tier % 2 ? plaster : mat('#e2d6bd'), px, y, pz);
@@ -651,14 +676,14 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   for (let k = 0; k < 9; k++) f.mesh(new THREE.TorusGeometry(1.4 - k * 0.1, 0.22, 5, 10), gold(), px, y + 4 + k * 1.3, pz);
   f.bulbLine(px, y + 2, pz + 0.8, px, y + 18, pz + 0.8, 1.2);
   // the airship hall to the south-east
-  const hx = 28, hz0 = z - TD - 2, hz1 = -D / 2 + 2, hh = 36;
-  f.box(36, hh, hz0 - hz1, plaster, hx, 0, (hz0 + hz1) / 2);
+  const { x: hx, z0: hz0, z1: hz1, h: hh } = HALL;
   f.box(37, 1.4, hz0 - hz1 + 1, trim(), hx, hh, (hz0 + hz1) / 2);
   sign(f, 'AIR SHIP', 24, 4, hx, hh - 5.5, hz0 + 0.05, { bg: '#2b241d', fg: '#f3e4bb', font: 'bold 110px Georgia, serif' });
   f.bulbLine(hx - 18, hh + 1.6, hz0 + 0.6, hx + 18, hh + 1.6, hz0 + 0.6, 1.6);
-  f.solid(hx, (hz0 + hz1) / 2, 36, hz0 - hz1, 0, hh + 2);
+  f.solid(hx, (hz0 + hz1) / 2, 36, hz0 - hz1, hh - 1, hh + 2);
   flag(f, hx, hh + 1.4, hz0 - 4, 14);
   f.finish();
+  inner.finishHiddenBeyond(200);
 }
 
 // --- The Great Divide -----------------------------------------------------------

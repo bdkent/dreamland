@@ -1,6 +1,7 @@
 import { BLOCKS, VIEWPOINTS, type Block } from './siteplan';
 import { facingFor } from './models/common';
 import { SHOW_FRONTS, showCentre } from './models/eastside';
+import { SWING_FLOOR } from './models/hauntedswing';
 import type { Spot } from './rides';
 
 // The Go To menu's places, besides the viewpoints and the rides: the front of
@@ -95,6 +96,9 @@ export const INSIDE: Place[] = [
   { name: 'Inside The End of the World', ...turn(front('end-of-world', -22)), z: 506 },
   { name: 'Lilliputia, the little streets', ...turn(front('lilliputia', -28)), z: 686 },
   { name: 'Inside the Canals of Venice', ...turn(front('venice', -28)), z: 379 },
+  { name: 'Inside the Haunted Swing', x: 124.5, y: SWING_FLOOR, z: showZ(4), yaw: -Math.PI / 2 },
+  { name: 'The Japanese tea room', x: 113, y: 0, z: 696, yaw: -Math.PI / 2 },
+  { name: "Santos-Dumont's airship", x: 152, y: 0, z: 733, yaw: -2.2 },
   { name: 'The dining room on the pier', ...turn(front('restaurant', -42)) },
   { name: 'The Ballroom', ...turn(front('ballroom', -60)) },
 ];
