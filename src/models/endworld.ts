@@ -6,6 +6,8 @@ import { Frame } from './frame';
 import { later } from '../look/idle';
 import { band, body, bulbRect, facingFor, trim, white } from './common';
 import { sign } from './eastside';
+import { glow as lampGlass } from './interior';
+import { closedCurtain } from './lobby';
 import { figure, reliefText, roundArch, statue } from './ornament';
 
 // End of the World, on the west walk.
@@ -50,10 +52,15 @@ export function buildEndOfWorld(ctx: BuildCtx, b: Block) {
   f.box(W + 3.4, 0.6, 3.8, trim(), 0, H, z + 1.7);
   f.bulbLine(-W / 2, H + 0.8, z + 3.6, W / 2, H + 0.8, z + 3.6, 1.6);
   f.box(4, H - 4.4, 1.4, trim(), W / 2 - 2, 0, z + 0.5);
-  f.box(W, 3, 1.2, mat('#cfc6b3'), 0, 0, z + 0.4); // plinth
+  // plinth, broken at the arches
+  {
+    let a0 = -W / 2;
+    for (const a of [...arches].sort((p, q) => p.x - q.x)) { f.box(a.x - a.w / 2 - a0, 3, 1.2, mat('#cfc6b3'), (a.x - a.w / 2 + a0) / 2, 0, z + 0.4); a0 = a.x + a.w / 2; }
+    f.box(W / 2 - a0, 3, 1.2, mat('#cfc6b3'), (W / 2 + a0) / 2, 0, z + 0.4);
+  }
 
   // Openings. The great arch and the grotto lead through short vestibules into
-  // the two halls; the far south arch is a blind recess.
+  // the two halls; the far south arch is a lamplit recess with its curtain drawn.
   const holes: [number, number][] = [];
   for (const a of arches) {
     for (const sx of [-1, 1]) {
@@ -64,6 +71,9 @@ export function buildEndOfWorld(ctx: BuildCtx, b: Block) {
     if (a === far) {
       f.box(a.w + 2, a.h + 2, 0.5, mat('#24221e'), a.x, 0, z - 9);
       f.solid(a.x, z - 9, a.w, 1, 0, a.h);
+      closedCurtain(f, a.x, 0.3, z - 8.2, a.w - 1.2, a.h - 0.4, '#7d2430');
+      f.cyl(0.05, 0.05, 2.4, mat('#4d4840'), a.x, a.h - 3, z - 5, 5);
+      f.sphere(0.6, lampGlass(), a.x, a.h - 3.4, z - 5, 12);
     } else holes.push([a.x - a.w / 2, a.x + a.w / 2]);
   }
   // the facade's collider, broken at the two open arches

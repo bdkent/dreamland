@@ -5,6 +5,8 @@ import { Frame } from './frame';
 import { powerHall } from './powerhouse';
 import { arcade, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { bulbWord, sign } from './eastside';
+import { glow, lit, panelDoors } from './interior';
+import { closedCurtain, lobby } from './lobby';
 import { addRock, figure, gableRoof, hipRoof, pierced, ribbedGlobe, rockMass, roundArch, scenery, solidShape, spire, tiled, turned, windowsMat } from './ornament';
 
 // The west side of the park: Lilliputia, End of the World, the Electricity
@@ -114,7 +116,12 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     const aw = 44, cx = W / 2 - aw + aw / 2, pd = 30, ph = 36, R = 19, sy = 14;
     const staff = white();
     const back = z - pd;
-    f.box(aw, ph, pd - 5, staff, cx, 0, back + (pd - 5) / 2); // body behind the arch recess
+    // Body behind the arch recess. The Orient's front (below) stands against its
+    // north half, so that side is hollow behind it, for the lobby.
+    const xo = W / 2 - 21.5, xl = cx - aw / 2, xr = cx + aw / 2, zo = z - 14, lobbyH = 13;
+    f.box(xo - xl, ph, pd - 5, staff, (xo + xl) / 2, 0, back + (pd - 5) / 2);
+    f.box(xr - xo, ph, zo - back, staff, (xr + xo) / 2, 0, (zo + back) / 2);
+    f.box(xr - xo, ph - lobbyH, 9, staff, (xr + xo) / 2, lobbyH, z - 9.5);
     for (const s of [-1, 1]) {
       f.box(aw / 2 - R, ph, 5, staff, cx + s * (R + (aw / 2 - R) / 2), 0, z - 2.5); // piers
       f.box(1, sy, 5, staff, cx + s * (R - 0.5), 0, z - 2.5); // recess jambs
@@ -148,10 +155,20 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     const sc = new THREE.Mesh(new THREE.CircleGeometry(R - 0.6, 24, 0, Math.PI), sceneM);
     sc.position.set(cx, sy, z - 4.9);
     f.add(sc);
-    const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(2 * R - 1.2, sy - 9), sceneM);
-    sc2.position.set(cx, 9 + (sy - 9) / 2, z - 4.9);
+    const half = xo - (cx - R + 0.6);
+    const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(half, sy - 9), sceneM);
+    sc2.position.set(xo - half / 2, 9 + (sy - 9) / 2, z - 4.9);
     f.add(sc2);
-    f.box(2 * R - 1, 9, 0.3, dark(), cx, 0, z - 4.85);
+    // three doorways under it, lamplit, their curtains drawn
+    const inner = Frame.forBlock(ctx, b, facingFor(b));
+    inner.box(half, 9, 0.2, lit('#a3623c', 0.34), xo - half / 2, 0, z - 4.9);
+    for (let k = 0; k < 3; k++) {
+      const dx = xo - half + 3.2 + k * 6.2;
+      closedCurtain(inner, dx, 0, z - 4.3, 4.6, 7.6, k % 2 ? '#2f5d6a' : '#8c2f2b');
+      for (const s of [-1, 1]) inner.box(0.5, 8.2, 0.9, lit('#e2c88c', 0.38), dx + s * 2.6, 0, z - 4.5);
+      if (k < 2) inner.sphere(0.45, glow(), dx + 3.1, 6.6, z - 4.2, 10);
+    }
+    inner.box(half, 0.7, 1, lit('#e2c88c', 0.38), xo - half / 2, 8.3, z - 4.5);
     f.bulbPath(Array.from({ length: 25 }, (_, i) => ({ x: cx + Math.cos(Math.PI - (i / 24) * Math.PI) * (R + 1.8), y: sy + Math.sin(Math.PI - (i / 24) * Math.PI) * (R + 1.8) })), z + 1.5, 1.4);
     // cornice, corner finials
     f.box(aw + 1.5, 1.6, pd + 1.5, trim(), cx, ph, back + pd / 2);
@@ -178,16 +195,28 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     }
     const ly = domeY + dr * 1.2 - 0.5;
     f.mesh(turned([[0.01, 0], [2.2, 0], [2.6, 1], [1.4, 2.2], [1.2, 3], [2.8, 4.6], [3.2, 6.4], [2.6, 8.2], [1.2, 9], [0.6, 10.4], [1, 11.4], [0.01, 12]], 14), staff, cx, ly - 0.5, dz);
-    f.solid(cx, back + pd / 2, aw, pd, 0, ly + 12);
+    f.solid((xo + xl) / 2, back + pd / 2, xo - xl, pd, 0, ly + 12);
+    f.solid((xr + xo) / 2, (zo + back) / 2, xr - xo, zo - back, 0, ly + 12);
+    f.solid((xr + xo) / 2, z - 7, xr - xo, 14, lobbyH, ly + 12);
     // the ELLIS' ORIENT front under its small fluted dome
     const ox = W / 2 - 11, ow = 21, oh = 20;
-    f.box(ow, oh, 14, staff, ox, 0, z - 7);
+    // a shell round the lobby
+    f.box(ow, oh - 13, 14, staff, ox, 13, z - 7);
+    f.box(ow, 13, 1, staff, ox, 0, z - 13.5);
+    for (const s of [-1, 1]) {
+      f.box(1, 13, 13, staff, ox + s * (ow / 2 - 0.5), 0, z - 6.5);
+      f.box((ow - 9) / 2, 13, 0.6, staff, ox + s * (4.5 + (ow - 9) / 4), 0, z - 0.3);
+      f.solid(ox + s * (4.5 + (ow - 9) / 4), z - 0.3, (ow - 9) / 2, 1.2, 0, oh);
+      f.solid(ox + s * (ow / 2 - 0.5), z - 7, 1, 14, 0, oh);
+    }
+    f.solid(ox, z - 13.6, ow, 1, 0, oh);
+    lobby(inner, { x: ox, z: z - 0.6, w: 15, d: 12.4, h: 13, wall: '#a3623c', velvet: '#2f5d6a', title: "ELLIS' ORIENT", desk: 1 });
+    inner.finishHiddenBeyond(260);
     f.box(ow + 1, 1, 15, trim(), ox, oh, z - 7);
     // a pointed Moorish doorway with a bulb outline, latticed windows either side,
     // corner pilasters with ball finials and a painted tile band under the cornice
-    f.box(9, 12, 0.1, dark(), ox, 0, z + 0.06);
     for (const sx2 of [-1, 1]) f.box(2.6, 5, 0.1, mat('#3a2c22'), ox + sx2 * 7.2, 5, z + 0.06);
-    arcade(f, { x: ox, width: ow - 0.4, y: 0, height: 13, n: 1, archW: 9, archH: 12, z: z + 0.2, depth: 0.6, recess: 0.4, kind: 'pointed', wall: staff, back: dark(), bulbs: 1.1 });
+    arcade(f, { x: ox, width: ow - 0.4, y: 0, height: 13, n: 1, archW: 9, archH: 12, z: z + 0.2, depth: 0.6, kind: 'pointed', wall: staff, bulbs: 1.1 });
     for (const sx2 of [-1, 1]) {
       const wx = ox + sx2 * 7.2;
       arcade(f, { x: wx, width: 4, y: 5, height: 7, n: 1, archW: 2.6, archH: 5, z: z + 0.25, depth: 0.4, recess: 0.3, kind: 'pointed', wall: staff, back: mat('#3a2c22') });
@@ -215,7 +244,7 @@ export function buildLilliputia(ctx: BuildCtx, b: Block) {
     d2.position.set(ox, oh + 3, z - 7);
     f.add(d2);
     f.cyl(0.4, 1, 4, gold(), ox, oh + 9, z - 7, 8);
-    f.solid(ox, z - 7, ow, 14, 0, oh + 12);
+    f.solid(ox, z - 7, ow, 14, 13, oh + 12);
     // the obelisk between the Orient and End of the World
     const obx = W / 2 + 6.5;
     f.box(6, 3, 6, staff, obx, 0, z - 4);
@@ -426,6 +455,12 @@ export function buildOffice(ctx: BuildCtx, b: Block) {
   f.solid(0, 0, W, D, 0, H + 8);
   f.box(W - 0.2, H, 0.5, white(), 0, 0, z);
   arcade(f, { width: W - 6, y: 0, height: H - 4, n: 3, archW: 5, archH: 10, sill: 1, z: z + 0.6, depth: 0.6, kind: 'round', wall: trim(), back: dark(), recess: 0.4 });
+  // closed doors in the three arches, a glazed fanlight over each
+  for (const k of [-1, 0, 1]) {
+    const x = (k * (W - 6)) / 3;
+    panelDoors(f, x, 1, z + 0.35, 4.6, 7, mat('#4a3324'), mat('#61452f'), gold());
+    f.box(5, 0.35, 0.4, trim(), x, 8, z + 0.4);
+  }
   for (const s of [-1, 0.33, -0.33, 1]) f.box(1.6, H - 4, 1, white(), s * (W / 2 - 1.5), 0, z + 0.8);
   band(f, W + 1, H - 4, z, trim(), 1.6, 1.6);
   const ped = new THREE.Shape([new THREE.Vector2(-W / 2 - 0.6, 0), new THREE.Vector2(W / 2 + 0.6, 0), new THREE.Vector2(0, 6)]);

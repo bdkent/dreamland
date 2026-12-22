@@ -23,6 +23,8 @@ export interface InteriorNote {
   source?: string;
   /** The interior is modeled anyway, as an interpretation of the written accounts. */
   interpreted?: boolean;
+  /** Only a lobby is built, and it is invented. */
+  lobby?: boolean;
   /** The italic line under the heading, where it isn't "No imaging of the inside remains". */
   lead?: string;
   /** Said in the info box only (keys to press here). */
@@ -30,6 +32,9 @@ export interface InteriorNote {
 }
 
 export const INTERPRETED_LINE = 'What you see here is our interpretation of the written accounts.';
+export const LOBBY_LINE = 'The lobby here is our invention: nothing is recorded of the rooms inside, so the show stays behind its curtain.';
+/** What to add to the text about how far to trust what is built. */
+export const builtLine = (n: InteriorNote) => (n.interpreted ? ' ' + INTERPRETED_LINE : n.lobby ? ' ' + LOBBY_LINE : '');
 
 const NOTES: Record<string, InteriorNote> = {
   'tower-base': {
@@ -85,13 +90,15 @@ const NOTES: Record<string, InteriorNote> = {
     text: 'From stands for about 1,500, visitors looked down on a city square: houses, streets and a six-storey hotel in the foreground. The alarm sounded and the fire companies galloped in: four engines and hose wagons, an extension ladder truck, a water tower, an ambulance and the battalion chief\'s wagon. The fire drove the hotel\'s inmates up floor by floor; there was an explosion, the roof fell in, and the firemen brought them down by scaling ladders and nets. In 1906 the show was rebuilt as the San Francisco Earthquake. The street set here follows the 1905 photograph taken from the stands.',
     source: 'Smith\'s Magazine, Sept. 1905 (photograph); The History of Coney Island (1904)',
   },
-  'boys-in-blue': { title: 'Inside Our Boys in Blue', text: '' },
-  'pikes-peak': { title: "Inside Pike's Peak Railway", text: 'A scenic railway, named on the 1907 atlas.' },
+  'boys-in-blue': { title: 'Inside Our Boys in Blue', text: '', lobby: true },
+  'pikes-peak': { title: "Inside Pike's Peak Railway", text: 'A scenic railway, named on the 1907 atlas.', lobby: true },
   skating: { title: 'Inside the Roller Skating rink', text: 'A roller-skating rink, named on the 1907 atlas.' },
-  'baltimore-fire': { title: 'Inside Baltimore Fire', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
-  illusions: { title: 'Inside Illusions', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
-  mowgli: { title: 'Inside Mowgli the Missing Link', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.' },
-  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A small show in the south bay of the Japanese building, named on its sign in the c.1905 Detroit photographs.' },
+  'baltimore-fire': { title: 'Inside Baltimore Fire', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
+  illusions: { title: 'Inside Illusions', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
+  mowgli: { title: 'Inside Mowgli the Missing Link', text: 'One of the smaller shows on the east walk, named on its sign in the photographs.', lobby: true },
+  'pharaohs-daughter': { title: "On the Pharaoh's Daughter stage", text: "Roltair's Dramatic Illusion, as its front says. The c.1906 souvenir book shows the front with its open stage, folding screens and a poster. The painted scene, the mummy case and the players are our invention.", source: 'Souvenir book, p.72' },
+  'ellis-orient': { title: "Inside Ellis' Orient", text: 'Named on its front in views of the west walk from 1907 and 1908, with a painted Eastern street in the great arch beside it.', source: 'Panorama from the Chutes, 1907 (Library of Congress); Staley\'s Views, 1908', lobby: true },
+  'st-anthony': { title: 'Inside Temptations of St. Anthony', text: 'A small show in the south bay of the Japanese building, named on its sign in the c.1905 Detroit photographs.', lobby: true },
   'haunted-swing': {
     title: 'Inside the Haunted Swing',
     text: 'A popular illusion of the day. A party sat in a big swing hung in a furnished room. It barely moved: an attendant outside rocked the room itself, wider and wider, until it turned right over, and the riders felt they had gone head over heels. Chairs, tables, pictures, a baby carriage, an iron safe and a piano were fixed to the floor and walls. The front is named in the H. C. White stereograph of about 1904; what Dreamland\'s room looked like is not recorded.',
@@ -126,6 +133,8 @@ const DOORS: Door[] = [
   { block: 'skating', note: 'skating', x: 0, y: 0.4, back: -0.06, w: 8, h: 8.5 },
   { block: 'shows', note: 'baltimore-fire', x: showX(0) - 7, y: 0.6, back: 6.4, w: 8, h: 10 },
   { block: 'shows', note: 'illusions', x: showX(1), y: 0.6, back: 6.4, w: 12, h: 12 },
+  { block: 'shows', note: 'pharaohs-daughter', x: showX(2), y: 0.6, back: 6.4, w: 12, h: 12 },
+  { block: 'lilliputia', note: 'ellis-orient', x: BLOCKS.find((k) => k.id === 'lilliputia')!.d / 2 - 11, y: 0.6, back: 0, w: 11, h: 12 },
   { block: 'shows', note: 'mowgli', x: showX(3), y: 0.6, back: 6.4, w: 13, h: 13 },
   { block: 'japanese', note: 'st-anthony', x: 24, y: 0.6, back: 8.2, w: 12, h: 8 },
   { block: 'shows', note: 'haunted-swing', x: showX(4), y: 0.6, back: 6.4, w: 12, h: 8 },
@@ -169,7 +178,7 @@ function placardTexture(n: InteriorNote, aspect: number) {
   const pad = 80, tw = W - pad * 2;
   g.textAlign = 'center'; g.textBaseline = 'top';
   // Fit the body: shrink the type until the whole placard fits
-  const body = (n.text || 'No written description of the inside has been found either.') + (n.interpreted ? ' ' + INTERPRETED_LINE : '');
+  const body = (n.text || 'No written description of the inside has been found either.') + builtLine(n);
   for (let size = 46; size >= 16; size -= 2) {
     const head = Math.round(size * 1.45), lead = size * 1.32;
     g.font = `bold ${head}px Georgia, serif`;

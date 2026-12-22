@@ -5,6 +5,8 @@ import { Frame } from './frame';
 import { FLAMES_DOOR, flamesInterior } from './flamesset';
 import { caryatid } from './caryatid';
 import { hauntedSwing, SWING_DEPTH } from './hauntedswing';
+import { lit, panelDoors } from './interior';
+import { lobby, pharaohStage } from './lobby';
 import { HALL, teaHouseInside, teaHouseShell } from './teahouse';
 import { arcade, awning, band, body, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import {
@@ -199,17 +201,35 @@ export function buildShows(ctx: BuildCtx, b: Block) {
   SHOW_FRONTS.forEach(([name, kind, frac]) => {
     const fw = W * frac, x = x0 + fw / 2;
     showFront(f, kind, name, x, fw - 1, H, z);
-    let depth = 8, door = 0;
+    let depth = 8, door = 0, dx = 0; // the way in: its width and its offset from the middle of the front
+    const bills = [0, 1, 2].map((i) => showBill(name, i));
     if (kind === 'swing') {
       depth = SWING_DEPTH;
       door = 14;
       update = hauntedSwing(inner, x, z - 2, fw, rh - 0.6);
-    }
+    } else if (kind === 'castle') {
+      // the lobby lies beside the round tower
+      depth = 14; door = 10; dx = -7;
+      lobby(inner, { x: x - 8.6, z: z - 2, w: 12, d: depth, h: 14.6, doorX: x - 7, wall: '#5f6f86', velvet: '#8c2a2a', title: 'BALTIMORE FIRE', bills, desk: -1 });
+    } else if (kind === 'moorish') {
+      // between the two towers, then a room behind them
+      depth = 21; door = 6;
+      lobby(inner, { x, z: z - 9.1, w: 26, d: depth - 7.1, h: 18.4, wall: '#3f6a68', velvet: '#6a2348', title: 'ILLUSIONS', bills, desk: 1 });
+      const pale = lit('#e9dcbd', 0.38);
+      for (const s of [-1, 1]) { f.solid(x + s * 8.25, z - 4.5, 10.5, 9, 0, H); inner.box(0.1, 18.2, 7.1, pale, x + s * 2.98, 0, z - 5.55); }
+      inner.box(6, 0.2, 7.1, pale, x, 18.2, z - 5.55); inner.box(5, 0.22, 7.6, lit('#7a2328', 0.34), x, 0, z - 5.3);
+    } else if (kind === 'arched') {
+      depth = 14; door = 16;
+      lobby(inner, { x, z: z - 2, w: 28, d: depth, h: 20.4, wall: '#6f7a4a', velvet: '#8a4a22', title: 'THE MISSING LINK', bills, desk: 1 });
+    } else if (kind === 'egyptian') pharaohStage(inner, x, z, (fw - 1) * 0.46, 14, 2.4);
     const zf = z - 2 - depth;
     f.box(fw, rh, zf + D / 2, back, x, 0, (zf - D / 2) / 2);
     if (door) {
       f.solid(x, (zf - D / 2) / 2, fw, zf + D / 2, 0, H - 4);
-      for (const s of [-1, 1]) f.solid(x + s * (door / 2 + (fw - door) / 4), z - 1, (fw - door) / 2, 2, 0, H - 4);
+      for (const s of [-1, 1]) {
+        const pw = fw / 2 - door / 2 - s * dx;
+        f.solid(x + dx + s * (door / 2 + pw / 2), z - 1, pw, 2, 0, H - 4);
+      }
     } else f.solid(x, 0, fw, D, 0, H - 4);
     x0 += fw;
   });
@@ -225,7 +245,7 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
   const wall = white();
   const posters = [0, 1, 2].map((i) => showBill(name, i));
   const entry = (ew: number, eh: number, kindA: 'round' | 'square' = 'round') =>
-    arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: ew, archH: eh, z, depth: 2, recess: 5, kind: kindA, wall, back: dark(), bulbs: 1.4 });
+    arcade(f, { x, width: w, y: 0, height: H - 6, n: 1, archW: ew, archH: eh, z, depth: 2, kind: kindA, wall, bulbs: 1.4 });
   // posters only where there is wall behind them: clear of the opening (half-width `clear`)
   const posterRow = (y: number, clear: number, n = 2) => {
     for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
@@ -238,8 +258,8 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
   switch (kind) {
     case 'castle': {
       // the doorway sits left of the round tower, which stands against the front
-      // wall's right half: otherwise the tower showed through the dark entrance
-      arcade(f, { x: x - 7, width: w - 14, y: 0, height: H - 6, n: 1, archW: 10, archH: 14, z, depth: 2, recess: 5, kind: 'round', wall, back: dark(), bulbs: 1.4 });
+      // wall's right half: otherwise the tower showed through the entrance
+      arcade(f, { x: x - 7, width: w - 14, y: 0, height: H - 6, n: 1, archW: 10, archH: 14, z, depth: 2, kind: 'round', wall, bulbs: 1.4 });
       f.box(14, H - 6, 2, wall, x + 8, 0, z - 1);
       f.box(w, 2, 3, wall, x, H - 6, z - 1);
       for (let k = -w / 2 + 1; k < w / 2; k += 3.2) f.box(1.8, 2.6, 2.6, wall, x + k, H - 4, z - 1);
@@ -296,7 +316,6 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
       const sw = w * 0.46, sh = 14, sy = 2.4;
       for (const k of [0, 1, 2]) f.box(w - 2 + (2 - k) * 0, 0.8, 3 - k, mat('#cfc4ae'), x, k * 0.8, z + 1.5 - k); // steps
       f.box(sw + 2, sy, 9.6, mat('#6e5c46'), x, 0, z - 4.8); // stage floor
-      f.box(sw, sh, 0.3, dark(), x, sy, z - 9.4); // dark curtain at the back
       for (const s of [-1, 1]) {
         f.box((w - sw) / 2, H, 3, ochre, x + s * (sw / 2 + (w - sw) / 4), 0, z - 1.5); // piers
         f.box(1.2, sh + 2, 1.2, mat('#d8cbb0'), x + s * (sw / 2 + 0.6), sy - 1, z + 0.2); // frame
@@ -316,14 +335,13 @@ function showFront(f: Frame, kind: string, name: string, x: number, w: number, H
         tm.userData.dynamic = true;
         f.add(tm, true);
         f.box(3, 7, 0.3, white(), x + s * (w / 2 - 2.5), 0, z + 0.05); // side door
-        f.box(4, 5, 0.6, mat('#ece6d8'), x + s * (sw / 2 - 4), sy, z - 5.5, s * 0.5); // folding screen
+        f.box(2.4, 5, 0.3, mat('#ece6d8'), x + s * (sw / 2 - 1.7), sy, z - 6.6, s * 0.6); // folding screen
       }
       f.box(sw + 2, H - sh - sy, 3, ochre, x, sh + sy, z - 1.5); // wall over the stage
       sign(f, 'PHARAOHS DAUGHTER', sw + 1, 2.6, x, sh + sy + 0.6, z + 0.1, { bg: '#2b2620', fg: '#f1e8d2', font: 'bold 84px Arial, Helvetica, sans-serif' });
       f.box(sw - 4, 5.6, 0.3, board, x, sh + sy + 4.2, z + 0.05);
       sign(f, "ROLTAIR'S", 9, 2.2, x, sh + sy + 7.2, z + 0.25, { fg: '#f1e8d2', font: 'italic bold 110px Georgia, serif' });
       sign(f, 'DRAMATIC ILLUSION', sw - 6, 2.2, x, sh + sy + 4.7, z + 0.25, { fg: '#f1e8d2', font: 'bold 84px Arial, Helvetica, sans-serif' });
-      f.box(1.6, 2.6, 0.2, mat('#efe3c4'), x, sy + 4, z - 9.2); // poster on the stage
       // frieze, cornice and the vulture
       f.box(w, 4.4, 0.3, band2, x, H - 5.6, z + 0.05);
       for (let k = -w / 2 + 2; k < w / 2 - 1; k += 2.6) if (Math.abs(k) > 5) { const fc = caryatid(2.4, 44); f.mesh(fc.body, mat('#6f5d44'), x + k, H - 5.4, z + 0.2); f.mesh(fc.tray, mat('#6f5d44'), x + k, H - 5.4, z + 0.2); }
@@ -572,11 +590,10 @@ export function buildBathing(ctx: BuildCtx, b: Block) {
     f.box(2.4, 0.15, 0.3, frameM, x, 15.6, wz + 0.1);
   }
   f.box(16, 9, 0.3, frameM, 0, 0.8, wz);
-  f.box(5, 7.4, 0.35, dark(), -4, 0.8, wz + 0.05);
-  f.box(5, 7.4, 0.35, dark(), 4, 0.8, wz + 0.05);
+  for (const s of [-1, 1]) panelDoors(f, s * 5.7, 0.8, wz + 0.1, 4, 7.2, doorM, mat('#5d7a66'), gold());
   f.box(3.2, 2.4, 0.4, glass, 0, 4, wz + 0.05);
   sign(f, 'BATHS 25c', 7.2, 1.4, 0, 8.2, wz + 0.25, { bg: '#2a3c55', fg: '#f1ebdc', font: 'bold 80px Georgia, serif' });
-  sign(f, 'SUITS AND TOWELS', 10, 1, 0, 6.6, wz + 0.25, { fg: '#2a3c55', font: 'bold 70px Georgia, serif' });
+  sign(f, 'SUITS AND TOWELS', 6.8, 0.8, 0, 6.8, wz + 0.25, { fg: '#2a3c55', font: 'bold 70px Georgia, serif' });
   const cloth = ['#2a3c66', '#efe8d8', '#7d2f28', '#2a3c66', '#d9cdb0', '#1e2630'].map((c) => mat(c, { roughness: 1 }));
   let ci = 0;
   for (let x = -W / 2 + 6; x <= W / 2 - 6; x += 2.3 + ((ci * 7) % 5) * 0.5) {
@@ -616,6 +633,7 @@ export function buildJapanese(ctx: BuildCtx, b: Block) {
   teaHouseShell(f, z, panel, post, plaster);
   const inner = Frame.forBlock(ctx, b, facingFor(b));
   teaHouseInside(inner, z);
+  lobby(inner, { x: 21.9, z: z - core - 0.5, w: 27, d: 15, h: 11.8, doorX: 24, wall: '#6a5a78', velvet: '#5a2348', title: 'TEMPTATIONS OF ST. ANTHONY', bills: [0, 1, 2].map((i) => showBill('ST. ANTHONY', i)), desk: -1 });
   // balcony slab, posts at its edge and the railing round the upper floor
   f.box(TW, 1, TD, wood, 0, H1, z - TD / 2);
   for (let x = -TW / 2 + 0.6; x <= TW / 2 - 0.5; x += (TW - 1.2) / 8) {
@@ -724,12 +742,19 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   const { W, D } = f;
   const H = b.h, z = D / 2;
   const shed = mat('#e3d9c4');
-  f.box(W, H, D - W / 2 - 10, windowsMat(Math.round((D - W / 2) / 14), 1, '#e3d9c4', '#5b5248'), 0, 0, W / 4 - 5);
+  // the shed stops short of the front, where the lobby is let into it
+  const LW = 24, LH = 22.6, LD = 20, lb = z - 3 - LD; // the lobby: width, height, depth, and the z of its back
+  f.box(W, H, lb + D / 2 - W / 2, windowsMat(Math.round((D - W / 2) / 14), 1, '#e3d9c4', '#5b5248'), 0, 0, (lb - D / 2 + W / 2) / 2);
+  for (const s of [-1, 1]) f.box((W - LW) / 2, H, LD, shed, s * (LW / 2 + (W - LW) / 4), 0, lb + LD / 2);
+  f.box(LW, H - LH, LD, shed, 0, LH, lb + LD / 2);
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  lobby(inner, { x: 0, z: z - 3, w: LW, d: LD, h: LH, wall: '#6d7f8f', velvet: '#2f4a6a', title: "PIKE'S PEAK RAILWAY", bills: [0, 1, 2].map((i) => showBill("PIKE'S PEAK", i)), desk: 1 });
   const end = new THREE.Mesh(new THREE.CylinderGeometry(W / 2, W / 2, H, 24, 1, false, Math.PI / 2, Math.PI), shed);
   end.position.set(0, H / 2, -D / 2 + W / 2);
   f.add(end);
   f.box(W + 1, 0.8, D - W / 2 + 1, mat('#9d927f'), 0, H, W / 4);
-  f.solid(0, 0, W, D, 0, H + 10);
+  f.solid(0, (lb - D / 2) / 2, W, lb + D / 2, 0, H + 10);
+  for (const s of [-1, 1]) f.solid(s * (W / 4 + 5), (z + lb) / 2, W / 2 - 10, z - lb, 0, H + 10);
   // the painted peak over the shed, in craggy papier-mache like the Great Divide's
   addRock(f, rockMass(30, 62, 26, 21, { snow: 0.6, tint: '#8a847b', pale: '#c9c3b8' }), -4, H - 6, -D / 2 + W / 2 + 14);
   addRock(f, rockMass(22, 36, 20, 22, { snow: 0.7, tint: '#8a847b', pale: '#c9c3b8' }), 16, H - 4, -D / 2 + W / 2 + 62);
@@ -754,7 +779,7 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   ped.moveTo(-W * 0.3, 0); ped.quadraticCurveTo(0, 13, W * 0.3, 0); ped.closePath();
   f.mesh(new THREE.ExtrudeGeometry(ped, { depth: 2.4, bevelEnabled: false, curveSegments: 16 }), staff, 0, H + 6, z - 2.4);
   f.bulbPath(Array.from({ length: 17 }, (_, i) => { const t = i / 16; return { x: -W * 0.3 + t * W * 0.6, y: H + 6 + 13 * 2 * t * (1 - t) }; }), z + 0.3, 1.4);
-  arcade(f, { width: W - 24, y: 0, height: H - 3, n: 1, archW: 20, archH: 22, z: z + 0.2, depth: 2, recess: 6, kind: 'round', wall: staff, back: dark(), bulbs: 1.3 });
+  arcade(f, { width: W - 24, y: 0, height: H - 3, n: 1, archW: 20, archH: 22, z: z + 0.2, depth: 2, kind: 'round', wall: staff, bulbs: 1.3 });
   f.box(2.6, 3.4, 2.6, trim(), 0, 19.4, z + 0.4); // keystone
   f.mesh(reliefText("PIKE'S PEAK", 3.4, 0.5, { maxWidth: W * 0.62 }), mat('#3a2c1c'), 0, H - 4.6, z + 1.2);
   bulbWord(f, "PIKE'S PEAK", 3, 0, H - 4.4, z + 1.8, W * 0.62, 1.1);
@@ -764,6 +789,7 @@ export function buildPikesPeak(ctx: BuildCtx, b: Block) {
   f.box(3.4, 2.4, 0.3, dark(), W / 2 - 9, 4, z + 6.6);
   f.solid(W / 2 - 9, z + 4, 6, 5, 0, 10);
   f.finish();
+  inner.finishHiddenBeyond(280);
 }
 
 const billCache = new Map<string, THREE.Material>();

@@ -6,6 +6,8 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { arcade, band, bulbRect, dark, facingFor, flag, gold, trim, white } from './common';
 import { sign } from './eastside';
+import { panelDoors } from './interior';
+import { lobby } from './lobby';
 import { figure, gableRoof, pierced, pointedArch, reliefText, seatedLion, spire, statue, tiled, turned } from './ornament';
 
 // The north row, between Surf Avenue and the tower: Bostock's Arena, the Baby
@@ -1059,9 +1061,16 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   const blue = mat('#7f96c0');
   const blueDark = mat('#506a98');
   const H = 30;
-  f.box(W - 6, H, D - 6, blue, 0, 0, -3);
+  // the hall, with the lobby let into its front corner behind the gate
+  const LX0 = -W / 2 + 3.5, LX1 = -8, LH = 17.6, lb = z - 17, zh = z - 6; // lobby sides, height and back; the hall's front
+  f.box(W - 6, H, lb + D / 2, blue, 0, 0, (lb - D / 2) / 2);
+  f.box(W / 2 - 3 - LX1, H, zh - lb, blue, (W / 2 - 3 + LX1) / 2, 0, (zh + lb) / 2);
+  f.box(LX1 - LX0 + 0.5, H - LH, zh - lb, blue, (LX1 + LX0 - 0.5) / 2, LH, (zh + lb) / 2);
+  f.box(0.5, LH, zh - lb, blue, LX0 - 0.25, 0, (zh + lb) / 2);
   f.mesh(gableRoof(D - 6, W - 6, 10), mat('#8a8578'), 0, H, -3, Math.PI / 2);
-  f.solid(0, 0, W, D, 0, H + 12);
+  f.solid(0, (lb - D / 2) / 2, W, lb + D / 2, 0, H + 12);
+  f.solid((W / 2 + LX1) / 2, (z + lb) / 2, W / 2 - LX1, z - lb, 0, H + 12);
+  f.solid((LX0 - W / 2) / 2, (z + lb) / 2, LX0 + W / 2, z - lb, 0, H + 12);
   // The front, from the 1904 photograph "Our Boys in Blue" (scit1904-fortress):
   // a plain fortress wall with a tall pointed gate at the left, small pointed
   // doors and bills along it, a big framed picture board and the banner NATION'S
@@ -1073,7 +1082,13 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   const gateArch = pointedArch(8, 17, gx, 0);
   const holes = [gateArch, pointedArch(3.2, 7, -6, 0), pointedArch(3.2, 7, 10.5, 0), pointedArch(3.4, 8, W / 2 - 4.5, 0)];
   f.mesh(pierced(W, fwH, holes, 2), blue, 0, 0, z);
-  f.box(W - 1, fwH - 0.5, 0.3, dark(), 0, 0, z - 2.3); // dark behind the openings
+  for (const s of [-1, 1]) f.solid(gx + s * 5.5, z - 1, 3, 2, 0, fwH); // jambs of the gate
+  // closed plank doors in the small openings
+  f.box(W / 2 - 0.5 - LX1, fwH - 0.5, 0.3, blueDark, (W / 2 - 0.5 + LX1) / 2, 0, z - 2.3);
+  for (const [x, w2, h2] of [[-6, 3.2, 7], [10.5, 3.2, 7], [W / 2 - 4.5, 3.4, 8]]) panelDoors(f, x, 0, z - 1.6, w2, h2, mat('#5b3f2c'), mat('#6f4e37'), mat('#24272a', { metalness: 0.6, roughness: 0.4 }), 1);
+  const inner = Frame.forBlock(ctx, b, facingFor(b));
+  lobby(inner, { x: (LX0 + LX1) / 2, z: z - 2, w: LX1 - LX0, d: z - 2 - lb, h: LH, doorX: gx, wall: '#4a5f8c', velvet: '#8c2a2a', title: 'OUR BOYS IN BLUE', bills: ['U.S. NAVY', 'BLUEJACKETS', 'U.S. ARMY'].map((t, i) => new THREE.MeshStandardMaterial({ map: navyPoster(t, i), roughness: 0.8 })), desk: 1 });
+  inner.finishHiddenBeyond(240);
   for (const [x, w2, h2] of [[gx, 8, 17], [-6, 3.2, 7], [10.5, 3.2, 7], [W / 2 - 4.5, 3.4, 8]] as const) {
     f.bulbPath(pointedArch(w2 + 1, h2 + 0.6, x, 0).slice(1, -1), z + 0.3, 1.3);
   }
@@ -1089,7 +1104,6 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
     pm.position.set(x, 4.4, z + 0.05);
     f.add(pm);
   }
-  sign(f, "NATION'S GREAT MILITARY SENSATION", 30, 1.8, 1, 8.6, z + 0.06, { fg: '#e9e4d4', font: 'bold 70px Georgia, serif' });
   // the great round tower
   const tx = 4, tz = z - 6, tr = 9.5, tH = 50;
   f.cyl(tr, tr, tH, blue, tx, 0, tz, 32);
@@ -1101,6 +1115,9 @@ export function buildBoysInBlue(ctx: BuildCtx, b: Block) {
   sign(f, 'OUR', 5, 2.2, tx, 36, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
   sign(f, 'BOYS IN BLUE', 12, 2.4, tx, 32.8, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
   sign(f, 'CO.', 4, 2, tx, 30, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
+  // the banner, on the tower where the wall is clear of the gate
+  sign(f, "NATION'S GREAT", 9, 1.5, tx, 10.6, tf, { fg: '#e9e4d4', font: 'bold 110px Georgia, serif' });
+  sign(f, 'MILITARY SENSATION', 10.5, 1.5, tx, 8.8, tf, { fg: '#e9e4d4', font: 'bold 100px Georgia, serif' });
   f.box(11, 8.4, 0.4, mat('#e9e4d4'), tx, 13, tf - 0.2); // the big picture board
   const scene = new THREE.Mesh(new THREE.PlaneGeometry(10, 7.6), new THREE.MeshStandardMaterial({ map: navyPoster('THE FLEET', 3), roughness: 0.8 }));
   scene.position.set(tx, 17.2, tf + 0.02);

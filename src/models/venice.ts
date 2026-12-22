@@ -4,6 +4,7 @@ import { Block } from '../siteplan';
 import { Frame } from './frame';
 import { eye, registerRide } from '../rides';
 import { ridersMesh } from '../look/crowd';
+import { panelDoors } from './interior';
 import { band, dark, facingFor, gold, white } from './common';
 import { archBand, cuspedOgee, pierced, pointedArch, quatrefoil, reliefText, solidShape, tiled, turned, veniceBackdrop } from './ornament';
 
@@ -107,7 +108,7 @@ export function buildVenice(ctx: BuildCtx, b: Block) {
   const doorHoles = [pointedArch(14, 19, 0, 1)];
   for (const dx of [-3, -2, 2, 3]) doorHoles.push(pointedArch(6, 10, dx * bay, 1));
   f.mesh(pierced(W - 1, arcH - 1.5, doorHoles, 1.2), mat('#ddd2bc'), 0, 0, zb + 1.2);
-  for (const dx of [-3, -2, 2, 3]) f.box(6, 10, 0.4, shadow, dx * bay, 1, zb - 0.6);
+  for (const dx of [-3, -2, 2, 3]) panelDoors(f, dx * bay, 1, zb + 0.3, 6, 10, mat('#5a3a26'), mat('#77502f'), gold());
   for (const dx of [-1, 1]) {
     for (const k of [-1, 1]) f.box(3.4, 5.2, 0.2, mat(k < 0 ? '#9c4a36' : '#3f5a7a'), dx * bay + k * 2.6, 5, zb + 1.3);
   }
